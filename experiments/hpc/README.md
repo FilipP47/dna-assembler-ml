@@ -290,8 +290,11 @@ prefiks, bez niego zgodnosc commitu treningu i ewaluacji), `git_dirty=False`,
 najlepsza epoke (w zakresie 1..liczba epok, a przy `early_stop >= epochs`
 pelna liczbe epok), wezel i GPU z logu (`glasser` dla `glasser`, `h32` z
 RTX PRO 6000 dla `h32_variants`) oraz flagi treningu zapisane w checkpoincie
-wzgledem TSV. Brakujace przebiegi wypisuje jako INFO; brak logu oznacza INFO
-"wezel/GPU niesprawdzone". `--smoke` sprawdza tylko obecnosc JSON i
-`*_predictions.csv` dla seeda 42 kazdej konfiguracji oraz flagi (z
-nadpisaniami smoke). Kod wyjscia jest rozny od 0, gdy ktorykolwiek przebieg
-ma problem.
+wzgledem TSV. Brakujace przebiegi wypisuje jako INFO. Brak logu
+`tune_*.out` z `run_name` przebiegu ("wezel/GPU niesprawdzone") jest bledem
+dla `h32_variants`, a dla `glasser` tylko INFO, bo wczesniejsze przebiegi
+glasser nie maja takich logow. `--smoke` wymaga przebiegu z seedem 42 dla
+kazdej konfiguracji i sprawdza to samo co tryb pelny (flagi z nadpisaniami
+smoke, commit, `git_dirty`, najlepsza epoke, wezel i GPU), poza liczba plikow
+ewaluacji (10) i skrzyzowan (6345). Kod wyjscia jest rozny od 0, gdy
+ktorykolwiek przebieg ma problem.

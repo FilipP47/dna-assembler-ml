@@ -334,6 +334,9 @@ def _log(logs: Path, run_name: str, host: str, gpu: str) -> None:
     )
 
 
+H32_GPU = "NVIDIA RTX PRO 6000 Blackwell"
+
+
 def _cfg(set_name: str, name: str) -> verify.TuningConfig:
     return next(c for c in SETS[set_name] if c.name == name)
 
@@ -345,7 +348,7 @@ def test_verify_accepts_consistent_runs_and_reports_missing_as_info(
     logs = tmp_path / "logs"
     for name in ("h32_ctrl", "h32_joint", "h32_cov_pair"):
         run = _make_run(tmp_path / "res", _cfg("h32_variants", name), 42)
-        _log(logs, run.name, "h32", "NVIDIA RTX PRO 6000 Blackwell")
+        _log(logs, run.name, "h32", H32_GPU)
     reports, infos = verify.verify(
         "h32_variants", tmp_path / "res", commit="abc12", logs_dir=logs
     )
@@ -407,14 +410,49 @@ def test_verify_flags_mismatch(
 
 def test_verify_joint_ignores_context_len(tmp_path: Path) -> None:
     """Joint runs record context_len=None; it is not compared."""
-    _make_run(
-        tmp_path,
+    run = _make_run(
+        tmp_path / "res",
         _cfg("h32_variants", "h32_joint"),
         123,
         config_edit={"context_len": None},
     )
-    (rep,), _ = verify.verify("h32_variants", tmp_path, logs_dir=tmp_path / "none")
+    _log(tmp_path / "logs", run.name, "h32", H32_GPU)
+    (rep,), _ = verify.verify(
+        "h32_variants", tmp_path / "res", logs_dir=tmp_path / "logs"
+    )
     assert rep.problems == []
+
+
+@pytest.mark.parametrize("smoke", [False, True], ids=["full", "smoke"])
+def test_verify_missing_log_is_problem_for_h32_info_for_glasser(
+    tmp_path: Path, smoke: bool
+) -> None:
+    """No tune_*.out with the run_name: a problem on h32, INFO on glasser."""
+    n_files = 1 if smoke else 10
+    missing = "wezel/GPU niesprawdzone (brak logu tune_*.out z run_name)"
+    _make_run(
+        tmp_path / "h32",
+        _cfg("h32_variants", "h32_ctrl"),
+        42,
+        n_files=n_files,
+        smoke=smoke,
+    )
+    reports, _ = verify.verify(
+        "h32_variants", tmp_path / "h32", smoke=smoke, logs_dir=tmp_path / "none"
+    )
+    rep = next(r for r in reports if r.name == "h32_ctrl_s42")
+    assert rep.problems == [missing]
+    assert rep.infos == []
+
+    _make_run(
+        tmp_path / "gl", _cfg("glasser", "base"), 42, n_files=n_files, smoke=smoke
+    )
+    reports, _ = verify.verify(
+        "glasser", tmp_path / "gl", smoke=smoke, logs_dir=tmp_path / "none"
+    )
+    rep = next(r for r in reports if r.name == "base_s42")
+    assert rep.problems == []
+    assert rep.infos == [missing]
 
 
 def test_verify_accepts_pre_variant_glasser_config(tmp_path: Path) -> None:
@@ -489,10 +527,12 @@ def test_verify_node_and_gpu(
 def test_verify_smoke(tmp_path: Path) -> None:
     """--smoke: seed 42 per config, JSON + predictions present, smoke flags."""
     root = tmp_path / "tuning_smoke"
+    logs = tmp_path / "logs"
     for cfg in SETS["h32_variants"][:-1]:
-        _make_run(root, cfg, 42, n_files=1, smoke=True)
+        run = _make_run(root, cfg, 42, n_files=1, smoke=True)
+        _log(logs, run.name, "h32", H32_GPU)
     reports, infos = verify.verify(
-        "h32_variants", root, smoke=True, logs_dir=tmp_path / "none"
+        "h32_variants", root, commit="abc", smoke=True, logs_dir=logs
     )
     assert infos == []
     by_name = {r.name: r.problems for r in reports}
@@ -502,11 +542,65 @@ def test_verify_smoke(tmp_path: Path) -> None:
     assert by_name["h32_joint_cov_logit_s42"] == ["brak przebiegu smoke"]
 
     # Full-length flags in a smoke dir are a mismatch.
-    _make_run(root, SETS["h32_variants"][-1], 42, n_files=1)
-    (*_, last), _ = verify.verify(
-        "h32_variants", root, smoke=True, logs_dir=tmp_path / "none"
-    )
+    run = _make_run(root, SETS["h32_variants"][-1], 42, n_files=1)
+    _log(logs, run.name, "h32", H32_GPU)
+    (*_, last), _ = verify.verify("h32_variants", root, smoke=True, logs_dir=logs)
     assert any("config epochs=150, oczekiwano 2" in p for p in last.problems)
+
+
+def test_verify_smoke_reports_provenance(tmp_path: Path) -> None:
+    """--smoke fills commit, git_dirty, best epoch and node like the full mode."""
+    run = _make_run(
+        tmp_path / "res", _cfg("h32_variants", "h32_joint"), 42, n_files=1, smoke=True
+    )
+    _log(tmp_path / "logs", run.name, "h32", H32_GPU)
+    reports, _ = verify.verify(
+        "h32_variants",
+        tmp_path / "res",
+        commit="abc1",
+        smoke=True,
+        logs_dir=tmp_path / "logs",
+    )
+    rep = next(r for r in reports if r.name == run.name)
+    assert rep.problems == []
+    assert (rep.commit, rep.dirty, rep.host) == ("abc1234def", False, "h32")
+    assert (rep.best, rep.epochs_run, rep.n_files, rep.n_junctions) == (1, 2, 1, 50)
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "log", "message"),
+    [
+        ({"dirty": True}, ("h32", H32_GPU), "git_dirty=True"),
+        ({"commit": "fff0000"}, ("h32", H32_GPU), "commit fff0000 != abc"),
+        ({}, ("glasser", H32_GPU), "wezel glasser, oczekiwano h32"),
+        ({}, ("h32", "NVIDIA A100"), "GPU 'NVIDIA A100'"),
+        ({}, None, "wezel/GPU niesprawdzone"),
+    ],
+    ids=["dirty", "commit", "node", "gpu", "no_log"],
+)
+def test_verify_smoke_checks_commit_dirty_and_node(
+    tmp_path: Path, kwargs: dict, log: tuple[str, str] | None, message: str
+) -> None:
+    """--smoke applies the commit, git_dirty and node/GPU checks."""
+    run = _make_run(
+        tmp_path / "res",
+        _cfg("h32_variants", "h32_ctrl"),
+        42,
+        n_files=1,
+        smoke=True,
+        **kwargs,
+    )
+    if log is not None:
+        _log(tmp_path / "logs", run.name, *log)
+    reports, _ = verify.verify(
+        "h32_variants",
+        tmp_path / "res",
+        commit="abc",
+        smoke=True,
+        logs_dir=tmp_path / "logs",
+    )
+    rep = next(r for r in reports if r.name == run.name)
+    assert any(message in p for p in rep.problems), rep.problems
 
 
 def test_verify_smoke_requires_predictions(tmp_path: Path) -> None:

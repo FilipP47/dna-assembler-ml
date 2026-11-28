@@ -11,9 +11,12 @@ predictions within 0.01 pp, the right checkpoint and test set), the commit
 (``--commit`` prefix, else consistency between training and evaluation),
 ``git_dirty == False``, the best epoch, the node/GPU recorded in the SLURM log
 by ``tune_array.sh`` and the training flags stored with the run against the
-set's ``train_flags``. ``--smoke`` checks only that each configuration has a
-seed-42 run with JSON and ``*_predictions.csv`` files and matching flags.
-Missing (config, seed) runs are reported as INFO. Exit code 1 on any problem.
+set's ``train_flags``. ``--smoke`` expects one seed-42 run per configuration
+(a missing one is a problem) and runs the same checks against the SMOKE=1
+flags, except the number of eval files (10) and of junctions (6345). For
+``h32_variants`` a run without a ``tune_*.out`` log (node/GPU unchecked) is a
+problem; for ``glasser`` it is INFO, since its earlier runs have no such log.
+Other missing (config, seed) runs are INFO. Exit code 1 on any problem.
 Stdlib only; ``torch`` is used, when importable, to read the flags from the
 checkpoint itself.
 """
@@ -37,10 +40,11 @@ N_EVAL_FILES = 10
 N_JUNCTIONS = 6345
 SMOKE_OVERRIDES = {"epochs": 2, "early_stop": 2, "warmup_epochs": 0}
 
-# Expected node (short hostname) and GPU name substring per set.
-EXPECTED_ENV = {
-    "glasser": {"hostname": "glasser", "gpu": None},
-    "h32_variants": {"hostname": "h32", "gpu": "RTX PRO 6000"},
+# Expected node (short hostname) and GPU name substring per set; require_log
+# makes a run without a tune_*.out log a problem (glasser runs predate the log).
+EXPECTED_ENV: dict[str, dict[str, Any]] = {
+    "glasser": {"hostname": "glasser", "gpu": None, "require_log": False},
+    "h32_variants": {"hostname": "h32", "gpu": "RTX PRO 6000", "require_log": True},
 }
 
 # main.py train flags the sweep uses: name -> (type, default). bool = store_true
@@ -276,7 +280,7 @@ def check_run(
         seed: Seed from the directory name.
         set_name: Tuning set (selects the expected node/GPU).
         commit: Expected commit prefix, or ``None``.
-        smoke: Smoke mode (presence and flags only).
+        smoke: Smoke mode: SMOKE=1 flags, no eval file/junction counts.
         env: Output of :func:`read_env_logs`.
 
     Returns:
@@ -348,9 +352,6 @@ def check_run(
         if "group_a/farthest_train" not in str(config.get("data_path", "")):
             rep.problems.append(f"data_path={config.get('data_path')}")
 
-    if smoke:
-        return rep
-
     if metrics is not None:
         rep.best = metrics.get("best_epoch")
         rep.commit = metrics.get("git_commit")
@@ -376,16 +377,16 @@ def check_run(
     else:
         if not 1 <= rep.best <= rep.epochs_run:
             rep.problems.append(f"best_epoch={rep.best} poza 1..{rep.epochs_run}")
-        want = expected_config(cfg.train_flags)
+        want = expected_config(cfg.train_flags, smoke)
         if want["early_stop"] >= want["epochs"] and rep.epochs_run != want["epochs"]:
             rep.problems.append(
                 f"{rep.epochs_run} epok zamiast {want['epochs']} (bez early stop)"
             )
-    if rep.n_files != N_EVAL_FILES:
+    if not smoke and rep.n_files != N_EVAL_FILES:
         rep.problems.append(f"{rep.n_files} plikow JSON zamiast {N_EVAL_FILES}")
     if len(pfiles) != rep.n_files:
         rep.problems.append(f"{len(pfiles)} plikow predykcji na {rep.n_files} JSON")
-    if rep.n_junctions != N_JUNCTIONS:
+    if not smoke and rep.n_junctions != N_JUNCTIONS:
         rep.problems.append(f"n_junctions={rep.n_junctions} zamiast {N_JUNCTIONS}")
     if not math.isnan(rep.acc_pred) and abs(rep.acc_json - rep.acc_pred) > 0.01:
         rep.problems.append(f"JSON {rep.acc_json:.3f} vs predykcje {rep.acc_pred:.3f}")
@@ -393,7 +394,11 @@ def check_run(
     run_env = env.get(run_dir.name)
     want_env = EXPECTED_ENV.get(set_name, {})
     if run_env is None:
-        rep.infos.append("wezel/GPU niesprawdzone (brak logu tune_*.out z run_name)")
+        missing = "wezel/GPU niesprawdzone (brak logu tune_*.out z run_name)"
+        if want_env.get("require_log", False):
+            rep.problems.append(missing)
+        else:
+            rep.infos.append(missing)
     else:
         rep.host = run_env.get("hostname")
         if (rep.host or "").split(".")[0] != want_env.get("hostname"):
@@ -468,7 +473,9 @@ def main(argv: list[str] | None = None) -> int:
         "--commit", default=None, help="expected git commit (hash or prefix)"
     )
     parser.add_argument(
-        "--smoke", action="store_true", help="smoke run: presence and flags only"
+        "--smoke",
+        action="store_true",
+        help="smoke run: SMOKE=1 flags, seed 42, no eval file/junction counts",
     )
     parser.add_argument(
         "--logs",
