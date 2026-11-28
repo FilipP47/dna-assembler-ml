@@ -24,13 +24,20 @@ from training.provenance import collect_provenance
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_CONTEXT_LEN = 100
+"""``--context_len`` when it is not given (argparse default is ``None``)."""
+
+DEFAULT_BRANCH_LEN = 100
+"""``--branch_len`` when it is not given (argparse default is ``None``)."""
+
 
 def model_variant(args) -> dict:
     """Resolve the --cov_mode/--joint/--no_rc flags into dataset and model settings.
 
     Missing attributes fall back to the original behaviour (legacy coverage,
-    separate encoders, reverse-complement augmentation on). ``--no_cov``
-    disables coverage whatever ``--cov_mode`` says.
+    separate encoders, reverse-complement augmentation on). ``context_len`` /
+    ``branch_len`` of ``None`` mean "not given" and resolve to
+    :data:`DEFAULT_CONTEXT_LEN` / :data:`DEFAULT_BRANCH_LEN`.
 
     Args:
         args: Parsed ``main.py train`` arguments.
@@ -40,11 +47,25 @@ def model_variant(args) -> dict:
         ``branch_len``, ``right_align_context``, ``rc_augment`` and the
         model-only keys ``cov_dropout``, ``joint``, ``joint_ctx_len``,
         ``joint_branch_len``.
+
+    Raises:
+        ValueError: ``--no_cov`` together with ``--cov_mode pair/logit`` or
+            ``--cov_dropout > 0``; ``--joint`` together with an explicit
+            ``--context_len`` or ``--branch_len``.
     """
     use_cov = args.use_cov
-    cov_mode = getattr(args, "cov_mode", "legacy") if use_cov else "legacy"
-    if not use_cov and getattr(args, "cov_mode", "legacy") != "legacy":
-        logger.warning("--no_cov set: ignoring --cov_mode %s", args.cov_mode)
+    cov_mode = getattr(args, "cov_mode", "legacy")
+    cov_dropout = getattr(args, "cov_dropout", 0.0)
+    if not use_cov and cov_mode != "legacy":
+        raise ValueError(
+            f"--no_cov disables coverage, so --cov_mode {cov_mode} has nothing to use; "
+            "drop one of the two flags"
+        )
+    if not use_cov and cov_dropout > 0:
+        raise ValueError(
+            f"--no_cov disables coverage, so --cov_dropout {cov_dropout} has nothing to drop; "
+            "drop one of the two flags"
+        )
     if cov_mode == "legacy":
         cov_dim = LEGACY_COV_DIM if use_cov else 0
     else:
@@ -52,15 +73,32 @@ def model_variant(args) -> dict:
     joint = getattr(args, "joint", False)
     joint_ctx_len = getattr(args, "joint_ctx_len", 64)
     joint_branch_len = getattr(args, "joint_branch_len", 64)
+    context_len = getattr(args, "context_len", None)
+    branch_len = getattr(args, "branch_len", None)
+    if joint:
+        given = [
+            f"--{name}"
+            for name, value in (("context_len", context_len), ("branch_len", branch_len))
+            if value is not None
+        ]
+        if given:
+            raise ValueError(
+                f"--joint sets its windows with --joint_ctx_len/--joint_branch_len; "
+                f"remove {' and '.join(given)}"
+            )
+        context_len, branch_len = joint_ctx_len, joint_branch_len
+    else:
+        context_len = DEFAULT_CONTEXT_LEN if context_len is None else context_len
+        branch_len = DEFAULT_BRANCH_LEN if branch_len is None else branch_len
     return {
         "cov_mode": cov_mode,
         "cov_feat_dim": cov_dim,
-        "context_len": joint_ctx_len if joint else args.context_len,
-        "branch_len": joint_branch_len if joint else args.branch_len,
+        "context_len": context_len,
+        "branch_len": branch_len,
         "right_align_context": joint,
         # The reverse complement of a joint path is not a valid view of it.
         "rc_augment": not (joint or getattr(args, "no_rc", False)),
-        "cov_dropout": getattr(args, "cov_dropout", 0.0),
+        "cov_dropout": cov_dropout,
         "joint": joint,
         "joint_ctx_len": joint_ctx_len,
         "joint_branch_len": joint_branch_len,
@@ -102,6 +140,15 @@ def train_model(args) -> TrainingHistory:
     """
     _set_seed(args.seed)
 
+    # Validate the flag combination before anything is written.
+    variant = model_variant(args)
+    if variant["joint"] and getattr(args, "freeze_context_encoder", False):
+        raise ValueError("--freeze_context_encoder has no context encoder to freeze with --joint")
+    if not variant["joint"]:
+        # Record the resolved lengths, as before --context_len defaulted to None.
+        args.context_len = variant["context_len"]
+        args.branch_len = variant["branch_len"]
+
     provenance = collect_provenance(args)
     logger.info(
         "Run provenance: git_commit=%s git_dirty=%s",
@@ -127,9 +174,6 @@ def train_model(args) -> TrainingHistory:
         seed=args.seed,
     )
 
-    variant = model_variant(args)
-    if variant["joint"] and getattr(args, "freeze_context_encoder", False):
-        raise ValueError("--freeze_context_encoder has no context encoder to freeze with --joint")
     data_kwargs = {
         "context_len": variant["context_len"],
         "branch_len": variant["branch_len"],
@@ -191,8 +235,8 @@ def train_model(args) -> TrainingHistory:
 
     wandb_config = {
         "data_path":   str(Path(args.data_path).name),
-        "context_len": args.context_len,
-        "branch_len":  args.branch_len,
+        "context_len": variant["context_len"],
+        "branch_len":  variant["branch_len"],
         "augment":     args.augment,
         "use_cov":     args.use_cov,
         "cov_mode":    variant["cov_mode"],

@@ -23,6 +23,60 @@ from training.predictions import (
 
 logger = logging.getLogger(__name__)
 
+DEFAULT_WINDOW_LEN = 100
+"""``--context_len`` / ``--branch_len`` when not given for a non-joint checkpoint."""
+
+
+def window_lengths(args, checkpoint: dict) -> tuple[int, int]:
+    """Resolve the context and branch window lengths for evaluation.
+
+    A ``--joint`` checkpoint takes both lengths only from its
+    ``model_hparams`` (``joint_ctx_len``, ``joint_branch_len``); an explicit
+    ``--context_len`` or ``--branch_len`` is an error. For other checkpoints
+    an explicit value must equal the training value stored in the
+    checkpoint's ``config`` (when it stores one); a value that is not given
+    stays :data:`DEFAULT_WINDOW_LEN`, whatever the checkpoint stored.
+
+    Args:
+        args: Parsed ``main.py evaluate`` arguments; ``None`` (or a missing
+            attribute) means the flag was not given.
+        checkpoint: The loaded checkpoint dict.
+
+    Returns:
+        ``(context_len, branch_len)``.
+
+    Raises:
+        ValueError: An explicit length for a joint checkpoint, or one that
+            differs from the stored training value.
+    """
+    hparams = checkpoint.get("model_hparams", {})
+    given = {
+        name: getattr(args, name, None)
+        for name in ("context_len", "branch_len")
+        if getattr(args, name, None) is not None
+    }
+    if hparams.get("joint", False):
+        if given:
+            flags = " and ".join(f"--{name}" for name in given)
+            raise ValueError(
+                f"{flags} cannot be set for a --joint checkpoint: its windows come from "
+                f"model_hparams (joint_ctx_len={hparams['joint_ctx_len']}, "
+                f"joint_branch_len={hparams['joint_branch_len']})"
+            )
+        return hparams["joint_ctx_len"], hparams["joint_branch_len"]
+
+    config = checkpoint.get("config") or {}
+    for name, value in given.items():
+        trained = config.get(name)
+        if trained is not None and value != trained:
+            raise ValueError(
+                f"--{name} {value} differs from the value the checkpoint was trained with ({trained})"
+            )
+    return (
+        given.get("context_len", DEFAULT_WINDOW_LEN),
+        given.get("branch_len", DEFAULT_WINDOW_LEN),
+    )
+
 
 def evaluate_model(args) -> dict:
     """Load a checkpoint and evaluate it on a CSV file.
@@ -38,8 +92,7 @@ def evaluate_model(args) -> dict:
     Args:
         args: Namespace with: ``model_path``, ``test_csv``,
             ``output_json`` (optional), ``output_predictions`` (optional),
-            ``context_len``, ``branch_len`` (ignored for a ``--joint``
-            checkpoint, which uses its stored window lengths),
+            ``context_len``, ``branch_len`` (see :func:`window_lengths`),
             ``min_context_len``, ``min_branch_len``, ``batch_size``,
             ``num_workers``, ``device``.
 
@@ -56,13 +109,7 @@ def evaluate_model(args) -> dict:
     use_cov = hparams.get("cov_feat_dim", 6) > 0
     cov_mode = hparams.get("cov_mode", "legacy")
     joint = hparams.get("joint", False)
-    # The joint model fixes its input windows; others take --context_len/--branch_len.
-    if joint:
-        context_len = hparams.get("joint_ctx_len", 64)
-        branch_len = hparams.get("joint_branch_len", 64)
-    else:
-        context_len = getattr(args, "context_len", 100)
-        branch_len = getattr(args, "branch_len", 100)
+    context_len, branch_len = window_lengths(args, checkpoint)
 
     device = resolve_device(getattr(args, "device", None))
     model.to(device)

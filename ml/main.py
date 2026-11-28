@@ -54,8 +54,9 @@ def build_parser() -> argparse.ArgumentParser:
     g_data = p_train.add_argument_group("data")
     g_data.add_argument("--data_path",       default="../data/training", help="Path to training CSV file or folder (default: ../data/training/)")
     g_data.add_argument("--ckpt_dir",        default="../results/checkpoints", help="Directory to save checkpoints")
-    g_data.add_argument("--context_len",     type=int, default=100,  help="Max context sequence length (bp)")
-    g_data.add_argument("--branch_len",      type=int, default=100,  help="Max branch sequence length (bp)")
+    # default=None marks "not given" (an error with --joint); train.py resolves it to 100.
+    g_data.add_argument("--context_len",     type=int, default=None, help="Max context sequence length (bp); 100 when not given. Not allowed with --joint")
+    g_data.add_argument("--branch_len",      type=int, default=None, help="Max branch sequence length (bp); 100 when not given. Not allowed with --joint")
     g_data.add_argument("--min_context_len", type=int, default=10,   help="Discard junctions with shorter context")
     g_data.add_argument("--min_branch_len",  type=int, default=5,    help="Discard junctions with shorter branches")
     g_data.add_argument("--val_split",       type=float, default=0.15, help="Fraction of data for validation")
@@ -75,10 +76,10 @@ def build_parser() -> argparse.ArgumentParser:
                              "'pair' = per-path [log1p(cov_own)/10, log1p(cov_other)/10, "
                              "cov_own/(cov_own+cov_other), log1p(total_reads)/10, cov_ratio_max], "
                              "'logit' = score + w*log1p(cov_own) with one learned w (init 0). "
-                             "Ignored with --no_cov")
+                             "pair/logit with --no_cov is an error")
     g_data.add_argument("--cov_dropout",     type=float, default=0.0,
                         help="Training only: probability of zeroing the coverage input of a whole row "
-                             "(the w*log1p term with --cov_mode logit)")
+                             "(the w*log1p term with --cov_mode logit); > 0 with --no_cov is an error")
     g_data.add_argument("--init_checkpoint", default=None,
                         help="Path to a .pt checkpoint to initialise weights from (fine-tuning). "
                              "If None, train from random initialisation.")
@@ -97,8 +98,8 @@ def build_parser() -> argparse.ArgumentParser:
     g_model.add_argument("--joint",      action="store_true",
                          help="One shared encoder over [last --joint_ctx_len context nt (right-aligned), first "
                               "--joint_branch_len branch nt] + a segment channel, instead of separate context and "
-                              "branch encoders; disables reverse-complement augmentation; ignores "
-                              "--context_len/--branch_len")
+                              "branch encoders; disables reverse-complement augmentation; an explicit "
+                              "--context_len/--branch_len is an error")
     g_model.add_argument("--joint_ctx_len",    type=int, default=64, help="Context positions of the --joint input (>= 8)")
     g_model.add_argument("--joint_branch_len", type=int, default=64, help="Branch positions of the --joint input (>= 8)")
 
@@ -145,8 +146,11 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--output_predictions", default=None,
                         help="Write per-junction predictions to this CSV. Default: "
                              "<output_json without .json>_predictions.csv when --output_json is set")
-    p_eval.add_argument("--context_len",    type=int, default=100, help="Max context length (bp)")
-    p_eval.add_argument("--branch_len",     type=int, default=100, help="Max branch length (bp)")
+    # default=None marks "not given"; evaluate.py resolves it (see its docstring).
+    p_eval.add_argument("--context_len",    type=int, default=None, help="Max context length (bp); 100 when not given. "
+                        "Must match the training value stored in the checkpoint; not allowed for a --joint checkpoint")
+    p_eval.add_argument("--branch_len",     type=int, default=None, help="Max branch length (bp); 100 when not given. "
+                        "Must match the training value stored in the checkpoint; not allowed for a --joint checkpoint")
     p_eval.add_argument("--min_context_len",type=int, default=10,  help="Min context length filter")
     p_eval.add_argument("--min_branch_len", type=int, default=5,   help="Min branch length filter")
     p_eval.add_argument("--batch_size",     type=int, default=64,  help="Evaluation batch size")
