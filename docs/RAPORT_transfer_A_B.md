@@ -306,6 +306,15 @@ odtworzen ma sens tylko na tych samych plikach CSV; zgodna liczba 6345
 junctionow testowych we wszystkich przebiegach to potwierdza dla zbioru
 testowego.
 
+Nadpisywanie checkpointow w trakcie odtworzen wynikalo ze wspolnego katalogu
+`results/checkpoints` (kazdy trening pisze do tego samego miejsca). W sweepie
+naprawiono to w `tune.sh` (`results/tuning/<cfg>_s<seed>/`). Skrypty odtworzenia
+nadal zapisuja do wspolnych katalogow, wiec ich ponowne uruchomienie nadpisze
+poprzednie wyniki. Oba checkpointy (glasser 99133, md5 1e649bd3..., i h32 99076,
+md5 69eb2ffb...) sa zachowane w kopii zapasowej poza scratchem, a jedyny wynik,
+ktorego scratch juz nie ma (ewaluacja glassera 71,58%), jest w backupie
+`eval_cpu_107989`.
+
 ---
 
 ## 8. Otwarte pytania / kolejne kroki
