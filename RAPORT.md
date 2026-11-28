@@ -226,6 +226,8 @@ Test context_len ∈ {100, 150, 200, 250} przy embed_dim=64, use_cov=False, seed
 | 200 bp | 57,2% | -1,6 pp | 3 |
 | 250 bp | 58,0% | -0,9 pp | 6 |
 
+Uwaga: kod sweepu w `ml/experiments/05_cerevisiae_model_analysis.ipynb` liczy pelne 5-fold CV, a powyzsza tabela opisuje pojedynczy fold 1. Ponowne uruchomienie notebooka nie odtworzy tej tabeli 1:1.
+
 Srednia dlugosc kontekstu w danych wynosi 44,7 bp, wiec wszystkie testowane wartosci to nadmiarowe okno (padding). Wyniki nie sa monotoniczne: 150 bp daje najlepszy wynik, a 200 bp spada - roznice rzedu 1 pp mieszcza sie czesciowo w szumie statystycznym (788 junctions w val foldzie, 1% ~ 8 junctions).
 
 Kluczowe spostrzezenie: **context_len=150 prawie osiaga baseline (-0,5 pp)**, co oznacza ze CNN sekwencyjny potrafi wyciagnac sygnał z sekwencji DNA przy odpowiedniej dlugosci okna. Architektura nie osiagnela twardego sufitu - potrzebuje odpowiedniego rozmiaru kontekstu.
@@ -246,6 +248,8 @@ Dodatkowy test na foldzie 1 (ctx=150, use_cov=False): model uczony i ewaluowany,
 | 50-60 | 29 | 58,6% | 55,2% | +3,4 pp |
 | 60-80 | 28 | 53,6% | 53,6% | +0,0 pp |
 | >80 | 349 | 55,9% | 53,6% | +2,3 pp |
+
+Uwaga: zapisane wyjscia notebooka `ml/experiments/05_cerevisiae_model_analysis.ipynb`, z ktorych pochodzi ta tabela, sa ze zbioru n=3939 (baseline 58,4%). Aktualne dane daja n=3965 (baseline 57,7%), bo kolejnosc przechodzenia grafu jest niedeterministyczna.
 
 Srednia dlugosc kontekstu (44,7 bp) jest mylaaca, bo rozklad jest **bimodalny**: 35% junctionow ma kontekst 20-30 bp, a 44% ma kontekst powyzej 80 bp. Typowy junction to albo ten tuz po innym skrzyzowaniu (krotki kontekst), albo glęboko w dlugim kontigu (dlugi kontekst). Przedzialy 30-60 bp lacznie maja jedynie ~18% danych.
 
