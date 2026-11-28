@@ -321,7 +321,7 @@ ktorego scratch juz nie ma (ewaluacja glassera 71,58%), jest w backupie
 
 - [ ] Grupa B, biny posrednie `repeat_len` (1-20): odroznic prawdziwy czesciowy sygnal od szumu malej proby (n=72-536) - wymagaloby wiekszej puli testowej.
 - [ ] Grupa C (kontrola, rozszerzenie istniejacego zbioru 5 organizmow z roznych rodzin) - definicja w sekcji 8.1, jeszcze nie wykonana w ramach tej sesji.
-- [ ] Ablacja wielkosci zbioru treningowego (10/30/60/90 organizmow) - krzywa uczenia w funkcji liczby genomow, kluczowy wykres z oryginalnego planu, jeszcze nie wykonany.
+- [ ] Ablacja wielkosci zbioru treningowego (10/30/60/90 organizmow) - krzywa uczenia w funkcji liczby genomow, kluczowy wykres planowany od poczatku eksperymentu, jeszcze nie wykonany.
 
 ### 8.1 Wczesny eksperyment na 5 organizmach i grupa C
 
