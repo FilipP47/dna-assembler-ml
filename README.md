@@ -72,18 +72,23 @@ bit w bit takie same jak przed ich dodaniem (test z kopia starego kodu w
   cov_own/(cov_own+cov_other), log1p(total_reads)/10, cov_ratio_max]` (udzial
   0,5 gdy oba pokrycia sa zerowe). `logit` nie podaje pokrycia do scorera,
   tylko dodaje do wyniku sciezki `w * log1p(cov_own)` z jednym uczonym
-  skalarem `w` (start 0). `--no_cov` nadal wylacza pokrycie i ma pierwszenstwo.
+  skalarem `w` (start 0). `--no_cov` nadal wylacza pokrycie; `--no_cov` razem
+  z `--cov_mode pair`/`logit` konczy sie bledem (ValueError).
 - `--cov_dropout p` (float, domyslnie 0): tylko w treningu, z
   prawdopodobienstwem `p` zeruje cechy pokrycia calego wiersza (w `logit`
-  czlon `w * log1p(cov_own)`).
+  czlon `w * log1p(cov_own)`), jednym losowaniem dla obu sciezek. `--no_cov`
+  razem z `--cov_dropout` > 0 konczy sie bledem.
 - `--joint`: jeden wspolny enkoder zamiast `context_encoder` i
   `branch_encoder`. Wejscie sciezki ma `--joint_ctx_len` (domyslnie 64)
   ostatnich nt kontekstu wyrownanych do prawej (padding z lewej) i
   `--joint_branch_len` (domyslnie 64) pierwszych nt galezi (padding z prawej),
   plus piaty kanal (0 dla kontekstu, 1 dla galezi), wiec pierwsza zasada
   galezi jest zawsze na indeksie `--joint_ctx_len`. Embedding to [GAP, global
-  max, srednia w oknie +-8 wokol styku]. `--context_len`/`--branch_len` sa
-  wtedy ignorowane, a warianty RC z `--augment` pomijane.
+  max, srednia w oknie +-8 wokol styku]. Warianty RC z `--augment` sa
+  pomijane. Okna ustawiaja tylko `--joint_ctx_len`/`--joint_branch_len`:
+  jawnie podane `--context_len` lub `--branch_len` razem z `--joint` konczy sie
+  bledem (bez `--joint` obie flagi maja jak dotad wartosc 100, gdy ich nie
+  podano).
 - `--no_rc`: przy `--augment` pomija warianty reverse-complement (zostaje
   oryginal i zamiana pozycji).
 
@@ -92,6 +97,13 @@ kazdej galezi, wiec wyniki kilku seedow mozna usredniac per galaz. W `pair`
 `cov_other` przy liczeniu tych wynikow to najwyzsze pokrycie sposrod
 pozostalych galezi (dla skrzyzowan z dwiema galeziami to ta sama para co w
 ewaluacji).
+
+Dlugosci okien w `evaluate`: checkpoint `--joint` bierze je wylacznie z
+`model_hparams` (`joint_ctx_len`, `joint_branch_len`), a jawne `--context_len`
+lub `--branch_len` jest bledem. Dla pozostalych checkpointow bez tych flag
+`evaluate` uzywa 100 (jak dotad, niezaleznie od wartosci z treningu); jawnie
+podana wartosc rozna od zapisanej w `config` checkpointu (wartosc z treningu)
+konczy sie bledem.
 
 **Walidacja przy `--split_by row` (domyslnie) jest zawyzona.** Podzial idzie po
 wierszach CSV, a w `cerevisiae_training.csv` 71% oznaczonych wierszy dzieli

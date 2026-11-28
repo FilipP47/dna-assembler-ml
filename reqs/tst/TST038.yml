@@ -4,7 +4,7 @@ header: |
   Pokrycie dopasowane do galezi --cov_mode i --cov_dropout
 level: 2.14
 links:
-- REQ038: 8d3hONh-m7Q2lmFHplZsovLadmWxvHUhnKXG4-QcWsc=
+- REQ038: k2vnCNWn9NC8YECWJioBGyfBemT3M0xWdCASN0qon9s=
 normative: true
 ref: ''
 references:
@@ -14,6 +14,6 @@ references:
   type: file
 - path: ml/tests/training/test_train_variants.py
   type: file
-reviewed: hvAP9PMvjZuJQbiSxi2Q2bC_8-I3ZTPTKM-B3Op5fEY=
+reviewed: LrBn9tZfdgZi16Ent30ihYLGa0kV4IthijvCQkRyOhk=
 text: |
-  ml/tests/models/test_mv1_variants.py::test_pair_cov_features_values, ::test_pair_scorer_input_size, ::test_swapping_branches_swaps_scores (sim_a(ctx,a,b) == sim_b(ctx,b,a) dla pair i logit, takze z --joint), ::test_logit_with_zero_weight_equals_no_cov_model, ::test_logit_adds_weighted_log_coverage, ::test_cov_dropout_zeroes_whole_rows_in_training_only, ::test_cov_dropout_zeroes_pair_features, ::test_invalid_variant_options, ::test_variant_hparams_round_trip; ml/tests/data/test_dataset_variants.py::test_branch_coverage_follows_the_branches, ::test_branch_cov_features_handles_missing_values; ml/tests/training/test_train_variants.py::test_variant_flags_parse, ::test_invalid_variant_flag_values_are_rejected, ::test_model_variant_resolution, ::test_variant_trains_stores_hparams_and_evaluates.
+  ml/tests/models/test_mv1_variants.py::test_pair_cov_features_values, ::test_pair_scorer_input_size, ::test_swapping_branches_swaps_scores (sim_a(ctx,a,b) == sim_b(ctx,b,a) dla pair i logit, takze z --joint), ::test_logit_with_zero_weight_equals_no_cov_model, ::test_logit_adds_weighted_log_coverage, ::test_cov_dropout_zeroes_whole_rows_in_training_only, ::test_cov_dropout_zeroes_pair_features, ::test_invalid_variant_options, ::test_variant_hparams_round_trip; ml/tests/data/test_dataset_variants.py::test_branch_coverage_follows_the_branches, ::test_branch_cov_features_handles_missing_values; ml/tests/training/test_train_variants.py::test_variant_flags_parse, ::test_invalid_variant_flag_values_are_rejected, ::test_model_variant_resolution, ::test_conflicting_flags_are_errors (--no_cov z --cov_mode pair/logit lub --cov_dropout > 0), ::test_no_cov_with_legacy_and_zero_dropout_still_trains, ::test_variant_trains_stores_hparams_and_evaluates.
