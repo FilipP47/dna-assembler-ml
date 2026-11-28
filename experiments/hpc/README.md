@@ -70,6 +70,11 @@ nowego pliku da inna pule. Do odtworzenia wynikow uzyj zapisanych list
 (`filtered_accessions.txt`, `full_pool_100.txt`, `output/*.txt`, a dla
 grupy B takze `sampled_pool.tsv`).
 
+Podzial robi `data/genomes_ecoli/select_split.py` (wymagany argument
+`--triangle` z macierza Mash). Jego argumenty domyslne odpowiadaja raportowi:
+`--pool-size 100`, `--dedup-threshold 0.0005`, `--n-test 10`, `--seed 42`.
+Dla grupy B dochodzi `--genus-map accession_to_genus.tsv`.
+
 ### Docker (bez SLURM, bez konta na HPC)
 
 ```
