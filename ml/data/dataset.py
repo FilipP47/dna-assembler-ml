@@ -29,7 +29,9 @@ class RawSample(NamedTuple):
         context_seq: Sequence of the junction context node.
         branch_a_seq: Sequence of branch A.
         branch_b_seq: Sequence of branch B.
-        cov_feat: Pre-computed coverage feature tensor.
+        cov_feat: Pre-computed coverage feature tensor (row-level in
+            ``legacy`` mode, ``[cov_a, cov_b, total_reads, cov_ratio_max]``
+            in ``pair``/``logit`` mode).
         label: 0 if branch_a is correct, 1 if branch_b is correct.
         junction_id: Identifier of the source junction.
     """
@@ -59,6 +61,64 @@ def one_hot(seq: str, length: int) -> torch.Tensor:
         if idx is not None:
             t[idx, i] = 1.0
     return t
+
+
+def one_hot_right(seq: str, length: int) -> torch.Tensor:
+    """Encode the last ``length`` bases of ``seq``, right-aligned.
+
+    The last base always lands at index ``length - 1``; shorter sequences are
+    padded with zero columns on the left. Used for the context of the joint
+    encoder, so the junction sits at a fixed index.
+
+    Args:
+        seq: DNA sequence string (A/C/G/T characters).
+        length: Target tensor width.
+
+    Returns:
+        Float32 tensor of shape ``(4, length)``.
+    """
+    tail = seq[-length:] if length > 0 else ""
+    t = torch.zeros(4, length, dtype=torch.float32)
+    offset = length - len(tail)
+    for i, base in enumerate(tail):
+        idx = BASE_TO_IDX.get(base.upper())
+        if idx is not None:
+            t[idx, offset + i] = 1.0
+    return t
+
+
+def branch_coverage(row: dict, base: str) -> float:
+    """Return the raw ``branch_<base>_cov`` value of a row (0 when missing).
+
+    Args:
+        row: A dictionary produced by ``pl.DataFrame.iter_rows(named=True)``.
+        base: One of A, C, G, T.
+
+    Returns:
+        The coverage as a float.
+    """
+    cov = row.get(f"branch_{base}_cov")
+    return float(cov) if cov is not None else 0.0
+
+
+def branch_cov_features(row: dict, cov_a: float, cov_b: float) -> torch.Tensor:
+    """Build the raw per-pair coverage vector used by ``pair`` and ``logit``.
+
+    The model turns it into features (``models.mv1.pair_cov_features``) or
+    the ``w * log1p(cov_own)`` term, so the values here are not normalised.
+
+    Args:
+        row: A dictionary produced by ``pl.DataFrame.iter_rows(named=True)``.
+        cov_a: Coverage of the branch on position A.
+        cov_b: Coverage of the branch on position B.
+
+    Returns:
+        Float32 tensor ``[cov_a, cov_b, total_reads, cov_ratio_max]``.
+    """
+    return torch.tensor(
+        [cov_a, cov_b, float(row.get("total_reads") or 0.0), float(row.get("cov_ratio_max") or 0.0)],
+        dtype=torch.float32,
+    )
 
 
 def coverage_features(row: dict) -> torch.Tensor:
@@ -121,6 +181,9 @@ class JunctionDataset(Dataset):
         augment: bool = False,
         use_cov_feat: bool = True,
         pair_seed: int = 0,
+        cov_mode: str = "legacy",
+        rc_augment: bool = True,
+        right_align_context: bool = False,
     ):
         """Initialise the dataset and build all sample pairs.
 
@@ -142,12 +205,25 @@ class JunctionDataset(Dataset):
                 wrong-branch index)``, so it is balanced in expectation yet
                 reproducible across runs and worker counts, independent of the
                 ``augment`` flag.
+            cov_mode: ``"legacy"`` stores the row-level 6-feature vector for
+                every pair; ``"pair"`` and ``"logit"`` store the raw vector
+                ``[cov(branch_a), cov(branch_b), total_reads, cov_ratio_max]``,
+                where ``cov(x)`` is ``branch_<base>_cov`` of the base that
+                starts ``x`` (swapped together with the branches).
+            rc_augment: With ``augment``, also add the two reverse-complement
+                variants. ``False`` keeps only the base pair and its swap.
+            right_align_context: Encode the context right-aligned
+                (:func:`one_hot_right`) instead of left-aligned with right
+                padding. Used by the joint encoder.
         """
         self.context_len  = context_len
         self.branch_len   = branch_len
         self.augment      = augment
         self.use_cov_feat = use_cov_feat
         self.pair_seed    = pair_seed
+        self.cov_mode     = cov_mode
+        self.rc_augment   = rc_augment
+        self.right_align_context = right_align_context
 
         self.samples: List[RawSample] = []
         self._build_pairs(df)
@@ -202,16 +278,19 @@ class JunctionDataset(Dataset):
                 continue
 
             wrong_seqs = []
+            wrong_bases = []
             for base in BASES:
                 if base == gt_base:
                     continue
                 seq = str(row.get(f"branch_{base}_seq") or "")
                 if seq and seq != "NA":
                     wrong_seqs.append(seq)
+                    wrong_bases.append(base)
 
             if not wrong_seqs:
                 continue
 
+            branch_cov = self.use_cov_feat and self.cov_mode != "legacy"
             cov_tensor = coverage_features(row) if self.use_cov_feat else torch.zeros(0)
 
             for wrong_idx, wrong_seq in enumerate(wrong_seqs):
@@ -224,9 +303,19 @@ class JunctionDataset(Dataset):
                 else:
                     a_seq, b_seq, base_label = correct_seq, wrong_seq, 0
 
+                cov_ab = cov_ba = cov_tensor
+                if branch_cov:
+                    cov_correct = branch_coverage(row, gt_base)
+                    cov_wrong = branch_coverage(row, wrong_bases[wrong_idx])
+                    if base_label == 0:
+                        cov_ab = branch_cov_features(row, cov_correct, cov_wrong)
+                    else:
+                        cov_ab = branch_cov_features(row, cov_wrong, cov_correct)
+                    cov_ba = cov_ab[[1, 0, 2, 3]]
+
                 # Base pair, in the drawn position.
                 self.samples.append(
-                    RawSample(context_seq, a_seq, b_seq, cov_tensor, base_label, junction_id)
+                    RawSample(context_seq, a_seq, b_seq, cov_ab, base_label, junction_id)
                 )
 
                 if self.augment:
@@ -234,8 +323,11 @@ class JunctionDataset(Dataset):
 
                     # Position swap of the base pair.
                     self.samples.append(
-                        RawSample(context_seq, b_seq, a_seq, cov_tensor, swap_label, junction_id)
+                        RawSample(context_seq, b_seq, a_seq, cov_ba, swap_label, junction_id)
                     )
+
+                    if not self.rc_augment:
+                        continue
 
                     # Reverse-complement of the base pair.
                     self.samples.append(
@@ -243,7 +335,7 @@ class JunctionDataset(Dataset):
                             reverse_complement(context_seq),
                             reverse_complement(a_seq),
                             reverse_complement(b_seq),
-                            cov_tensor,
+                            cov_ab,
                             base_label,
                             junction_id
                         )
@@ -255,7 +347,7 @@ class JunctionDataset(Dataset):
                             reverse_complement(context_seq),
                             reverse_complement(b_seq),
                             reverse_complement(a_seq),
-                            cov_tensor,
+                            cov_ba,
                             swap_label,
                             junction_id
                         )
@@ -281,7 +373,9 @@ class JunctionDataset(Dataset):
         sample = self.samples[idx]
 
         return {
-            "context":  one_hot(sample.context_seq, self.context_len),
+            "context":  (one_hot_right if self.right_align_context else one_hot)(
+                sample.context_seq, self.context_len
+            ),
             "branch_a": one_hot(sample.branch_a_seq, self.branch_len),
             "branch_b": one_hot(sample.branch_b_seq, self.branch_len),
             "cov_feat": sample.cov_feat,
