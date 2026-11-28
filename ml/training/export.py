@@ -2,7 +2,9 @@
 
 The exported ONNX graph has dynamic axes on the sequence-length dimension
 (axis 2) because the CNN uses Global Average Pooling, so the model accepts
-sequences of any length at inference time.
+sequences of any length at inference time. A ``--joint`` model is the
+exception: its context and branch windows have fixed lengths
+(``joint_ctx_len``, ``joint_branch_len``), so only the batch axis is dynamic.
 
 Called from ``main.py`` via ``handle_export(args)``.
 """
@@ -52,7 +54,8 @@ def export_to_onnx(args) -> None:
         "hidden_dim":        saved_hparams.get("hidden_dim",         args.hidden_dim),
     }
     # Architecture options added later; absent keys mean the original MV1.
-    for key in ("width_mult", "n_blocks", "residual", "scorer_batchnorm"):
+    for key in ("width_mult", "n_blocks", "residual", "scorer_batchnorm",
+                "cov_mode", "cov_dropout", "joint", "joint_ctx_len", "joint_branch_len"):
         if key in saved_hparams:
             hparams[key] = saved_hparams[key]
     logger.info("Model hparams: %s", hparams)
@@ -68,12 +71,28 @@ def export_to_onnx(args) -> None:
     B = 1
     ctx_len = args.context_len
     br_len  = args.branch_len
+    if hparams.get("joint", False):
+        # The joint encoder needs its fixed windows; the lengths are not dynamic.
+        ctx_len = hparams.get("joint_ctx_len", 64)
+        br_len  = hparams.get("joint_branch_len", 64)
     cov_dim = hparams["cov_feat_dim"]
 
     dummy_context  = torch.zeros(B, 4, ctx_len)
     dummy_branch_a = torch.zeros(B, 4, br_len)
     dummy_branch_b = torch.zeros(B, 4, br_len)
     dummy_cov      = torch.zeros(B, cov_dim)
+
+    dynamic_axes = {
+        "context":  {0: "batch", 2: "context_len"},
+        "branch_a": {0: "batch", 2: "branch_len"},
+        "branch_b": {0: "batch", 2: "branch_len"},
+        "cov_feat": {0: "batch"},
+        "sim_a":    {0: "batch"},
+        "sim_b":    {0: "batch"},
+    }
+    if hparams.get("joint", False):
+        for name in ("context", "branch_a", "branch_b"):
+            dynamic_axes[name] = {0: "batch"}
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -84,14 +103,7 @@ def export_to_onnx(args) -> None:
         str(out_path),
         input_names=["context", "branch_a", "branch_b", "cov_feat"],
         output_names=["sim_a", "sim_b"],
-        dynamic_axes={
-            "context":  {0: "batch", 2: "context_len"},
-            "branch_a": {0: "batch", 2: "branch_len"},
-            "branch_b": {0: "batch", 2: "branch_len"},
-            "cov_feat": {0: "batch"},
-            "sim_a":    {0: "batch"},
-            "sim_b":    {0: "batch"},
-        },
+        dynamic_axes=dynamic_axes,
         opset_version=17,
     )
     logger.info("Export complete -> %s", out_path)
