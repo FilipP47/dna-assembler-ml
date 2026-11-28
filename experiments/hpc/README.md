@@ -172,8 +172,6 @@ Dla grup `cpu`/`cu128` daje to m.in.:
 | polars | 1.44.1 | 1.44.1 |
 | numpy | 2.4.6 | 2.5.3 |
 | scikit-learn | 1.9.0 | 1.9.0 |
-| matplotlib | 3.11.1 | 3.11.1 |
-| seaborn | 0.13.2 | 0.13.2 |
 | wandb | 0.29.0 | 0.29.0 |
 
 Wynik: kazdy trening od `b3e2d48` wzwyz jest odtwarzalny co do wersji
