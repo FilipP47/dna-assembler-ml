@@ -719,7 +719,6 @@ dependencies = [
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12' or (extra == 'group-16-dna-assembler-ml-cpu' and extra == 'group-16-dna-assembler-ml-cu128')" },
     { name = "numpy", version = "2.5.3", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12' or (extra == 'group-16-dna-assembler-ml-cpu' and extra == 'group-16-dna-assembler-ml-cu128')" },
     { name = "polars" },
-    { name = "pyyaml" },
     { name = "scikit-learn" },
     { name = "wandb" },
 ]
@@ -748,7 +747,6 @@ notebooks = [
 requires-dist = [
     { name = "numpy", specifier = ">=1.24" },
     { name = "polars", specifier = ">=1.0" },
-    { name = "pyyaml", specifier = ">=6.0" },
     { name = "scikit-learn", specifier = ">=1.3" },
     { name = "wandb", specifier = ">=0.17" },
 ]
