@@ -63,10 +63,6 @@ torch = [
 exclude = [
     "data/dataset.py",
     "data/loader.py",
-    "experiments/01_training_data_analysis.ipynb",
-    "experiments/02_pipeline_benchmark.ipynb",
-    "experiments/03_pairwise_transfer_matrix.ipynb",
-    "experiments/04_clustering_and_specialists.ipynb",
     "experiments/05_cerevisiae_model_analysis.ipynb",
     "experiments/cov_ratio_analysis.py",
     "experiments/repeat_len_analysis.py",
@@ -84,10 +80,6 @@ exclude = [
 exclude = [
     "data/dataset.py",
     "data/loader.py",
-    "experiments/01_training_data_analysis.ipynb",
-    "experiments/02_pipeline_benchmark.ipynb",
-    "experiments/03_pairwise_transfer_matrix.ipynb",
-    "experiments/04_clustering_and_specialists.ipynb",
     "experiments/05_cerevisiae_model_analysis.ipynb",
     "experiments/utils/plot_helpers.py",
     "experiments/utils/results_io.py",
