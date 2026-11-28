@@ -50,6 +50,26 @@ Repo juz ma gotowa pule genomow i podzialy (`data/genomes_*/full_pool_100.txt`,
 `data/genomes_enterobacteriaceae/groupB_filter_and_sample.sh` +
 `groupB_download_and_mash.sh` (oba deterministyczne, seed=42).
 
+Pliki `assembly_summary*.txt` (w `.gitignore`) uzyte w faktycznym przebiegu:
+
+- Grupa A: `data/genomes_ecoli/assembly_summary.txt`, 52404 wiersze, md5
+  `3514063239b7b0ac2105d582afe22f3e`, data modyfikacji pliku 2026-09-04
+  (moze to byc data serwera NCBI, nie dzien pobrania), standardowy naglowek
+  NCBI (README_assembly_summary.txt). `groupA_download_and_mash.sh` czyta ten
+  plik z katalogu i go nie pobiera, a adres zrodlowy nie zostal zapisany.
+  Wczesniejszy, usuniety skrypt lokalny uzywal
+  `https://ftp.ncbi.nlm.nih.gov/genomes/refseq/bacteria/Escherichia_coli/assembly_summary.txt`,
+  ale nie jest potwierdzone, ze to ten sam plik.
+- Grupa B: `data/genomes_enterobacteriaceae/assembly_summary_bacteria.txt`
+  (wszystkie bakterie RefSeq, pobierany przez `groupB_filter_and_sample.sh`),
+  526292 wiersze, md5 `7a21133f9d7c9fb18b8bacfef9935120`, data modyfikacji
+  pliku 2026-09-04.
+
+NCBI aktualizuje `assembly_summary` na biezaco, wiec losowanie od zera z
+nowego pliku da inna pule. Do odtworzenia wynikow uzyj zapisanych list
+(`filtered_accessions.txt`, `full_pool_100.txt`, `output/*.txt`, a dla
+grupy B takze `sampled_pool.tsv`).
+
 ### Docker (bez SLURM, bez konta na HPC)
 
 ```
