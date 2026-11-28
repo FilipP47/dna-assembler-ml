@@ -10,10 +10,10 @@ Example::
 
     cd ml/
     python3 main.py train \\
-        --data_csv ../output/tmp/train/ecoli_training.csv --augment
+        --data_path ../data/training/ecoli_training.csv --augment
     python3 main.py export \\
-        --model_path ../output/checkpoints/mv1_siamese_cnn_best.pt \\
-        --output_onnx ../output/model.onnx
+        --model_path ../results/checkpoints/mv1_siamese_cnn_best.pt \\
+        --output_onnx ../results/model.onnx
 """
 
 from __future__ import annotations
