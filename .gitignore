@@ -3,29 +3,24 @@
 
 # Python
 ml/.venv/
-ml/venv/
 **/__pycache__/
 *.pyc
 *.pyo
 ml/.pytest_cache/
-ml/.mypy_cache/
 ml/.ruff_cache/
 *.egg-info/
 
 # Jupyter
 ml/**/.ipynb_checkpoints/
-ml/experiments/.ipynb_checkpoints/
 
 # Assembly results and generated datasets
 results/
-data/training/
-# On HPC data/training is a symlink; a pattern ending in "/" matches only directories.
+# No trailing "/": on HPC data/training is a symlink, and a pattern ending in "/" matches only directories.
 data/training
 # Covered by results/ above; listed so the tuning smoke output stays ignored if that changes.
 results/tuning_smoke/
 
 # ML artefacts
-ml/checkpoints/
 *.onnx
 *.pt
 wandb/
@@ -53,12 +48,12 @@ run.sh
 tmp*
 ml/experiments/oof_predictions.csv
 
-# experiments/hpc: duże pliki wejściowe z NCBI (pobierane skryptami)
+# experiments/hpc: large NCBI input files (downloaded by the scripts)
 experiments/hpc/data/**/assembly_summary*.txt
 experiments/hpc/data/**/complete_all.tsv
 experiments/hpc/data/**/*_candidates.tsv
 
-# małe wyniki ewaluacji z HPC (dowód liczb z raportu) - śledzone
+# Small HPC evaluation results (evidence for the report numbers) are tracked
 !experiments/hpc/results/
 experiments/hpc/results/checkpoints*/
 
