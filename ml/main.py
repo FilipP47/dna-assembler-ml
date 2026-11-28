@@ -67,6 +67,18 @@ def build_parser() -> argparse.ArgumentParser:
     g_data.add_argument("--augment",         action="store_true",    help="Enable reverse-complement augmentation")
     g_data.add_argument("--no_cov",          dest="use_cov", action="store_false",
                         help="Disable coverage features (cov_feat_dim=0)")
+    g_data.add_argument("--no_rc",           action="store_true",
+                        help="With --augment, skip the reverse-complement variants (keep the pair and its "
+                             "position swap)")
+    g_data.add_argument("--cov_mode",        choices=["legacy", "pair", "logit"], default="legacy",
+                        help="Coverage input: 'legacy' = 6 row-level features appended to both paths, "
+                             "'pair' = per-path [log1p(cov_own)/10, log1p(cov_other)/10, "
+                             "cov_own/(cov_own+cov_other), log1p(total_reads)/10, cov_ratio_max], "
+                             "'logit' = score + w*log1p(cov_own) with one learned w (init 0). "
+                             "Ignored with --no_cov")
+    g_data.add_argument("--cov_dropout",     type=float, default=0.0,
+                        help="Training only: probability of zeroing the coverage input of a whole row "
+                             "(the w*log1p term with --cov_mode logit)")
     g_data.add_argument("--init_checkpoint", default=None,
                         help="Path to a .pt checkpoint to initialise weights from (fine-tuning). "
                              "If None, train from random initialisation.")
@@ -82,6 +94,13 @@ def build_parser() -> argparse.ArgumentParser:
     g_model.add_argument("--n_blocks",   type=int,   default=3,   help="Number of conv blocks per encoder (first kernel 5, others 3)")
     g_model.add_argument("--residual",   action="store_true",     help="Add skip connections to the conv blocks (1x1 conv when widths differ)")
     g_model.add_argument("--batchnorm",  action="store_true",     help="Add BatchNorm1d after each hidden Linear of the scorer MLP (the encoder always has BatchNorm)")
+    g_model.add_argument("--joint",      action="store_true",
+                         help="One shared encoder over [last --joint_ctx_len context nt (right-aligned), first "
+                              "--joint_branch_len branch nt] + a segment channel, instead of separate context and "
+                              "branch encoders; disables reverse-complement augmentation; ignores "
+                              "--context_len/--branch_len")
+    g_model.add_argument("--joint_ctx_len",    type=int, default=64, help="Context positions of the --joint input (>= 8)")
+    g_model.add_argument("--joint_branch_len", type=int, default=64, help="Branch positions of the --joint input (>= 8)")
 
     g_opt = p_train.add_argument_group("training")
     g_opt.add_argument("--batch_size",    type=int,   default=64,   help="Batch size")

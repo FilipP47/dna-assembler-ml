@@ -17,12 +17,54 @@ from torch.utils.data import DataLoader
 from data.dataset import JunctionDataset, collate_junction_batch
 from data.loader import load_training_csv
 from data.splits import split_train_val
-from models.mv1 import Mv1JunctionModel
+from models.mv1 import BRANCH_COV_DIM, LEGACY_COV_DIM, Mv1JunctionModel
 from training.trainer import Trainer
 from training.metrics import TrainingHistory
 from training.provenance import collect_provenance
 
 logger = logging.getLogger(__name__)
+
+
+def model_variant(args) -> dict:
+    """Resolve the --cov_mode/--joint/--no_rc flags into dataset and model settings.
+
+    Missing attributes fall back to the original behaviour (legacy coverage,
+    separate encoders, reverse-complement augmentation on). ``--no_cov``
+    disables coverage whatever ``--cov_mode`` says.
+
+    Args:
+        args: Parsed ``main.py train`` arguments.
+
+    Returns:
+        Dict with ``cov_mode``, ``cov_feat_dim``, ``context_len``,
+        ``branch_len``, ``right_align_context``, ``rc_augment`` and the
+        model-only keys ``cov_dropout``, ``joint``, ``joint_ctx_len``,
+        ``joint_branch_len``.
+    """
+    use_cov = args.use_cov
+    cov_mode = getattr(args, "cov_mode", "legacy") if use_cov else "legacy"
+    if not use_cov and getattr(args, "cov_mode", "legacy") != "legacy":
+        logger.warning("--no_cov set: ignoring --cov_mode %s", args.cov_mode)
+    if cov_mode == "legacy":
+        cov_dim = LEGACY_COV_DIM if use_cov else 0
+    else:
+        cov_dim = BRANCH_COV_DIM
+    joint = getattr(args, "joint", False)
+    joint_ctx_len = getattr(args, "joint_ctx_len", 64)
+    joint_branch_len = getattr(args, "joint_branch_len", 64)
+    return {
+        "cov_mode": cov_mode,
+        "cov_feat_dim": cov_dim,
+        "context_len": joint_ctx_len if joint else args.context_len,
+        "branch_len": joint_branch_len if joint else args.branch_len,
+        "right_align_context": joint,
+        # The reverse complement of a joint path is not a valid view of it.
+        "rc_augment": not (joint or getattr(args, "no_rc", False)),
+        "cov_dropout": getattr(args, "cov_dropout", 0.0),
+        "joint": joint,
+        "joint_ctx_len": joint_ctx_len,
+        "joint_branch_len": joint_branch_len,
+    }
 
 
 def _set_seed(seed: int) -> None:
@@ -50,7 +92,9 @@ def train_model(args) -> TrainingHistory:
             ``hidden_dim``, ``ckpt_dir``, ``lr``, ``epochs``,
             ``early_stop``, ``device``, ``wandb``, ``wandb_project``,
             ``split_by``, ``lr_schedule``, ``warmup_epochs``,
-            ``width_mult``, ``n_blocks``, ``residual``, ``batchnorm``).
+            ``width_mult``, ``n_blocks``, ``residual``, ``batchnorm``,
+            ``cov_mode``, ``cov_dropout``, ``joint``, ``joint_ctx_len``,
+            ``joint_branch_len``, ``no_rc``).
             Missing tuning attributes fall back to the original behaviour.
 
     Returns:
@@ -83,22 +127,20 @@ def train_model(args) -> TrainingHistory:
         seed=args.seed,
     )
 
-    train_dataset = JunctionDataset(
-        df=df_train,
-        context_len=args.context_len,
-        branch_len=args.branch_len,
-        augment=args.augment,
-        use_cov_feat=args.use_cov,
-        pair_seed=args.seed,
-    )
-    val_dataset = JunctionDataset(
-        df=df_val,
-        context_len=args.context_len,
-        branch_len=args.branch_len,
-        augment=False,
-        use_cov_feat=args.use_cov,
-        pair_seed=args.seed,
-    )
+    variant = model_variant(args)
+    if variant["joint"] and getattr(args, "freeze_context_encoder", False):
+        raise ValueError("--freeze_context_encoder has no context encoder to freeze with --joint")
+    data_kwargs = {
+        "context_len": variant["context_len"],
+        "branch_len": variant["branch_len"],
+        "use_cov_feat": args.use_cov,
+        "pair_seed": args.seed,
+        "cov_mode": variant["cov_mode"],
+        "rc_augment": variant["rc_augment"],
+        "right_align_context": variant["right_align_context"],
+    }
+    train_dataset = JunctionDataset(df=df_train, augment=args.augment, **data_kwargs)
+    val_dataset = JunctionDataset(df=df_val, augment=False, **data_kwargs)
 
     train_loader = DataLoader(
         train_dataset,
@@ -115,17 +157,21 @@ def train_model(args) -> TrainingHistory:
         collate_fn=collate_junction_batch,
     )
 
-    cov_dim = 6 if args.use_cov else 0
     model = Mv1JunctionModel(
         context_embed_dim=args.embed_dim,
         branch_embed_dim=args.embed_dim,
-        cov_feat_dim=cov_dim,
+        cov_feat_dim=variant["cov_feat_dim"],
         hidden_dim=args.hidden_dim,
         dropout=getattr(args, "dropout", 0.3),
         width_mult=getattr(args, "width_mult", 1.0),
         n_blocks=getattr(args, "n_blocks", 3),
         residual=getattr(args, "residual", False),
         scorer_batchnorm=getattr(args, "batchnorm", False),
+        cov_mode=variant["cov_mode"],
+        cov_dropout=variant["cov_dropout"],
+        joint=variant["joint"],
+        joint_ctx_len=variant["joint_ctx_len"],
+        joint_branch_len=variant["joint_branch_len"],
     )
 
     if getattr(args, "init_checkpoint", None):
@@ -149,6 +195,8 @@ def train_model(args) -> TrainingHistory:
         "branch_len":  args.branch_len,
         "augment":     args.augment,
         "use_cov":     args.use_cov,
+        "cov_mode":    variant["cov_mode"],
+        "rc_augment":  variant["rc_augment"],
         "batch_size":  args.batch_size,
         "val_split":   args.val_split,
         "split_by":    getattr(args, "split_by", "row"),

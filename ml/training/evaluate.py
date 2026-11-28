@@ -38,7 +38,8 @@ def evaluate_model(args) -> dict:
     Args:
         args: Namespace with: ``model_path``, ``test_csv``,
             ``output_json`` (optional), ``output_predictions`` (optional),
-            ``context_len``, ``branch_len``,
+            ``context_len``, ``branch_len`` (ignored for a ``--joint``
+            checkpoint, which uses its stored window lengths),
             ``min_context_len``, ``min_branch_len``, ``batch_size``,
             ``num_workers``, ``device``.
 
@@ -53,6 +54,15 @@ def evaluate_model(args) -> dict:
     model = Mv1JunctionModel.from_hparams({"cov_feat_dim": 6, **hparams})
     model.load_state_dict(checkpoint["model_state"])
     use_cov = hparams.get("cov_feat_dim", 6) > 0
+    cov_mode = hparams.get("cov_mode", "legacy")
+    joint = hparams.get("joint", False)
+    # The joint model fixes its input windows; others take --context_len/--branch_len.
+    if joint:
+        context_len = hparams.get("joint_ctx_len", 64)
+        branch_len = hparams.get("joint_branch_len", 64)
+    else:
+        context_len = getattr(args, "context_len", 100)
+        branch_len = getattr(args, "branch_len", 100)
 
     device = resolve_device(getattr(args, "device", None))
     model.to(device)
@@ -71,11 +81,13 @@ def evaluate_model(args) -> dict:
 
     dataset = JunctionDataset(
         df=df,
-        context_len=getattr(args, "context_len", 100),
-        branch_len=getattr(args, "branch_len", 100),
+        context_len=context_len,
+        branch_len=branch_len,
         augment=False,
         use_cov_feat=use_cov,
         pair_seed=getattr(args, "seed", 0),
+        cov_mode=cov_mode,
+        right_align_context=joint,
     )
     loader = DataLoader(
         dataset,
@@ -155,10 +167,12 @@ def evaluate_model(args) -> dict:
         scores = score_branches(
             model,
             df_all,
-            context_len=getattr(args, "context_len", 100),
-            branch_len=getattr(args, "branch_len", 100),
+            context_len=context_len,
+            branch_len=branch_len,
             use_cov=use_cov,
             device=device,
+            cov_mode=cov_mode,
+            right_align_context=joint,
         )
         predictions = build_predictions(df_all, scores, junction_correct, organism)
         pred_path = Path(pred_path)

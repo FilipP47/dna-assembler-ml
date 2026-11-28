@@ -18,8 +18,11 @@ Columns:
   ``total_reads``: copied from the CSV (``repeat_len`` and ``k`` are empty
   for CSVs written before those columns existed).
 - ``cov_tie``: the two highest branch coverages are equal.
-- ``predicted_branch``: base with the highest model score
-  (``score_<base>``, the scorer output for that branch).
+- ``predicted_branch``: base with the highest model score.
+- ``score_A`` .. ``score_T`` (last columns): the model score of each branch,
+  empty for absent branches. It is the path score the model gives that branch
+  (``sim_a`` with the branch on position A; see :func:`score_branches`), so
+  files from runs with different seeds can be averaged per branch.
 - ``correct``: ``1`` if every (correct, wrong) pair of the junction was
   classified correctly, the same definition as ``junction_accuracy`` in the
   JSON; empty for junctions without a pair.
@@ -34,7 +37,14 @@ from pathlib import Path
 import polars as pl
 import torch
 
-from data.dataset import BASES, coverage_features, one_hot
+from data.dataset import (
+    BASES,
+    branch_cov_features,
+    branch_coverage,
+    coverage_features,
+    one_hot,
+    one_hot_right,
+)
 from models.base import BaseJunctionModel
 
 PREDICTION_COLUMNS = [
@@ -139,6 +149,8 @@ def score_branches(
     use_cov: bool,
     device: torch.device,
     batch_size: int = 256,
+    cov_mode: str = "legacy",
+    right_align_context: bool = False,
 ) -> list[dict[str, float]]:
     """Score every active branch of every row with the model's scorer.
 
@@ -147,23 +159,42 @@ def score_branches(
     are encoded as in :class:`data.dataset.JunctionDataset` (last
     ``context_len`` context bases, first ``branch_len`` branch bases).
 
+    In ``pair`` and ``logit`` mode ``cov`` is
+    ``[cov_own, cov_other, total_reads, cov_ratio_max]`` with ``cov_own`` the
+    branch's own ``branch_<base>_cov`` and ``cov_other`` the highest coverage
+    among the other active branches (0 without one). For a two-branch
+    junction this equals the evaluation pair; ``logit`` does not use
+    ``cov_other``.
+
     Args:
         model: Model in eval mode, already on ``device``.
         df: Rows to score (output of ``load_training_csv``).
         context_len: Context window (``--context_len``).
         branch_len: Branch window (``--branch_len``).
-        use_cov: Whether the model takes the 6 coverage features.
+        use_cov: Whether the model takes coverage input.
         device: Device of the model.
         batch_size: Number of (row, branch) items per forward pass.
+        cov_mode: The model's ``cov_mode``.
+        right_align_context: Right-align the context (``--joint`` models).
 
     Returns:
         One ``{base: score}`` dict per row, in ``df`` order.
     """
     items: list[tuple[int, str, torch.Tensor, torch.Tensor, torch.Tensor]] = []
+    encode_context = one_hot_right if right_align_context else one_hot
     for i, row in enumerate(df.iter_rows(named=True)):
-        context = one_hot(str(row.get("context_seq") or "")[-context_len:], context_len)
-        cov = coverage_features(row) if use_cov else torch.zeros(0)
-        for base, seq in _active_branches(row).items():
+        context = encode_context(
+            str(row.get("context_seq") or "")[-context_len:], context_len
+        )
+        row_cov = coverage_features(row) if use_cov else torch.zeros(0)
+        branches = _active_branches(row)
+        for base, seq in branches.items():
+            cov = row_cov
+            if use_cov and cov_mode != "legacy":
+                others = [branch_coverage(row, b) for b in branches if b != base]
+                cov = branch_cov_features(
+                    row, branch_coverage(row, base), max(others, default=0.0)
+                )
             items.append((i, base, context, one_hot(seq, branch_len), cov))
 
     scores: list[dict[str, float]] = [{} for _ in range(df.height)]
