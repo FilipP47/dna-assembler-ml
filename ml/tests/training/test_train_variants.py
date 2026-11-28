@@ -21,6 +21,7 @@ import training.evaluate as evaluate_mod
 import training.train as train_mod
 from data.dataset import BASES
 from main import build_parser
+from models.mv1 import Mv1JunctionModel
 from tests.helpers import make_junction_df
 from tests.legacy import predictions_pre_variants
 from tests.legacy.dataset_pre_variants import JunctionDataset as LegacyDataset
@@ -108,10 +109,11 @@ def test_invalid_variant_flag_values_are_rejected(argv: list[str]) -> None:
             {"cov_mode": "pair", "cov_feat_dim": 4, "rc_augment": True},
         ),
         (["--cov_mode", "logit"], {"cov_mode": "logit", "cov_feat_dim": 4}),
-        (["--no_cov", "--cov_mode", "pair"], {"cov_mode": "legacy", "cov_feat_dim": 0}),
+        (["--no_cov"], {"cov_mode": "legacy", "cov_feat_dim": 0}),
         (["--no_rc"], {"rc_augment": False, "right_align_context": False}),
+        (["--context_len", "150"], {"context_len": 150, "branch_len": 100}),
         (
-            ["--joint", "--context_len", "150", "--joint_ctx_len", "40"],
+            ["--joint", "--joint_ctx_len", "40"],
             {
                 "rc_augment": False,
                 "right_align_context": True,
@@ -122,9 +124,67 @@ def test_invalid_variant_flag_values_are_rejected(argv: list[str]) -> None:
     ],
 )
 def test_model_variant_resolution(argv: list[str], expected: dict) -> None:
-    """--no_cov wins over --cov_mode; --joint fixes the windows and drops RC."""
+    """--joint fixes the windows and drops RC; unset lengths resolve to 100."""
     variant = model_variant(build_parser().parse_args(["train", *argv]))
     assert {k: variant[k] for k in expected} == expected
+
+
+def test_window_length_flags_default_to_none() -> None:
+    """None marks "not given"; model_variant resolves it to 100."""
+    args = build_parser().parse_args(["train"])
+    assert (args.context_len, args.branch_len) == (None, None)
+    args = build_parser().parse_args(
+        ["evaluate", "--model_path", "m", "--test_csv", "t"]
+    )
+    assert (args.context_len, args.branch_len) == (None, None)
+
+
+@pytest.mark.parametrize(
+    ("argv", "message"),
+    [
+        (
+            ["--no_cov", "--cov_mode", "pair"],
+            "--no_cov disables coverage, so --cov_mode pair",
+        ),
+        (
+            ["--no_cov", "--cov_mode", "logit"],
+            "--no_cov disables coverage, so --cov_mode logit",
+        ),
+        (
+            ["--no_cov", "--cov_dropout", "0.2"],
+            "--no_cov disables coverage, so --cov_dropout 0.2",
+        ),
+        (
+            ["--joint", "--context_len", "150"],
+            "--joint_ctx_len/--joint_branch_len; remove --context_len$",
+        ),
+        (["--joint", "--branch_len", "100"], "remove --branch_len$"),
+        (
+            ["--joint", "--context_len", "100", "--branch_len", "100"],
+            "remove --context_len and --branch_len$",
+        ),
+    ],
+)
+def test_conflicting_flags_are_errors(
+    tmp_path: Path, argv: list[str], message: str
+) -> None:
+    """Conflicting combinations fail in train before anything is written."""
+    args = _tiny_args(tmp_path, "conflict", *argv)
+    with pytest.raises(ValueError, match=message):
+        model_variant(args)
+    with pytest.raises(ValueError, match=message):
+        train_model(args)
+    assert not (tmp_path / "conflict").exists()
+
+
+def test_no_cov_with_legacy_and_zero_dropout_still_trains(tmp_path: Path) -> None:
+    """--no_cov alone (or with the default --cov_mode/--cov_dropout) is fine."""
+    args = _tiny_args(
+        tmp_path, "nocov", "--no_cov", "--cov_mode", "legacy", "--cov_dropout", "0"
+    )
+    train_model(args)
+    (ckpt,) = (tmp_path / "nocov").glob("*_best.pt")
+    assert torch.load(ckpt, weights_only=False)["model_hparams"]["cov_feat_dim"] == 0
 
 
 def _tiny_args(tmp_path: Path, name: str, *extra: str) -> argparse.Namespace:
@@ -217,6 +277,19 @@ def _run(args: argparse.Namespace) -> tuple[dict, dict, str, dict, str]:
         ["--augment"],
         ["--no_cov", "--augment"],
         ["--augment", "--residual", "--batchnorm"],
+        [
+            "--lr_schedule",
+            "cosine",
+            "--warmup_epochs",
+            "3",
+            "--n_blocks",
+            "4",
+            "--residual",
+            "--no_cov",
+            "--augment",
+            "--context_len",
+            "150",
+        ],
     ],
 )
 def test_defaults_reproduce_pre_variant_code_bit_for_bit(
@@ -314,3 +387,145 @@ def test_joint_with_freeze_context_encoder_is_an_error(tmp_path: Path) -> None:
     args = _tiny_args(tmp_path, "freeze", "--joint", "--freeze_context_encoder")
     with pytest.raises(ValueError, match="freeze_context_encoder"):
         train_model(args)
+
+
+@pytest.mark.parametrize(
+    "cov_argv",
+    [["--cov_mode", "pair"], ["--cov_mode", "logit"], ["--no_cov"]],
+    ids=["pair", "logit", "no_cov"],
+)
+def test_joint_with_coverage_modes(tmp_path: Path, cov_argv: list[str]) -> None:
+    """--joint with pair, logit and no coverage: trains, evaluates, rebuilds."""
+    args = _tiny_args(
+        tmp_path,
+        "joint",
+        "--joint",
+        "--joint_ctx_len",
+        "24",
+        "--joint_branch_len",
+        "16",
+        *cov_argv,
+    )
+    _, _, _, result, _ = _run(args)
+    (ckpt_path,) = Path(args.ckpt_dir).glob("*_best.pt")
+    ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
+    hparams = ckpt["model_hparams"]
+    variant = model_variant(args)
+    assert hparams["joint"] is True
+    assert (hparams["joint_ctx_len"], hparams["joint_branch_len"]) == (24, 16)
+    assert hparams["cov_mode"] == variant["cov_mode"]
+    assert hparams["cov_feat_dim"] == variant["cov_feat_dim"]
+
+    rebuilt = Mv1JunctionModel.from_hparams(hparams)
+    assert rebuilt.hparams() == hparams
+    rebuilt.load_state_dict(ckpt["model_state"])
+    assert hasattr(rebuilt, "joint_encoder") and not hasattr(rebuilt, "context_encoder")
+    assert hasattr(rebuilt, "cov_weight") == (variant["cov_mode"] == "logit")
+
+    pred = pl.read_csv(Path(args.ckpt_dir) / "eval_predictions.csv")
+    known = pred.filter(pl.col("label_type") == "Known")
+    agree = (known["predicted_branch"] == known["ground_truth"]).cast(pl.Int64)
+    assert agree.to_list() == known["correct"].to_list()
+    assert known["correct"].mean() == pytest.approx(result["junction_accuracy"])
+
+
+def _eval_args(ckpt_path: Path, csv_path: str, **lengths: int) -> argparse.Namespace:
+    """evaluate arguments as main.py parses them, with optional window lengths."""
+    argv = [
+        "evaluate",
+        "--model_path",
+        str(ckpt_path),
+        "--test_csv",
+        csv_path,
+        "--device",
+        "cpu",
+    ]
+    for name, value in lengths.items():
+        argv += [f"--{name}", str(value)]
+    return build_parser().parse_args(argv)
+
+
+def _trained_checkpoint(tmp_path: Path, name: str, *extra: str) -> tuple[Path, str]:
+    """Train a 1-epoch model and return its checkpoint and CSV path."""
+    args = _tiny_args(tmp_path, name, "--epochs", "1", *extra)
+    train_model(args)
+    (ckpt_path,) = Path(args.ckpt_dir).glob("*_best.pt")
+    return ckpt_path, args.data_path
+
+
+@pytest.mark.parametrize(
+    "lengths",
+    [{"context_len": 24}, {"branch_len": 16}, {"context_len": 24, "branch_len": 16}],
+)
+def test_evaluate_joint_rejects_explicit_window_lengths(
+    tmp_path: Path, lengths: dict
+) -> None:
+    """A joint checkpoint takes its windows only from model_hparams."""
+    ckpt, csv = _trained_checkpoint(
+        tmp_path,
+        "joint",
+        "--joint",
+        "--joint_ctx_len",
+        "24",
+        "--joint_branch_len",
+        "16",
+    )
+    with pytest.raises(ValueError, match="cannot be set for a --joint checkpoint"):
+        evaluate_model(_eval_args(ckpt, csv, **lengths))
+
+
+def test_evaluate_joint_uses_windows_from_hparams(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without the flags the dataset gets joint_ctx_len/joint_branch_len."""
+    ckpt, csv = _trained_checkpoint(
+        tmp_path,
+        "joint",
+        "--joint",
+        "--joint_ctx_len",
+        "24",
+        "--joint_branch_len",
+        "16",
+    )
+    seen: dict[str, object] = {}
+    real = evaluate_mod.JunctionDataset
+
+    def spy(*args: object, **kwargs: object) -> object:
+        seen.update(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(evaluate_mod, "JunctionDataset", spy)
+    assert evaluate_model(_eval_args(ckpt, csv))["n_junctions"] == 40
+    assert (seen["context_len"], seen["branch_len"]) == (24, 16)
+    assert seen["right_align_context"] is True
+
+
+@pytest.mark.parametrize("name", ["context_len", "branch_len"])
+def test_evaluate_rejects_length_different_from_training(
+    tmp_path: Path, name: str
+) -> None:
+    """Non-joint: an explicit length must equal the stored training value."""
+    ckpt, csv = _trained_checkpoint(tmp_path, "plain", "--context_len", "120")
+    stored = torch.load(ckpt, map_location="cpu", weights_only=False)["config"]
+    assert (stored["context_len"], stored["branch_len"]) == (120, 100)
+    with pytest.raises(ValueError, match=f"--{name} 90 differs .* trained with"):
+        evaluate_model(_eval_args(ckpt, csv, **{name: 90}))
+    # The matching values are accepted.
+    evaluate_model(_eval_args(ckpt, csv, context_len=120, branch_len=100))
+
+
+def test_evaluate_without_length_flags_keeps_default_100(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Non-joint without the flags: 100, not the stored training value (unchanged)."""
+    ckpt, csv = _trained_checkpoint(tmp_path, "plain", "--context_len", "120")
+    seen: dict[str, object] = {}
+    real = evaluate_mod.JunctionDataset
+
+    def spy(*args: object, **kwargs: object) -> object:
+        seen.update(kwargs)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(evaluate_mod, "JunctionDataset", spy)
+    evaluate_model(_eval_args(ckpt, csv))
+    assert (seen["context_len"], seen["branch_len"]) == (100, 100)
