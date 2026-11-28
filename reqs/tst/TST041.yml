@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Domyslne flagi wariantow odtwarzaja stary trening bit w bit
+level: 4.9
+links:
+- REQ041: ryzJVxSG6VvZ7PzS9fiMwgGmxjxqOPmasusB5UbmOOM=
+normative: true
+ref: ''
+references:
+- path: ml/tests/training/test_train_variants.py
+  type: file
+- path: ml/tests/models/test_mv1_variants.py
+  type: file
+- path: ml/tests/data/test_dataset_variants.py
+  type: file
+reviewed: utFsxkQ8h8CBuQVp5NwK3aF7YAwfVfCy9GkVohaTdNw=
+text: |
+  ml/tests/training/test_train_variants.py::test_variant_flags_default_to_original_behaviour, ::test_defaults_reproduce_pre_variant_code_bit_for_bit (trening i ewaluacja z kopia starego modelu, datasetu i score_branches: te same wagi, metryki, historia, JSON i predykcje); ml/tests/models/test_mv1_variants.py::test_default_variant_matches_pre_variant_model, ::test_old_hparams_without_variant_keys_build_default_model; ml/tests/data/test_dataset_variants.py::test_default_dataset_matches_pre_variant_dataset.

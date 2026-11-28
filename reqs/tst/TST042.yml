@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Wynik kazdej galezi w predykcjach dla wariantow
+level: 3.7
+links:
+- REQ042: kOzRqBDdFQ-LeU29G_Y8wVKVuTMiBPuBmh3uvwNnoeM=
+normative: true
+ref: ''
+references:
+- path: ml/tests/training/test_train_variants.py
+  type: file
+reviewed: OFiL3DoLNnXcZ96BfyVj-Q4-UsLSvKY_GbXcT687bF8=
+text: |
+  ml/tests/training/test_train_variants.py::test_variant_trains_stores_hparams_and_evaluates (score_A..score_T to ostatnie kolumny, a dla kazdego wariantu predicted_branch == ground_truth dokladnie wtedy, gdy correct = 1).

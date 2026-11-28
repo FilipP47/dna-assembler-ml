@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Wspolny enkoder kontekstu i galezi --joint
+level: 2.15
+links:
+- REQ039: bfxyDNTF4Z91ynfi20YdmnaVjm-1ccIN8ai_jdxIRoM=
+normative: true
+ref: ''
+references:
+- path: ml/tests/models/test_mv1_variants.py
+  type: file
+- path: ml/tests/data/test_dataset_variants.py
+  type: file
+- path: ml/tests/training/test_train_variants.py
+  type: file
+reviewed: 5TdjVpoXhYdLvNZAF3zj69q2Dbgj3zAgXjHplqXxScE=
+text: |
+  ml/tests/models/test_mv1_variants.py::test_joint_shapes_and_modules, ::test_joint_junction_is_at_fixed_index (kontekst konczy sie na indeksie joint_ctx_len - 1, galaz zaczyna na joint_ctx_len, kanal segmentu 0/1), ::test_joint_window_pooling, ::test_joint_rejects_other_input_lengths, ::test_swapping_branches_swaps_scores; ml/tests/data/test_dataset_variants.py::test_one_hot_right_aligns_last_bases, ::test_right_aligned_context_in_getitem; ml/tests/training/test_train_variants.py::test_model_variant_resolution, ::test_variant_trains_stores_hparams_and_evaluates, ::test_no_rc_halves_augmented_training_set, ::test_joint_with_freeze_context_encoder_is_an_error.

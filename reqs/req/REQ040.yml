@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Augmentacja bez reverse-complement --no_rc
+level: 2.16
+links:
+- CAT002: GP2WXQ6va74slXH3u360EI5bKW5xlyPSUzhNjvVKQmw=
+normative: true
+ref: ''
+references:
+- path: ml/data/dataset.py
+  type: file
+- path: ml/training/train.py
+  type: file
+- path: ml/main.py
+  type: file
+reviewed: Zs8iZ14WGL5t6EVqPlqVseB9rmql65lHzs2LkIGe1FY=
+text: |
+  main.py train --no_rc (domyslnie wylaczone) przy --augment pomija dwa warianty reverse-complement; dla kazdej pary zostaje oryginal i zamiana pozycji, wiec zbior treningowy jest o polowe mniejszy i nadal dokladnie zbalansowany. Bez --augment flaga nic nie zmienia.

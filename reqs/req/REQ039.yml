@@ -1,0 +1,25 @@
+active: true
+derived: false
+header: |
+  Wspolny enkoder kontekstu i galezi --joint
+level: 2.15
+links:
+- CAT002: GP2WXQ6va74slXH3u360EI5bKW5xlyPSUzhNjvVKQmw=
+normative: true
+ref: ''
+references:
+- path: ml/models/mv1.py
+  type: file
+- path: ml/data/dataset.py
+  type: file
+- path: ml/training/train.py
+  type: file
+- path: ml/training/evaluate.py
+  type: file
+- path: ml/training/export.py
+  type: file
+- path: ml/main.py
+  type: file
+reviewed: RTxL3jVneRuHf2spGwU4gEHxlTAk1Nc-5T6XvUm9Ivg=
+text: |
+  main.py train --joint (domyslnie wylaczone) zastepuje context_encoder i branch_encoder jednym enkoderem wspolnym dla obu sciezek (te same wagi, te same --n_blocks, --residual, --width_mult). Wejscie sciezki to konkatenacja ostatnich --joint_ctx_len (int, domyslnie 64) nt kontekstu, wyrownanych do prawej z paddingiem z lewej, i pierwszych --joint_branch_len (int, domyslnie 64) nt galezi, z paddingiem z prawej, w kanalach one-hot plus piaty kanal rowny 0 na pozycjach kontekstu i 1 na pozycjach galezi; pierwsza zasada galezi jest zawsze na indeksie --joint_ctx_len. Embedding to konkatenacja [GAP, global max, srednia mapy cech w oknie [styk-8, styk+8)], czyli 3 * embed_dim; pierwsza warstwa wspolnego scorera ma ten rozmiar plus pokrycie wg --cov_mode. W trybie --joint --context_len/--branch_len sa ignorowane, inne dlugosci wejscia sa bledem, warianty RC przy --augment sa pomijane (zamiana pozycji zostaje), a --freeze_context_encoder jest bledem. evaluate i export biora dlugosci okien z model_hparams.

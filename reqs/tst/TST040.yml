@@ -1,0 +1,17 @@
+active: true
+derived: false
+header: |
+  Augmentacja bez reverse-complement --no_rc
+level: 2.16
+links:
+- REQ040: nbyjOxFh6klGoBtGBlXFRvc-r0Z6mOydqIn006YQ2rw=
+normative: true
+ref: ''
+references:
+- path: ml/tests/data/test_dataset_variants.py
+  type: file
+- path: ml/tests/training/test_train_variants.py
+  type: file
+reviewed: yaBZNSTgWqRCCiUVOQ-InRAEr5uMFEvcfJshd2m3uaY=
+text: |
+  ml/tests/data/test_dataset_variants.py::test_no_rc_keeps_pair_and_swap_only, ::test_no_rc_without_augment_changes_nothing; ml/tests/training/test_train_variants.py::test_no_rc_halves_augmented_training_set, ::test_variant_trains_stores_hparams_and_evaluates.

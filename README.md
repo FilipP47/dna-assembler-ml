@@ -59,6 +59,40 @@ wiec bez nich wyniki sa takie same jak wczesniej. Pelna konfiguracja przebiegu
 (wszystkie flagi), commit i najlepsza epoka trafiaja do
 `<ckpt_dir>/<run_name>_metrics.json`.
 
+Warianty modelu sa domyslnie wylaczone; bez nich wagi, metryki i predykcje sa
+bit w bit takie same jak przed ich dodaniem (test z kopia starego kodu w
+`ml/tests/legacy/`):
+
+- `--cov_mode {legacy,pair,logit}` (domyslnie `legacy`): sposob podania
+  pokrycia. `legacy` to dotychczasowe 6 cech wiersza doklejonych do obu
+  sciezek. W `pair` i `logit` pokrycie jest dopasowane do galezi: dla pary
+  (poprawna, bledna) `cov_own` to `branch_<zasada>_cov` zasady, od ktorej
+  zaczyna sie dana galaz, a `cov_other` to pokrycie drugiej galezi pary.
+  `pair` daje sciezce wektor `[log1p(cov_own)/10, log1p(cov_other)/10,
+  cov_own/(cov_own+cov_other), log1p(total_reads)/10, cov_ratio_max]` (udzial
+  0,5 gdy oba pokrycia sa zerowe). `logit` nie podaje pokrycia do scorera,
+  tylko dodaje do wyniku sciezki `w * log1p(cov_own)` z jednym uczonym
+  skalarem `w` (start 0). `--no_cov` nadal wylacza pokrycie i ma pierwszenstwo.
+- `--cov_dropout p` (float, domyslnie 0): tylko w treningu, z
+  prawdopodobienstwem `p` zeruje cechy pokrycia calego wiersza (w `logit`
+  czlon `w * log1p(cov_own)`).
+- `--joint`: jeden wspolny enkoder zamiast `context_encoder` i
+  `branch_encoder`. Wejscie sciezki ma `--joint_ctx_len` (domyslnie 64)
+  ostatnich nt kontekstu wyrownanych do prawej (padding z lewej) i
+  `--joint_branch_len` (domyslnie 64) pierwszych nt galezi (padding z prawej),
+  plus piaty kanal (0 dla kontekstu, 1 dla galezi), wiec pierwsza zasada
+  galezi jest zawsze na indeksie `--joint_ctx_len`. Embedding to [GAP, global
+  max, srednia w oknie +-8 wokol styku]. `--context_len`/`--branch_len` sa
+  wtedy ignorowane, a warianty RC z `--augment` pomijane.
+- `--no_rc`: przy `--augment` pomija warianty reverse-complement (zostaje
+  oryginal i zamiana pozycji).
+
+Predykcje z `evaluate` maja na koncu kolumny `score_A` .. `score_T` z wynikiem
+kazdej galezi, wiec wyniki kilku seedow mozna usredniac per galaz. W `pair`
+`cov_other` przy liczeniu tych wynikow to najwyzsze pokrycie sposrod
+pozostalych galezi (dla skrzyzowan z dwiema galeziami to ta sama para co w
+ewaluacji).
+
 **Walidacja przy `--split_by row` (domyslnie) jest zawyzona.** Podzial idzie po
 wierszach CSV, a w `cerevisiae_training.csv` 71% oznaczonych wierszy dzieli
 `node_seq` z innym wierszem (REQ022), wiec prawie identyczne przyklady trafiaja

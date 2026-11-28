@@ -1,0 +1,23 @@
+active: true
+derived: false
+header: |
+  Pokrycie dopasowane do galezi --cov_mode i --cov_dropout
+level: 2.14
+links:
+- CAT002: GP2WXQ6va74slXH3u360EI5bKW5xlyPSUzhNjvVKQmw=
+normative: true
+ref: ''
+references:
+- path: ml/models/mv1.py
+  type: file
+- path: ml/data/dataset.py
+  type: file
+- path: ml/training/train.py
+  type: file
+- path: ml/training/evaluate.py
+  type: file
+- path: ml/main.py
+  type: file
+reviewed: EBo7tPCEBJqoynuQA1O-kLi_se5QmlPEE8rwWXzFSrE=
+text: |
+  main.py train przyjmuje --cov_mode {legacy,pair,logit} (domyslnie legacy, dotychczasowe 6 cech wiersza doklejonych do obu sciezek) i --cov_dropout (float, domyslnie 0). W pair i logit dataset podaje dla kazdej pary wektor [cov(branch_a), cov(branch_b), total_reads, cov_ratio_max], gdzie cov(x) to branch_<zasada>_cov zasady, od ktorej zaczyna sie galaz x; zamiana pozycji zamienia tez pokrycia. pair: sciezka X dostaje [log1p(cov_own)/10, log1p(cov_other)/10, cov_own/(cov_own+cov_other) (0,5 gdy oba 0), log1p(total_reads)/10, cov_ratio_max] z own = X, a pierwsza warstwa scorera ma o 5 wejsc wiecej zamiast 6. logit: scorer jak bez pokrycia, wynik sciezki = scorer(...) + w * log1p(cov_own) z jednym uczonym skalarem w (inicjalizacja 0), wiec przy w = 0 wynik jest rowny modelowi bez pokrycia. --cov_dropout p dziala tylko w treningu: z prawdopodobienstwem p zeruje cechy pokrycia calego wiersza (w logit czlon w * log1p(cov_own)) dla obu sciezek; przy p = 0 nie pobiera liczb losowych. Dla pair i logit zamiana A<->B (z pokryciami) daje zamienione wyniki. --no_cov nadal wylacza pokrycie i ma pierwszenstwo przed --cov_mode. Ustawienia trafiaja do model_hparams, z ktorych evaluate odtwarza model.
