@@ -320,5 +320,13 @@ ktorego scratch juz nie ma (ewaluacja glassera 71,58%), jest w backupie
 ## 8. Otwarte pytania / kolejne kroki
 
 - [ ] Grupa B, biny posrednie `repeat_len` (1-20): odroznic prawdziwy czesciowy sygnal od szumu malej proby (n=72-536) - wymagaloby wiekszej puli testowej.
-- [ ] Grupa C (kontrola, rozszerzenie istniejacego zbioru 5 organizmow z roznych rodzin) - z oryginalnego planu, jeszcze nie wykonana w ramach tej sesji.
+- [ ] Grupa C (kontrola, rozszerzenie istniejacego zbioru 5 organizmow z roznych rodzin) - definicja w sekcji 8.1, jeszcze nie wykonana w ramach tej sesji.
 - [ ] Ablacja wielkosci zbioru treningowego (10/30/60/90 organizmow) - krzywa uczenia w funkcji liczby genomow, kluczowy wykres z oryginalnego planu, jeszcze nie wykonany.
+
+### 8.1 Wczesny eksperyment na 5 organizmach i grupa C
+
+Przed grupami A i B transfer sprawdzono na 5 organizmach z roznych czesci drzewa zycia: ecoli, cerevisiae, bsubtilis, mtuberculosis i hpylori. Dla kazdej pary policzono macierz transferu (fine-tuning modelu jednego organizmu na drugim). Delty transferu wyszly male i NIE korelowaly z filogeneza, np. cerevisiae->bsubtilis +7,7 pp, ecoli->hpylori +2,6 pp, bsubtilis->hpylori -5,3 pp. 5 organizmow tak od siebie odleglych to za malo i za bardzo rozrzucone, zeby cokolwiek pokazac, wiec wynik to w duzej mierze szum.
+
+Wynik pochodzil z notebookow `ml/experiments/03_pairwise_transfer_matrix.ipynb` i `04_clustering_and_specialists.ipynb` oraz skryptow `experiments/transfer/`, ktore usunieto z repozytorium. Ostatni commit na `main`, w ktorym sa wszystkie te pliki, to `a504f88` (np. `git show a504f88:ml/experiments/03_pairwise_transfer_matrix.ipynb`). Surowe wyniki (`experiments/transfer/results/`, w tym `transfer_matrix.csv`) nie byly wersjonowane.
+
+Grupa C to cross-family, czyli kontrola: rozszerzenie zbioru 5 organizmow o kolejne z innych rodzin. Obecny zbior obejmuje juz Firmicutes (bsubtilis), Actinobacteria (mtuberculosis), Campylobacterota (hpylori), Proteobacteria (ecoli) i eukarionta (cerevisiae). Wybor "najdalszych" held-out jest tu trywialny, bo organizmy sa maksymalnie odlegle z definicji doboru. Grupa C mialaby najwieksza odleglosc genomowa w calym eksperymencie i zamykalaby gradient A > B > C od gory.
