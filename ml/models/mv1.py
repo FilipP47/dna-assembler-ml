@@ -1,16 +1,19 @@
 """Siamese CNN model (MV1) for de Bruijn junction resolution.
 
-Inherits from :class:`~models.base.BaseJunctionModel` and uses a shared
-1-D CNN encoder to embed context and branch sequences into fixed-size
-vectors, which are then scored by a shared MLP.
+Inherits from :class:`~models.base.BaseJunctionModel`. Two separate 1-D CNN
+encoders with their own weights embed the sequences into fixed-size vectors:
+``context_encoder`` for the context and ``branch_encoder`` for the branches
+(the same ``branch_encoder`` encodes branch A and branch B). One MLP scorer,
+also used for both branches, scores each (context, branch) pair.
 
 Variants (all off by default, the defaults reproduce the original MV1):
 
 - ``cov_mode="pair"``: branch-matched coverage features in the scorer input.
 - ``cov_mode="logit"``: a learned ``w * log1p(cov_own)`` term added to the
   scorer output.
-- ``joint=True``: one encoder over the concatenated context and branch
-  window instead of separate context and branch encoders.
+- ``joint=True``: one encoder (``joint_encoder``) over the concatenated
+  [context || branch] window with a segment (marker) channel, used for both
+  paths, instead of the separate context and branch encoders.
 """
 
 from __future__ import annotations
@@ -100,7 +103,9 @@ def encoder_channels(n_blocks: int, width_mult: float, embed_dim: int) -> list[i
 def conv_stack(
     in_ch: int, n_blocks: int, width_mult: float, embed_dim: int, residual: bool
 ) -> nn.Sequential:
-    """Build the convolutional blocks shared by both encoder types.
+    """Build the convolutional blocks used by both encoder classes.
+
+    Each call returns new layers; encoders built from it do not share weights.
 
     The first block uses kernel size 5, the others kernel size 3. Each block
     is Conv -> ReLU -> BatchNorm, optionally wrapped in a skip connection.
@@ -173,8 +178,9 @@ class ResidualConvBlock(nn.Module):
 class DNASequenceEncoder(nn.Module):
     """Lightweight 1-D CNN that maps a one-hot DNA sequence to a dense embedding.
 
-    Used as the shared (Siamese) core for encoding the context node and both
-    branch candidates.
+    MV1 builds two instances with separate weights: ``context_encoder`` for
+    the context and ``branch_encoder``, which encodes both branch candidates
+    (A and B) with the same weights.
     """
 
     def __init__(
@@ -276,15 +282,17 @@ class JointPathEncoder(nn.Module):
 class Mv1JunctionModel(BaseJunctionModel):
     """MV1 Siamese CNN for junction branch selection.
 
-    Encodes the context, branch A, and branch B with a shared CNN encoder,
-    concatenates each branch embedding with the context and coverage features,
-    and scores both paths through a single shared MLP to preserve Siamese
-    symmetry.
+    Encodes the context with ``context_encoder`` and branches A and B with
+    ``branch_encoder`` (two separate CNNs; the branch encoder's weights are
+    the same for A and B), concatenates each branch embedding with the
+    context embedding and coverage features, and scores both paths through
+    one MLP scorer used for A and B, so swapping the branches swaps the scores.
 
     With ``joint=True`` a single :class:`JointPathEncoder` replaces the
-    context and branch encoders: each path is the context window followed by
-    the branch window, and the scorer sees only that path embedding (plus
-    coverage). ``cov_mode`` selects how coverage enters (see ``__init__``).
+    context and branch encoders: each path is [context || branch] with a
+    segment (marker) channel, encoded by the same ``joint_encoder`` for A and
+    B, and the scorer sees only that path embedding (plus coverage).
+    ``cov_mode`` selects how coverage enters (see ``__init__``).
     """
 
     def __init__(
@@ -333,7 +341,9 @@ class Mv1JunctionModel(BaseJunctionModel):
             cov_dropout: Training-only probability of zeroing the coverage
                 input of a whole row (in ``logit`` mode the ``w * ...`` term).
                 Ignored without coverage.
-            joint: Use one :class:`JointPathEncoder` for both paths.
+            joint: Replace the context and branch encoders with one
+                :class:`JointPathEncoder` over [context || branch] plus a
+                segment channel, used for both paths.
             joint_ctx_len: Context positions of the joint input; the context
                 tensor must have this length (right-aligned).
             joint_branch_len: Branch positions of the joint input; the branch
@@ -387,8 +397,8 @@ class Mv1JunctionModel(BaseJunctionModel):
             self.branch_encoder  = DNASequenceEncoder(embed_dim=branch_embed_dim,  **encoder_kwargs)
             path_dim = context_embed_dim + branch_embed_dim
 
-        # A single scorer shared across both branches preserves Siamese symmetry:
-        # branch_a and branch_b receive identical treatment with identical weights.
+        # One scorer for both branches keeps the model symmetric in A and B:
+        # branch_a and branch_b go through the same weights.
         mlp_in_dim = path_dim + self._scorer_cov_dim()
 
         scorer_layers: list[nn.Module] = []

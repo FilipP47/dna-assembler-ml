@@ -78,8 +78,11 @@ bit w bit takie same jak przed ich dodaniem (test z kopia starego kodu w
   prawdopodobienstwem `p` zeruje cechy pokrycia calego wiersza (w `logit`
   czlon `w * log1p(cov_own)`), jednym losowaniem dla obu sciezek. `--no_cov`
   razem z `--cov_dropout` > 0 konczy sie bledem.
-- `--joint`: jeden wspolny enkoder zamiast `context_encoder` i
-  `branch_encoder`. Wejscie sciezki ma `--joint_ctx_len` (domyslnie 64)
+- `--joint`: zamiast dwoch osobnych enkoderow CNN (`context_encoder` dla
+  kontekstu i `branch_encoder`, jednego dla galezi A i B) jeden enkoder
+  `joint_encoder` na [kontekst || galaz] z kanalem znacznika, ten sam dla
+  sciezek A i B. Scorer MLP w obu trybach jest jeden dla A i B. Wejscie
+  sciezki ma `--joint_ctx_len` (domyslnie 64)
   ostatnich nt kontekstu wyrownanych do prawej (padding z lewej) i
   `--joint_branch_len` (domyslnie 64) pierwszych nt galezi (padding z prawej),
   plus piaty kanal (0 dla kontekstu, 1 dla galezi), wiec pierwsza zasada
