@@ -16,9 +16,6 @@ ml/.ruff_cache/
 ml/**/.ipynb_checkpoints/
 ml/experiments/.ipynb_checkpoints/
 
-# mkdocs
-/site/
-
 # Assembly results and generated datasets
 results/
 data/training/
