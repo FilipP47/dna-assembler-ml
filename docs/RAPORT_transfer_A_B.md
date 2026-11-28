@@ -4,7 +4,7 @@ Kontynuacja `RAPORT.md`. Tamten raport zakonczyl sie hipoteza: model trenowany i
 
 Hipoteza do przetestowania: jesli model zobaczy WIELE genomow z tej samej grupy taksonomicznej, moze nauczyc sie rozpoznawac rodziny elementow repetytywnych (IS, operon rRNA) jako cecha transferowalna, zamiast pamietac pozycje w jednym genomie. Test: trening na ~90 genomach z jednej grupy, ewaluacja zero-shot na ~10 innych, trzymanych poza treningiem.
 
-Metodologia w sekcji 1 ponizej. Instrukcja odtworzenia grupy A: `experiments/group_a/README.md`.
+Metodologia w sekcji 1 ponizej. Instrukcja odtworzenia grup A i B: `experiments/hpc/README.md`.
 
 ---
 

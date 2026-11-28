@@ -24,7 +24,8 @@ Podzial odpowiedzialnosci miedzy jezykami:
 - `docs/RAPORT_tuning_modelu.md` - strojenie MV1 na grupie A (harmonogram LR,
   glebokosc, szerokosc). Dluzszy trening z cosine i 4 bloki resztkowe daja
   ok. 79% zero-shot wobec ok. 71% przed strojeniem.
-- `experiments/group_a/README.md` - jak odtworzyc eksperyment grupy A.
+- `experiments/hpc/README.md` - jak odtworzyc eksperymenty grup A i B (wybor
+  genomow, generacja danych, trening, ewaluacja).
 
 Glowny wynik pracy, transfer miedzy genomami w grupach A i B, opisuje
 `docs/RAPORT_transfer_A_B.md`. Sekcja 7 raportu zbiera ograniczenia techniczne
