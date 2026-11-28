@@ -22,6 +22,10 @@ ml/experiments/.ipynb_checkpoints/
 # Assembly results and generated datasets
 results/
 data/training/
+# On HPC data/training is a symlink; a pattern ending in "/" matches only directories.
+data/training
+# Covered by results/ above; listed so the tuning smoke output stays ignored if that changes.
+results/tuning_smoke/
 
 # ML artefacts
 ml/checkpoints/
@@ -60,6 +64,9 @@ experiments/hpc/data/**/*_candidates.tsv
 # małe wyniki ewaluacji z HPC (dowód liczb z raportu) - śledzone
 !experiments/hpc/results/
 experiments/hpc/results/checkpoints*/
+
+# SLURM logs of the tuning sweep (tune_array.sh --output=logs/...)
+experiments/hpc/logs/
 
 # Doorstop HTML output
 public/
