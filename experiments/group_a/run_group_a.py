@@ -60,8 +60,7 @@ def train_generalist(cfg: dict) -> Path:
     """Train the generalist model on the full group A train directory.
 
     Returns:
-        Checkpoint directory (resumable via a `.done` sentinel, matching
-        `experiments/transfer/run_experiments.py`).
+        Checkpoint directory (resumable via a `.done` sentinel).
     """
     ckpt_dir = RESULTS_DIR / "generalist"
     sentinel = ckpt_dir / ".done"
