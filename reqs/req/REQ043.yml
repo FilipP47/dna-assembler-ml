@@ -1,0 +1,23 @@
+active: true
+derived: false
+header: |
+  Sweep strojenia z tuning_sets.tsv
+level: '4.10'
+links:
+- CAT004: ZMdfGXzJMu7pq0Jiymarvl_IK7j5ED8b5BfOsWRnKkE=
+normative: true
+ref: ''
+references:
+- path: experiments/hpc/tuning_sets.tsv
+  type: file
+- path: experiments/hpc/tasks/tune.sh
+  type: file
+- path: experiments/hpc/tune_array.sh
+  type: file
+- path: experiments/hpc/aggregate_tuning.py
+  type: file
+- path: experiments/hpc/verify_tuning.py
+  type: file
+reviewed: DYICeboli9sMTX-E99q0cKz4BnlgVWdJPnAVo0lJ3nY=
+text: |
+  Konfiguracje sweepu strojenia sa w experiments/hpc/tuning_sets.tsv (kolumny set, name, train_flags, eval_flags, separator TAB): zestaw glasser (9 konfiguracji pierwszego sweepu, z --context_len 150 --no_cov --augment w kazdym wierszu) i h32_variants (7 wariantow; wiersze --joint bez flag ewaluacji, pozostale z --context_len 150). tasks/tune.sh wymaga TUNE_SET (brak lub nieznana wartosc to blad), mapuje SLURM_ARRAY_TASK_ID na cfg = (idx-1) % N i seed = SEEDS[(idx-1) / N] z SEEDS=(42 123 7), odrzuca indeks spoza 1..3N, przy DRY_RUN=1 tylko wypisuje polecenia train i evaluate, przy SMOKE=1 trenuje 2 epoki, ewaluuje na pierwszym CSV i pisze do results/tuning_smoke/<cfg>_s<seed>/, a katalog repo ustala przez git rev-parse --show-toplevel. Dla zestawu glasser polecenia sa po sparsowaniu przez main.py identyczne jak w poprzednim skrypcie z HPC. tune_array.sh loguje do logs/tune_%A_%a.out wezel, GPU, commit, liczbe zmienionych plikow, TUNE_SET, SMOKE i wersje torcha/CUDA. aggregate_tuning.py <root> <base_cfg> podaje per konfiguracja liczbe seedow, srednia, odchylenie (- dla jednego seeda), roznice do sredniej bazowej i do bazowej na seedzie 42. verify_tuning.py --set ... --root ... [--commit] [--smoke] sprawdza kazdy istniejacy przebieg zestawu (pliki ewaluacji, 6345 skrzyzowan, JSON vs predykcje, commit, git_dirty, najlepsza epoka, wezel/GPU z logu, flagi treningu wzgledem TSV), brakujace przebiegi wypisuje jako INFO i zwraca kod rozny od 0 przy problemie.

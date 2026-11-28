@@ -226,3 +226,71 @@ sieci (zweryfikowane z `docker run --network none`) - nie pobiera nic z
 NCBI, bo uzywa genomow juz w repo. To jest zamierzone: test dymny ma
 sprawdzic, ze obraz sam w sobie dziala od poczatku do konca, nie ze NCBI
 jest dostepne.
+
+## Strojenie (sweep konfiguracji)
+
+Konfiguracje sweepu sa w jednym pliku, `tuning_sets.tsv` (kolumny `set`,
+`name`, `train_flags`, `eval_flags`, separator TAB, flagi rozwiniete). Czyta go
+zarowno `tasks/tune.sh`, jak i `verify_tuning.py`. Zestaw `glasser` to
+9 konfiguracji pierwszego sweepu, a `h32_variants` to 7 wariantow modelu
+(kontrola, bez augmentacji, `--no_rc`, `--cov_mode pair/logit`, `--joint`).
+Wiersze `--joint` nie maja flag ewaluacji, bo `evaluate` bierze okna z
+`model_hparams` checkpointu i odrzuca jawne `--context_len`/`--branch_len`.
+Wiersze bez `--joint` maja `--context_len 150`, bo bez tej flagi `evaluate`
+uzylby 100, a nie wartosci z treningu.
+
+Indeks zadania tablicy mapuje sie na konfiguracje i seed tak:
+`cfg = (idx-1) % N`, `seed = SEEDS[(idx-1) / N]`, `SEEDS=(42 123 7)`. Dla
+`glasser` (N=9) to 1-27, dla `h32_variants` (N=7) seed 42 to 1-7, 123 to 8-14,
+a 7 to 15-21. Wyniki trafiaja do `results/tuning/<cfg>_s<seed>/{checkpoints,eval}`,
+a log zadania do `experiments/hpc/logs/tune_<job>_<task>.out`. Katalog `logs/`
+trzeba utworzyc przed `sbatch`, bo SLURM go nie zaklada. Katalog repo `tune.sh`
+ustala przez `git rev-parse --show-toplevel` (z `SLURM_SUBMIT_DIR`), wiec
+nie ma w nim sztywnej sciezki.
+
+```
+cd experiments/hpc && mkdir -p logs
+# podglad polecen bez uruchamiania (dziala tez poza SLURM-em)
+DRY_RUN=1 TUNE_SET=h32_variants SLURM_ARRAY_TASK_ID=6 bash tasks/tune.sh
+# test dymny: 2 epoki, ewaluacja tylko na pierwszym CSV, wyniki w results/tuning_smoke/
+sbatch --export=ALL,TUNE_SET=h32_variants,SMOKE=1 --nodelist=h32 --time=00:30:00 --array=1-7 tune_array.sh
+# pelny sweep
+sbatch --export=ALL,TUNE_SET=h32_variants --nodelist=h32 --array=1-21 tune_array.sh
+sbatch --export=ALL,TUNE_SET=glasser --array=1-27%2 tune_array.sh
+```
+
+`TUNE_SET` jest wymagany; brak lub nieznana wartosc konczy zadanie bledem
+przed treningiem, podobnie jak indeks spoza zakresu. `--nodelist`, `--time` i
+`--array` podane w `sbatch` nadpisuja wartosci z `#SBATCH`. Zadanie korzysta z
+gotowego venv `$SCRATCH/venv-tune` (albo `TUNE_VENV`) i na starcie wypisuje do
+logu linie `klucz=wartosc`: `hostname`, `gpu`, `git_head`,
+`git_status_lines`, `tune_set`, `smoke`, wersje torcha i CUDA, nazwe i
+compute capability GPU, a z `tune.sh` takze `run_name`. Z tych linii
+`verify_tuning.py` sprawdza wezel i GPU.
+
+Podsumowanie i weryfikacja:
+
+```
+python3 aggregate_tuning.py ../../results/tuning h32_ctrl
+python3 verify_tuning.py --set h32_variants --root ../../results/tuning --commit <hash>
+python3 verify_tuning.py --set h32_variants --root ../../results/tuning_smoke --smoke
+```
+
+`aggregate_tuning.py` liczy dla kazdej konfiguracji trafnosc wazona liczba
+skrzyzowan po CSV testowych i podaje liczbe seedow, srednia, odchylenie (`-`
+dla jednego seeda), roznice wzgledem sredniej bazowej konfiguracji i roznice
+wzgledem bazowej na tym samym seedzie 42. Niepelne seedy sa normalne, bo
+czesc przebiegow jest warunkowa.
+
+`verify_tuning.py` sprawdza kazdy istniejacy przebieg zestawu: 10 plikow
+ewaluacji, 6345 skrzyzowan, zgodnosc trafnosci z JSON i z predykcji co do
+0,01 pp, wlasciwy checkpoint i zbior testowy, commit (`--commit` jako
+prefiks, bez niego zgodnosc commitu treningu i ewaluacji), `git_dirty=False`,
+najlepsza epoke (w zakresie 1..liczba epok, a przy `early_stop >= epochs`
+pelna liczbe epok), wezel i GPU z logu (`glasser` dla `glasser`, `h32` z
+RTX PRO 6000 dla `h32_variants`) oraz flagi treningu zapisane w checkpoincie
+wzgledem TSV. Brakujace przebiegi wypisuje jako INFO; brak logu oznacza INFO
+"wezel/GPU niesprawdzone". `--smoke` sprawdza tylko obecnosc JSON i
+`*_predictions.csv` dla seeda 42 kazdej konfiguracji oraz flagi (z
+nadpisaniami smoke). Kod wyjscia jest rozny od 0, gdy ktorykolwiek przebieg
+ma problem.

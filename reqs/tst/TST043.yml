@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Sweep strojenia z tuning_sets.tsv
+level: '4.10'
+links:
+- REQ043: 8pHDuCeyK5MhWYnuKdmUhbMkzdFBwWjrZDH7bz-HRRw=
+normative: true
+ref: ''
+references:
+- path: ml/tests/hpc/test_tuning_scripts.py
+  type: file
+reviewed: zm1wyr-hFiSyoX7i3T90XkXMkNJMbhwd4UfCIKPl67g=
+text: |
+  ml/tests/hpc/test_tuning_scripts.py: parsowanie TSV (::test_tsv_sets_and_order, ::test_glasser_rows_carry_the_former_common_flags, ::test_every_row_is_a_valid_training_and_eval_setup, ::test_h32_joint_rows_use_the_default_branch_len, ::test_flag_spec_defaults_match_main_py, ::test_tsv_errors, ::test_tsv_empty_eval_column_and_comments, ::test_expected_config_parsing), mapowanie indeksu (::test_task_index_mapping, ::test_tune_sh_dry_run_matches_python_mapping, ::test_tune_sh_rejects_bad_set_or_index, ::test_tune_sh_smoke_dry_run_uses_smoke_dir), verify na syntetycznych katalogach (::test_verify_accepts_consistent_runs_and_reports_missing_as_info, ::test_verify_flags_mismatch, ::test_verify_joint_ignores_context_len, ::test_verify_accepts_pre_variant_glasser_config, ::test_verify_run_level_problems, ::test_verify_json_vs_predictions, ::test_verify_epochs_without_early_stop, ::test_verify_node_and_gpu, ::test_verify_smoke, ::test_verify_smoke_requires_predictions) i agregacja (::test_aggregate_table, ::test_aggregate_cli). Rownowaznosc zestawu glasser ze starym skryptem sprawdzono recznie dla idx 1..27 (falszywy uv na PATH, porownanie sparsowanych argumentow).
