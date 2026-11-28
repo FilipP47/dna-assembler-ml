@@ -37,6 +37,33 @@ README opisuje uruchomienie i odtwarzalnosc srodowiska.
 
 Budowanie: `cargo build --release` (binarka w `target/release/dna-assembler`).
 
+Genomy referencyjne `genomes/*.fna` nie sa w repozytorium (`*.fna` jest w
+`.gitignore`), trzeba je pobrac z NCBI (https://www.ncbi.nlm.nih.gov/nuccore/)
+i zapisac jako nieskompresowany FASTA w `genomes/<nazwa>.fna`. Nazwa pliku
+bez rozszerzenia wyznacza nazwe CSV (`data/training/<nazwa>_training.csv`).
+Numery assembly nie zostaly zapisane; lokalne kopie uzywane w projekcie maja
+w naglowkach nastepujace sekwencje RefSeq:
+
+| Plik | Organizm | Sekwencje |
+|---|---|---|
+| `genomes/cerevisiae.fna` | *S. cerevisiae* S288C | 17: NC_001133.9, NC_001134.8, NC_001135.5, NC_001136.10, NC_001137.3, NC_001138.5, NC_001139.9, NC_001140.6, NC_001141.2, NC_001142.9, NC_001143.9, NC_001144.5, NC_001145.3, NC_001146.8, NC_001147.6, NC_001148.4, NC_001224.1 |
+| `genomes/ecoli.fna` | *E. coli* K-12 MG1655 | NC_000913.3 |
+| `genomes/bsubtilis.fna` | *B. subtilis* 168 | NC_000964.3 |
+| `genomes/hpylori.fna` | *H. pylori* 26695 | NC_000915.1 |
+| `genomes/mtuberculosis.fna` | *M. tuberculosis* H37Rv | NC_000962.3 |
+
+Pobranie przez E-utilities NCBI (kilka akcesji po przecinku daje jeden plik
+wielorekordowy, jak dla cerevisiae):
+
+```
+curl -s "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_000915.1&rettype=fasta&retmode=text" \
+  > genomes/hpylori.fna
+```
+
+Dla `hpylori.fna` sprawdzono, ze sekwencja jest identyczna z lokalna kopia;
+rozni sie tylko zawijanie linii. Genomy grup A i B pobieraja skrypty w
+`experiments/hpc/` (patrz jego README).
+
 Generowanie danych treningowych (cerevisiae, k=21, pokrycie 100x):
 
 ```
