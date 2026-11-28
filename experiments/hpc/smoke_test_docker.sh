@@ -1,8 +1,9 @@
 #!/bin/bash
 # End-to-end smoke test for the Docker image: generate -> train (2 epochs)
 # -> evaluate, on 3 small local genomes. Deliberately does not touch NCBI
-# or any other network service - uses genomes/*.fna already in the repo,
-# so this also works with `docker run --network none`.
+# or any other network service - uses genomes/*.fna copied into the image
+# from the build context (not tracked in git, see README.md for where to
+# download them), so this also works with `docker run --network none`.
 #
 # Run from the host:
 #   docker run --rm -v "$PWD/work:/work" dna-assembler-ml \

@@ -248,7 +248,9 @@ w `docs/RAPORT_transfer_A_B.md`, sekcja 7.8. Dla porownania, powtorzenia z seeda
 (`genomes/hpylori.fna`, `bsubtilis.fna`, `mtuberculosis.fna` - H. pylori,
 B. subtilis, M. tuberculosis), trenuje 2 epoki, ewaluuje. Dziala w pelni bez
 sieci (zweryfikowane z `docker run --network none`) - nie pobiera nic z
-NCBI, bo uzywa genomow juz w repo. To jest zamierzone: test dymny ma
+NCBI, bo uzywa genomow skopiowanych do obrazu z kontekstu budowania. Pliki
+`genomes/*.fna` nie sa w gicie (`.gitignore`), trzeba je najpierw pobrac
+wedlug sekcji "Szybki start" w glownym `README.md`. To jest zamierzone: test dymny ma
 sprawdzic, ze obraz sam w sobie dziala od poczatku do konca, nie ze NCBI
 jest dostepne.
 
