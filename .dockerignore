@@ -1,6 +1,10 @@
 .git/
+# Root-level dotfiles and dot-directories (editor and tool state)
+# are never needed in the image. Patterns here are relative to the build
+# context root, unlike .gitignore, so nested paths need an explicit **/.
+.*
 target/
-results/
+**/results/
 data/training/
 ml/.venv/
 ml/venv/
@@ -8,7 +12,7 @@ ml/venv/
 *.pyc
 ml/.pytest_cache/
 ml/.mypy_cache/
-ml/.ruff_cache/
+**/.ruff_cache/
 *.egg-info/
 ml/**/.ipynb_checkpoints/
 wandb/
@@ -16,6 +20,11 @@ wandb/
 *.pt
 .vscode/
 .idea/
+# Local scratch, Doorstop HTML and analysis output
+tmp*
+public/
+run.sh
+ml/experiments/oof_predictions.csv
 experiments/hpc/results/
 experiments/hpc/data/genomes_ecoli/fasta/
 experiments/hpc/data/genomes_ecoli/sketches/
