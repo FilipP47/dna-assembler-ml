@@ -236,8 +236,9 @@ zarowno `tasks/tune.sh`, jak i `verify_tuning.py`. Zestaw `glasser` to
 (kontrola, bez augmentacji, `--no_rc`, `--cov_mode pair/logit`, `--joint`).
 Wiersze `--joint` nie maja flag ewaluacji, bo `evaluate` bierze okna z
 `model_hparams` checkpointu i odrzuca jawne `--context_len`/`--branch_len`.
-Wiersze bez `--joint` maja `--context_len 150`, bo bez tej flagi `evaluate`
-uzylby 100, a nie wartosci z treningu.
+Wiersze bez `--joint` maja jawne `--context_len 150`. `evaluate` wzialby te
+sama wartosc z `config` checkpointu, ale jawna flaga jest sprawdzana z tym
+configiem, a polecenia zostaja takie same jak w `eval_zero_shot.sh`.
 
 Indeks zadania tablicy mapuje sie na konfiguracje i seed tak:
 `cfg = (idx-1) % N`, `seed = SEEDS[(idx-1) / N]`, `SEEDS=(42 123 7)`. Dla

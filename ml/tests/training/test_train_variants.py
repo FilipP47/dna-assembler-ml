@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import polars as pl
@@ -514,11 +516,8 @@ def test_evaluate_rejects_length_different_from_training(
     evaluate_model(_eval_args(ckpt, csv, context_len=120, branch_len=100))
 
 
-def test_evaluate_without_length_flags_keeps_default_100(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """Non-joint without the flags: 100, not the stored training value (unchanged)."""
-    ckpt, csv = _trained_checkpoint(tmp_path, "plain", "--context_len", "120")
+def _spy_dataset_kwargs(monkeypatch: pytest.MonkeyPatch) -> dict[str, object]:
+    """Record the keyword arguments evaluate passes to JunctionDataset."""
     seen: dict[str, object] = {}
     real = evaluate_mod.JunctionDataset
 
@@ -527,5 +526,104 @@ def test_evaluate_without_length_flags_keeps_default_100(
         return real(*args, **kwargs)
 
     monkeypatch.setattr(evaluate_mod, "JunctionDataset", spy)
-    evaluate_model(_eval_args(ckpt, csv))
+    return seen
+
+
+def test_evaluate_without_length_flags_uses_stored_config(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """Non-joint without the flags: the training values from checkpoint config."""
+    ckpt, csv = _trained_checkpoint(tmp_path, "plain", "--context_len", "150")
+    stored = torch.load(ckpt, map_location="cpu", weights_only=False)["config"]
+    assert (stored["context_len"], stored["branch_len"]) == (150, 100)
+    seen = _spy_dataset_kwargs(monkeypatch)
+    with caplog.at_level("WARNING", logger=evaluate_mod.__name__):
+        evaluate_model(_eval_args(ckpt, csv))
+    assert (seen["context_len"], seen["branch_len"]) == (150, 100)
+    assert not [r for r in caplog.records if r.levelname == "WARNING"]
+
+
+def test_evaluate_explicit_flags_give_same_result_as_stored_config(
+    tmp_path: Path,
+) -> None:
+    """Explicit matching flags and no flags evaluate identically."""
+    ckpt, csv = _trained_checkpoint(tmp_path, "plain", "--context_len", "150")
+    implicit = evaluate_model(_eval_args(ckpt, csv))
+    explicit = evaluate_model(_eval_args(ckpt, csv, context_len=150, branch_len=100))
+    assert implicit == explicit
+
+
+def _strip_config(ckpt: Path, keys: tuple[str, ...] | None = None) -> Path:
+    """Save a copy of ``ckpt`` without ``config`` (or without some of its keys)."""
+    data = torch.load(ckpt, map_location="cpu", weights_only=False)
+    if keys is None:
+        del data["config"]
+    else:
+        for key in keys:
+            del data["config"][key]
+    out = ckpt.with_name("stripped_" + ckpt.name)
+    torch.save(data, out)
+    return out
+
+
+def test_evaluate_checkpoint_without_config_defaults_to_100_with_warning(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """No provenance config: 100 for both, and a warning naming both."""
+    ckpt, csv = _trained_checkpoint(tmp_path, "plain", "--context_len", "150")
+    old = _strip_config(ckpt)
+    seen = _spy_dataset_kwargs(monkeypatch)
+    with caplog.at_level("WARNING", logger=evaluate_mod.__name__):
+        evaluate_model(_eval_args(old, csv))
     assert (seen["context_len"], seen["branch_len"]) == (100, 100)
+    (warning,) = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert "context_len/branch_len" in warning.getMessage()
+    assert "default 100" in warning.getMessage()
+
+    # Explicit flags are taken as given, with nothing to check against.
+    caplog.clear()
+    with caplog.at_level("WARNING", logger=evaluate_mod.__name__):
+        evaluate_model(_eval_args(old, csv, context_len=150, branch_len=100))
+    assert (seen["context_len"], seen["branch_len"]) == (150, 100)
+    assert not [r for r in caplog.records if r.levelname == "WARNING"]
+
+
+def test_evaluate_config_missing_one_length_defaults_only_that_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    """A config without branch_len: context_len from config, branch_len 100."""
+    ckpt, csv = _trained_checkpoint(tmp_path, "plain", "--context_len", "150")
+    partial = _strip_config(ckpt, ("branch_len",))
+    seen = _spy_dataset_kwargs(monkeypatch)
+    with caplog.at_level("WARNING", logger=evaluate_mod.__name__):
+        evaluate_model(_eval_args(partial, csv))
+    assert (seen["context_len"], seen["branch_len"]) == (150, 100)
+    (warning,) = [r for r in caplog.records if r.levelname == "WARNING"]
+    assert "does not store branch_len;" in warning.getMessage()
+
+
+def test_evaluate_cli_warning_goes_to_stderr(tmp_path: Path) -> None:
+    """main.py evaluate prints the fallback warning on stderr."""
+    ckpt, csv = _trained_checkpoint(tmp_path, "plain")
+    old = _strip_config(ckpt)
+    main_py = Path(__file__).resolve().parents[2] / "main.py"
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(main_py),
+            "evaluate",
+            "--model_path",
+            str(old),
+            "--test_csv",
+            csv,
+            "--device",
+            "cpu",
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        cwd=main_py.parent,
+    )
+    assert "[WARNING]" in proc.stderr
+    assert "does not store context_len/branch_len" in proc.stderr
+    assert "does not store" not in proc.stdout

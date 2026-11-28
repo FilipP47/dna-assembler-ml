@@ -24,7 +24,7 @@ from training.predictions import (
 logger = logging.getLogger(__name__)
 
 DEFAULT_WINDOW_LEN = 100
-"""``--context_len`` / ``--branch_len`` when not given for a non-joint checkpoint."""
+"""Window length for a non-joint checkpoint whose ``config`` does not store it."""
 
 
 def window_lengths(args, checkpoint: dict) -> tuple[int, int]:
@@ -35,7 +35,9 @@ def window_lengths(args, checkpoint: dict) -> tuple[int, int]:
     ``--context_len`` or ``--branch_len`` is an error. For other checkpoints
     an explicit value must equal the training value stored in the
     checkpoint's ``config`` (when it stores one); a value that is not given
-    stays :data:`DEFAULT_WINDOW_LEN`, whatever the checkpoint stored.
+    is taken from that ``config``. A checkpoint without the value (no
+    provenance, saved before ``config`` was recorded) falls back to
+    :data:`DEFAULT_WINDOW_LEN` with a warning.
 
     Args:
         args: Parsed ``main.py evaluate`` arguments; ``None`` (or a missing
@@ -66,16 +68,30 @@ def window_lengths(args, checkpoint: dict) -> tuple[int, int]:
         return hparams["joint_ctx_len"], hparams["joint_branch_len"]
 
     config = checkpoint.get("config") or {}
-    for name, value in given.items():
+    resolved: dict[str, int] = {}
+    defaulted: list[str] = []
+    for name in ("context_len", "branch_len"):
         trained = config.get(name)
-        if trained is not None and value != trained:
-            raise ValueError(
-                f"--{name} {value} differs from the value the checkpoint was trained with ({trained})"
-            )
-    return (
-        given.get("context_len", DEFAULT_WINDOW_LEN),
-        given.get("branch_len", DEFAULT_WINDOW_LEN),
-    )
+        if name in given:
+            value = given[name]
+            if trained is not None and value != trained:
+                raise ValueError(
+                    f"--{name} {value} differs from the value the checkpoint was trained with ({trained})"
+                )
+            resolved[name] = value
+        elif trained is not None:
+            resolved[name] = trained
+        else:
+            resolved[name] = DEFAULT_WINDOW_LEN
+            defaulted.append(name)
+    if defaulted:
+        logger.warning(
+            "checkpoint config does not store %s; using the default %d "
+            "(pass the flag to set the training value)",
+            "/".join(defaulted),
+            DEFAULT_WINDOW_LEN,
+        )
+    return resolved["context_len"], resolved["branch_len"]
 
 
 def evaluate_model(args) -> dict:

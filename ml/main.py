@@ -147,10 +147,12 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Write per-junction predictions to this CSV. Default: "
                              "<output_json without .json>_predictions.csv when --output_json is set")
     # default=None marks "not given"; evaluate.py resolves it (see its docstring).
-    p_eval.add_argument("--context_len",    type=int, default=None, help="Max context length (bp); 100 when not given. "
-                        "Must match the training value stored in the checkpoint; not allowed for a --joint checkpoint")
-    p_eval.add_argument("--branch_len",     type=int, default=None, help="Max branch length (bp); 100 when not given. "
-                        "Must match the training value stored in the checkpoint; not allowed for a --joint checkpoint")
+    p_eval.add_argument("--context_len",    type=int, default=None, help="Max context length (bp). Default: the training value stored in the "
+                        "checkpoint (100 with a warning when it stores none); an explicit value must match it. "
+                        "Not allowed for a --joint checkpoint")
+    p_eval.add_argument("--branch_len",     type=int, default=None, help="Max branch length (bp). Default: the training value stored in the "
+                        "checkpoint (100 with a warning when it stores none); an explicit value must match it. "
+                        "Not allowed for a --joint checkpoint")
     p_eval.add_argument("--min_context_len",type=int, default=10,  help="Min context length filter")
     p_eval.add_argument("--min_branch_len", type=int, default=5,   help="Min branch length filter")
     p_eval.add_argument("--batch_size",     type=int, default=64,  help="Evaluation batch size")

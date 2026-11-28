@@ -101,9 +101,10 @@ ewaluacji).
 Dlugosci okien w `evaluate`: checkpoint `--joint` bierze je wylacznie z
 `model_hparams` (`joint_ctx_len`, `joint_branch_len`), a jawne `--context_len`
 lub `--branch_len` jest bledem. Dla pozostalych checkpointow bez tych flag
-`evaluate` uzywa 100 (jak dotad, niezaleznie od wartosci z treningu); jawnie
-podana wartosc rozna od zapisanej w `config` checkpointu (wartosc z treningu)
-konczy sie bledem.
+`evaluate` bierze `context_len` i `branch_len` z `config` checkpointu, czyli
+wartosci z treningu. Jesli checkpoint ich nie zapisuje (stare checkpointy bez
+provenance), uzywa 100 i wypisuje ostrzezenie na stderr. Jawnie podana wartosc
+rozna od zapisanej w `config` konczy sie bledem, a rowna dziala jak bez flagi.
 
 **Walidacja przy `--split_by row` (domyslnie) jest zawyzona.** Podzial idzie po
 wierszach CSV, a w `cerevisiae_training.csv` 71% oznaczonych wierszy dzieli

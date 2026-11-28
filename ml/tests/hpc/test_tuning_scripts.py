@@ -92,7 +92,7 @@ def test_every_row_is_a_valid_training_and_eval_setup(set_name: str) -> None:
             # A joint checkpoint rejects explicit window lengths in evaluate.
             assert (eval_args.context_len, eval_args.branch_len) == (None, None)
         else:
-            # Without --context_len evaluate would use 100, not the training value.
+            # Explicit, as in eval_zero_shot.sh; evaluate checks it against config.
             assert eval_args.context_len == variant["context_len"]
             assert eval_args.branch_len in (None, variant["branch_len"])
         expected = verify.expected_config(cfg.train_flags)
