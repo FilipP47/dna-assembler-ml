@@ -33,11 +33,12 @@ jobs:
           version: "0.11.2"
       - name: uv sync (dev + cpu, from uv.lock)
         run: uv sync --frozen
-      # Legacy files are listed in [tool.ruff.lint/format] exclude in ml/pyproject.toml.
+      # Legacy files are listed in [tool.ruff.lint/format] exclude in ml/pyproject.toml
+      # (ml/, including ml/tests/hpc) and in experiments/hpc/ruff.toml (experiments/hpc).
       - name: ruff format --check
-        run: uv run --no-sync ruff format --check .
+        run: uv run --no-sync ruff format --check . ../experiments/hpc/*.py
       - name: ruff check
-        run: uv run --no-sync ruff check .
+        run: uv run --no-sync ruff check . ../experiments/hpc/*.py
       - name: pytest
         run: uv run --no-sync pytest
       # Runs once reqs/ exists (added together with the doorstop dev dependency).

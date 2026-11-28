@@ -1,0 +1,27 @@
+# Ruff settings for experiments/hpc/*.py (checked in CI, see .github/workflows/ci.yml).
+# Explicitly listed files honour the excludes below too.
+force-exclude = true
+
+[lint]
+# Legacy files that predate the ruff rule; remove a file once it is cleaned up.
+exclude = [
+    "analyze_repeat_len.py",
+    "analyze_repeat_len_all.py",
+    "baseline_max_coverage.py",
+    "collect_repeats.py",
+    "collect_results.py",
+    "collect_solo.py",
+    "investigate_best_organisms.py",
+]
+
+[format]
+# Legacy files that predate the ruff rule; remove a file once it is cleaned up.
+exclude = [
+    "analyze_repeat_len.py",
+    "analyze_repeat_len_all.py",
+    "baseline_max_coverage.py",
+    "collect_repeats.py",
+    "collect_results.py",
+    "collect_solo.py",
+    "investigate_best_organisms.py",
+]
