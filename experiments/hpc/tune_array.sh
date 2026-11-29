@@ -14,6 +14,7 @@
 #   mkdir -p logs
 #   sbatch --export=ALL,TUNE_SET=glasser --array=1-27%2 tune_array.sh
 #   sbatch --export=ALL,TUNE_SET=h32_variants --nodelist=h32 --array=1-21 tune_array.sh
+#   sbatch --export=ALL,TUNE_SET=h32_confirm --nodelist=h32 --array=1-27 tune_array.sh
 # --nodelist, --time and --array given to sbatch override the defaults above.
 
 set -euo pipefail

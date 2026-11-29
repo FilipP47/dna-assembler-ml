@@ -1,7 +1,10 @@
 #!/bin/bash
-# Task body for the tuning sweeps (group_a farthest). Configurations come from
-# experiments/hpc/tuning_sets.tsv (columns set, name, train_flags, eval_flags);
-# TUNE_SET picks the rows. Array index 1..N*3 maps to (config, seed):
+# Task body for the tuning sweeps. Configurations come from
+# experiments/hpc/tuning_sets.tsv (columns set, name, train_flags, eval_flags
+# and the optional train_data, test_data); TUNE_SET picks the rows.
+# train_data/test_data are directories under data/training; an empty or
+# missing value means group_a/farthest_train / group_a/farthest_test.
+# Array index 1..N*3 maps to (config, seed):
 # config = (idx-1) % N, seed = SEEDS[(idx-1) / N].
 #
 # Required: TUNE_SET, SLURM_ARRAY_TASK_ID.
@@ -30,11 +33,15 @@ fi
 CFG_NAMES=()
 CFG_TRAIN=()
 CFG_EVAL=()
-while IFS=$'\x1f' read -r name train_flags eval_flags; do
+CFG_TRAIN_DATA=()
+CFG_TEST_DATA=()
+while IFS=$'\x1f' read -r name train_flags eval_flags train_data test_data; do
     CFG_NAMES+=("$name")
     CFG_TRAIN+=("$train_flags")
     CFG_EVAL+=("$eval_flags")
-done < <(awk -F'\t' -v set="$TUNE_SET" 'NR > 1 && $1 == set { print $2 "\x1f" $3 "\x1f" $4 }' "$TSV")
+    CFG_TRAIN_DATA+=("${train_data:-group_a/farthest_train}")
+    CFG_TEST_DATA+=("${test_data:-group_a/farthest_test}")
+done < <(awk -F'\t' -v set="$TUNE_SET" 'NR > 1 && $1 == set { print $2 "\x1f" $3 "\x1f" $4 "\x1f" $5 "\x1f" $6 }' "$TSV")
 
 N=${#CFG_NAMES[@]}
 if [ "$N" -eq 0 ]; then
@@ -55,6 +62,8 @@ NAME="${CFG_NAMES[$CI]}"
 SEED="${SEEDS[$SI]}"
 TRAIN_FLAGS="${CFG_TRAIN[$CI]}"
 EVAL_FLAGS="${CFG_EVAL[$CI]}"
+TRAIN_DIR="$ROOT/data/training/${CFG_TRAIN_DATA[$CI]}"
+TEST_DIR="$ROOT/data/training/${CFG_TEST_DATA[$CI]}"
 
 SUFFIX=""
 EXTRA=""
@@ -66,15 +75,24 @@ fi
 RUN_NAME="${NAME}_s${SEED}"
 OUT="$ROOT/results/tuning${SUFFIX}/${RUN_NAME}"
 CKPT="$OUT/checkpoints/mv1_siamese_cnn_${RUN_NAME}_best.pt"
-TEST_DIR="$ROOT/data/training/group_a/farthest_test"
-TEST_CSVS=("$TEST_DIR"/*.csv)
-if [ ! -e "${TEST_CSVS[0]}" ]; then
+# Both data directories are checked before training; DRY_RUN only warns.
+data_error() {
     if [ "${DRY_RUN:-0}" = "1" ]; then
-        echo "# warning: no test CSVs in $TEST_DIR; showing the evaluate command with a placeholder" >&2
+        echo "# warning: $1; showing the commands anyway" >&2
     else
-        echo "tune.sh: no test CSVs in $TEST_DIR (checked before training)" >&2
+        echo "tune.sh: $1 (checked before training)" >&2
         exit 1
     fi
+}
+if [ ! -d "$TRAIN_DIR" ]; then
+    data_error "training directory $TRAIN_DIR does not exist"
+fi
+if [ ! -d "$TEST_DIR" ]; then
+    data_error "test directory $TEST_DIR does not exist"
+fi
+TEST_CSVS=("$TEST_DIR"/*.csv)
+if [ ! -e "${TEST_CSVS[0]}" ]; then
+    data_error "no test CSVs in $TEST_DIR (the evaluate command uses a placeholder)"
 fi
 if [ "${SMOKE:-0}" = "1" ]; then
     TEST_CSVS=("${TEST_CSVS[0]}")
@@ -83,7 +101,7 @@ fi
 # Flag strings are word-split on purpose: they hold plain "--flag value" tokens.
 # shellcheck disable=SC2206
 TRAIN_CMD=(uv run --no-sync --project "$ROOT/ml" python3 "$ROOT/ml/main.py" train
-    --data_path "$ROOT/data/training/group_a/farthest_train"
+    --data_path "$TRAIN_DIR"
     --ckpt_dir "$OUT/checkpoints"
     --device "$DEVICE"
     --seed "$SEED"

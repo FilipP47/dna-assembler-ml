@@ -255,10 +255,23 @@ jest dostepne.
 ## Strojenie (sweep konfiguracji)
 
 Konfiguracje sweepu sa w jednym pliku, `tuning_sets.tsv` (kolumny `set`,
-`name`, `train_flags`, `eval_flags`, separator TAB, flagi rozwiniete). Czyta go
-zarowno `tasks/tune.sh`, jak i `verify_tuning.py`. Zestaw `glasser` to
-9 konfiguracji pierwszego sweepu, a `h32_variants` to 7 wariantow modelu
-(kontrola, bez augmentacji, `--no_rc`, `--cov_mode pair/logit`, `--joint`).
+`name`, `train_flags`, `eval_flags`, `train_data`, `test_data`, separator TAB,
+flagi rozwiniete). Czyta go zarowno `tasks/tune.sh`, jak i `verify_tuning.py`.
+`train_data` i `test_data` to katalogi wzgledem `data/training` (np.
+`group_b/random_train`), te same, ktore tworza `organize_splits.sh` i
+`organize_splits_B.sh` i ktorych uzywaja `tasks/train_full.sh` oraz
+`tasks/eval_zero_shot.sh`. Pusta lub pominieta kolumna oznacza
+`group_a/farthest_train` i `group_a/farthest_test`, wiec wiersze bez tych
+kolumn dzialaja jak wczesniej. Zestaw `glasser` to 9 konfiguracji pierwszego
+sweepu, a `h32_variants` to 7 wariantow modelu (kontrola, bez augmentacji,
+`--no_rc`, `--cov_mode pair/logit`, `--joint`), oba na grupie A farthest.
+`h32_confirm` to 9 przebiegow potwierdzajacych na pozostalych podzialach
+(A random, B farthest, B random), w kolejnosci `a_random_ctrl`,
+`a_random_no_rc`, `b_farthest_ctrl`, `b_farthest_no_rc`, `b_random_ctrl`,
+`b_random_no_rc`, `a_random_noaug`, `b_farthest_noaug`, `b_random_noaug`, z
+flagami takimi jak `h32_ctrl`, `h32_no_rc` i `h32_noaug`. Przed treningiem
+`tune.sh` sprawdza, ze oba katalogi wiersza istnieja i ze katalog testowy ma
+co najmniej jeden CSV (przy `DRY_RUN=1` tylko ostrzega).
 Wiersze `--joint` nie maja flag ewaluacji, bo `evaluate` bierze okna z
 `model_hparams` checkpointu i odrzuca jawne `--context_len`/`--branch_len`.
 Wiersze bez `--joint` maja jawne `--context_len 150`. `evaluate` wzialby te
@@ -268,7 +281,8 @@ configiem, a polecenia zostaja takie same jak w `eval_zero_shot.sh`.
 Indeks zadania tablicy mapuje sie na konfiguracje i seed tak:
 `cfg = (idx-1) % N`, `seed = SEEDS[(idx-1) / N]`, `SEEDS=(42 123 7)`. Dla
 `glasser` (N=9) to 1-27, dla `h32_variants` (N=7) seed 42 to 1-7, 123 to 8-14,
-a 7 to 15-21. Wyniki trafiaja do `results/tuning/<cfg>_s<seed>/{checkpoints,eval}`,
+a 7 to 15-21, a dla `h32_confirm` (N=9) seed 42 to 1-9, 123 to 10-18, a 7 to
+19-27. Wyniki trafiaja do `results/tuning/<cfg>_s<seed>/{checkpoints,eval}`,
 a log zadania do `experiments/hpc/logs/tune_<job>_<task>.out`. Katalog `logs/`
 trzeba utworzyc przed `sbatch`, bo SLURM go nie zaklada. Katalog repo `tune.sh`
 ustala przez `git rev-parse --show-toplevel` (z `SLURM_SUBMIT_DIR`), wiec
@@ -283,6 +297,7 @@ sbatch --export=ALL,TUNE_SET=h32_variants,SMOKE=1 --nodelist=h32 --time=00:30:00
 # pelny sweep
 sbatch --export=ALL,TUNE_SET=h32_variants --nodelist=h32 --array=1-21 tune_array.sh
 sbatch --export=ALL,TUNE_SET=glasser --array=1-27%2 tune_array.sh
+sbatch --export=ALL,TUNE_SET=h32_confirm --nodelist=h32 --array=1-27 tune_array.sh
 ```
 
 `TUNE_SET` jest wymagany; brak lub nieznana wartosc konczy zadanie bledem
@@ -300,6 +315,8 @@ Podsumowanie i weryfikacja:
 python3 aggregate_tuning.py ../../results/tuning h32_ctrl
 python3 verify_tuning.py --set h32_variants --root ../../results/tuning --commit <hash>
 python3 verify_tuning.py --set h32_variants --root ../../results/tuning_smoke --smoke
+python3 aggregate_tuning.py ../../results/tuning --set h32_confirm --base-of ctrl
+python3 verify_tuning.py --set h32_confirm --root ../../results/tuning --commit <hash>
 ```
 
 `aggregate_tuning.py` liczy dla kazdej konfiguracji trafnosc wazona liczba
@@ -308,18 +325,36 @@ dla jednego seeda), roznice wzgledem sredniej bazowej konfiguracji i roznice
 wzgledem bazowej na tym samym seedzie 42. Niepelne seedy sa normalne, bo
 czesc przebiegow jest warunkowa.
 
-`verify_tuning.py` sprawdza kazdy istniejacy przebieg zestawu: 10 plikow
-ewaluacji, 6345 skrzyzowan, zgodnosc trafnosci z JSON i z predykcji co do
-0,01 pp, wlasciwy checkpoint i zbior testowy, commit (`--commit` jako
+Z `--set <zestaw> --base-of <sufiks>` tabela obejmuje tylko wiersze zestawu,
+pogrupowane po `test_data`. Odniesieniem w grupie jest wiersz konczacy sie na
+`_<sufiks>` (dla `ctrl` np. `b_random_ctrl`), takze na seedzie 42. Kolumna
+`maxcov%` to baseline max-coverage tego zbioru testowego, liczony funkcja
+`evaluate_file` z `baseline_max_coverage.py` (ten sam skrypt i to samo
+filtrowanie co kolumna baseline w `docs/RAPORT_transfer_A_B.md`) na CSV z
+`data/training/<test_data>` (`--data-root` zmienia katalog). `maxcov%` jest
+wazony liczba skrzyzowan, tak jak `mean%` modelu. Pod tabela jest tez srednia
+per organizm, czyli wartosc z tabeli raportu (dla A farthest obie to 56,33%,
+dla B farthest 56,02% wazone i 55,44% per organizm). Gdy katalogu testowego
+nie ma, baseline jest czytany z kolumny `baseline_correct` plikow
+`*_predictions.csv` przebiegow grupy, po skrzyzowaniach z niepusta kolumna
+`correct` (te same, ktore licza sie do `n_junctions`).
+
+`verify_tuning.py` sprawdza kazdy istniejacy przebieg zestawu: tyle plikow
+ewaluacji, ile CSV jest w katalogu testowym wiersza (`--data-root`, domyslnie
+`data/training`), te sama liczbe skrzyzowan we wszystkich przebiegach z tym
+samym `test_data` (dla `group_a/farthest_test` dodatkowo 6345), zgodnosc
+trafnosci z JSON i z predykcji co do 0,01 pp, wlasciwy checkpoint, zbior
+treningowy i testowy, commit (`--commit` jako
 prefiks, bez niego zgodnosc commitu treningu i ewaluacji), `git_dirty=False`,
 najlepsza epoke (w zakresie 1..liczba epok, a przy `early_stop >= epochs`
 pelna liczbe epok), wezel i GPU z logu (`glasser` dla `glasser`, `h32` z
-RTX PRO 6000 dla `h32_variants`) oraz flagi treningu zapisane w checkpoincie
-wzgledem TSV. Brakujace przebiegi wypisuje jako INFO. Brak logu
+RTX PRO 6000 dla `h32_variants` i `h32_confirm`) oraz flagi treningu zapisane w checkpoincie
+wzgledem TSV. Brakujace przebiegi wypisuje jako INFO, a na koncu podaje
+`n_junctions` dla kazdego `test_data`. Brak logu
 `tune_*.out` z `run_name` przebiegu ("wezel/GPU niesprawdzone") jest bledem
-dla `h32_variants`, a dla `glasser` tylko INFO, bo wczesniejsze przebiegi
+dla `h32_variants` i `h32_confirm`, a dla `glasser` tylko INFO, bo wczesniejsze przebiegi
 glasser nie maja takich logow. `--smoke` wymaga przebiegu z seedem 42 dla
 kazdej konfiguracji i sprawdza to samo co tryb pelny (flagi z nadpisaniami
 smoke, commit, `git_dirty`, najlepsza epoke, wezel i GPU), poza liczba plikow
-ewaluacji (10) i skrzyzowan (6345). Kod wyjscia jest rozny od 0, gdy
+ewaluacji i skrzyzowan. Kod wyjscia jest rozny od 0, gdy
 ktorykolwiek przebieg ma problem.

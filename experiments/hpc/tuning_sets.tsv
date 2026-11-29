@@ -1,4 +1,4 @@
-set	name	train_flags	eval_flags
+set	name	train_flags	eval_flags	train_data	test_data
 glasser	base	--context_len 150 --no_cov --augment --epochs 50 --early_stop 10	--context_len 150
 glasser	cos150	--context_len 150 --no_cov --augment --epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3	--context_len 150
 glasser	cos150_w2	--context_len 150 --no_cov --augment --epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --width_mult 2	--context_len 150
@@ -15,3 +15,12 @@ h32_variants	h32_cov_pair	--epochs 150 --early_stop 150 --lr_schedule cosine --w
 h32_variants	h32_cov_logit	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --augment --cov_mode logit	--context_len 150
 h32_variants	h32_joint	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --no_cov --augment --joint --joint_ctx_len 150 --joint_branch_len 100	
 h32_variants	h32_joint_cov_logit	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --augment --joint --joint_ctx_len 150 --joint_branch_len 100 --cov_mode logit	
+h32_confirm	a_random_ctrl	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment	--context_len 150	group_a/random_train	group_a/random_test
+h32_confirm	a_random_no_rc	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment --no_rc	--context_len 150	group_a/random_train	group_a/random_test
+h32_confirm	b_farthest_ctrl	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment	--context_len 150	group_b/farthest_train	group_b/farthest_test
+h32_confirm	b_farthest_no_rc	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment --no_rc	--context_len 150	group_b/farthest_train	group_b/farthest_test
+h32_confirm	b_random_ctrl	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment	--context_len 150	group_b/random_train	group_b/random_test
+h32_confirm	b_random_no_rc	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment --no_rc	--context_len 150	group_b/random_train	group_b/random_test
+h32_confirm	a_random_noaug	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov	--context_len 150	group_a/random_train	group_a/random_test
+h32_confirm	b_farthest_noaug	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov	--context_len 150	group_b/farthest_train	group_b/farthest_test
+h32_confirm	b_random_noaug	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov	--context_len 150	group_b/random_train	group_b/random_test
