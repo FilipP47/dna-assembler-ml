@@ -358,3 +358,77 @@ kazdej konfiguracji i sprawdza to samo co tryb pelny (flagi z nadpisaniami
 smoke, commit, `git_dirty`, najlepsza epoke, wezel i GPU), poza liczba plikow
 ewaluacji i skrzyzowan. Kod wyjscia jest rozny od 0, gdy
 ktorykolwiek przebieg ma problem.
+
+### Przedzialy ufnosci (bootstrap)
+
+`bootstrap_ci.py` liczy 95% przedzialy ufnosci trafnosci przebiegow sweepu
+i sparowane roznice miedzy dwiema konfiguracjami. Czyta `eval/*_predictions.csv`
+kazdego przebiegu `<cfg>_s<seed>` i bierze skrzyzowania z niepusta kolumna
+`correct`, te same, ktore `verify_tuning.py` porownuje z JSON. Trafnosc
+przebiegu to odsetek poprawnych skrzyzowan po wszystkich plikach testowych,
+czyli trafnosc JSON wazona `n_junctions`. Gdy obie roznia sie o wiecej niz
+0,01 pp, skrypt konczy sie bledem.
+
+Przedzialy sa percentylowe, z 10000 powtorzen bootstrapu (`--n-boot`) na
+dwoch poziomach. Na poziomie `junction` losowane ze zwracaniem sa skrzyzowania
+zbioru testowego. Na poziomie `genome` losowane ze zwracaniem sa najpierw
+pliki testowe (genomy), potem skrzyzowania w kazdym wylosowanym genomie;
+genom wylosowany dwa razy dostaje dwa niezalezne losowania skrzyzowan.
+Przedzial genomowy jest zwykle szerszy, bo uwzglednia rozrzut trafnosci
+miedzy genomami, i to on lepiej odpowiada pytaniu, czy wynik przeniesie sie
+na inne genomy.
+
+Z `--pair A B` skrypt podaje roznice `A - B` w pp dla kazdego wspolnego seeda
+i srednia po seedach. W kazdym powtorzeniu to samo losowanie skrzyzowan (albo
+genomow) dotyczy wszystkich przebiegow, wiec roznica jest sparowana na tym
+samym zbiorze testowym; przebiegi musza miec dokladnie te same skrzyzowania.
+p-wartosc jest dwustronna: `min(1, 2 * min(#(d <= 0) + 1, #(d >= 0) + 1) / (B + 1))`
+po roznicach `d` z `B` powtorzen, wiec najmniejsza mozliwa wartosc to
+`2 / (B + 1)` (0,0002 przy 10000). Srednia po seedach jest liczona w kazdym
+powtorzeniu, wiec jej przedzial obejmuje tylko losowosc zbioru testowego, a
+nie rozrzut miedzy seedami treningu (przy 3 seedach tego drugiego nie da sie
+rzetelnie oszacowac bootstrapem). Kazda analiza startuje z tego samego
+`--rng-seed` (domyslnie 0), wiec wynik nie zalezy od tego, jakie inne
+konfiguracje sa w katalogu.
+
+Skrypt potrzebuje numpy, wiec uruchamia sie go w srodowisku `ml/`:
+
+```
+uv run --no-sync --project ../../ml python3 bootstrap_ci.py ../../results/tuning --set h32_variants --pair h32_no_rc h32_ctrl
+uv run --no-sync --project ../../ml python3 bootstrap_ci.py ../../results/tuning --set h32_variants --pair h32_no_rc h32_ctrl --seed 42
+```
+
+Tabela na stdout ma jeden wiersz na konfiguracje i seed (oraz `mean` przy
+kilku seedach) z trafnoscia i oboma przedzialami, a pod nia roznice pary z
+przedzialami i p-wartosciami. Pelne wyniki ida do CSV
+`<root>/bootstrap_ci_<set>[_s<seed>].csv` (`--csv` zmienia sciezke), jeden
+wiersz na (konfiguracja lub para, seed lub `mean`, poziom), z kolumnami:
+
+- `kind`: `config` albo `pair`;
+- `name`: nazwa konfiguracji albo `A - B`;
+- `seed`: seed albo `mean`;
+- `level`: `junction` albo `genome`;
+- `n_seeds`, `n_genomes`, `n_junctions`: liczba seedow (1 poza `mean`),
+  genomow i skrzyzowan;
+- `estimate_pp`: trafnosc w % albo roznica w pp na pelnych danych;
+- `ci_low_pp`, `ci_high_pp`: granice 95% przedzialu;
+- `p_value`: p-wartosc roznicy (puste dla `config`);
+- `n_boot`: liczba powtorzen.
+
+Na danych syntetycznych wielkosci A farthest (10 genomow po 634 skrzyzowania,
+trafnosci genomow 62-80%, 3 seedy, bez systematycznej roznicy miedzy
+konfiguracjami) wyglada to tak:
+
+```
+pair h32_no_rc - h32_ctrl (pp, paired on the same junctions/genomes)
+ seed    diff    junction 95% CI       p      genome 95% CI       p
+   42   -0.13   [ -0.63,   0.38]  0.6319   [ -0.99,   0.76]  0.7831
+  123   -0.62   [ -1.10,  -0.11]  0.0186   [ -1.44,   0.16]  0.1268
+    7   +0.03   [ -0.49,   0.55]  0.9413   [ -0.65,   0.76]  0.9811
+ mean   -0.24   [ -0.53,   0.05]  0.1084   [ -0.76,   0.27]  0.3812
+```
+
+Pojedynczy seed moze dac "istotna" roznice na poziomie skrzyzowan (tu 123),
+ktora znika na poziomie genomow i po usrednieniu seedow. Dlatego wnioski
+warto opierac na wierszu `mean` i przedziale genomowym. Trzy seedy i oba
+poziomy dla dwoch konfiguracji licza sie lokalnie okolo 10 s.

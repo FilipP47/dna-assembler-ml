@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Bootstrapowe przedzialy ufnosci sweepu
+level: 4.11
+links:
+- REQ044: DPfSlUuMS9OitvbppFkYC1ZMgtF9MMqFE9F_jWD3ZdU=
+normative: true
+ref: ''
+references:
+- path: ml/tests/hpc/test_bootstrap_ci.py
+  type: file
+reviewed: yrZpZ3HgOmaklkovHDDcji67g1fcZE8qFaSoQ98mDbk=
+text: |
+  ml/tests/hpc/test_bootstrap_ci.py na syntetycznych przebiegach (10 genomow o trafnosci 50-80%, h32_no_rc = h32_ctrl z 30 blednymi skrzyzowaniami na genom zamienionymi na poprawne, czyli dokladnie +10 pp): zgodnosc z JSON i blad przy rozbieznosci (::test_load_run_matches_json, ::test_load_run_rejects_json_mismatch), znana roznica per seed i srednia z przedzialem i minimalna p-wartoscia (::test_known_paired_difference), zerowa roznica dla przebiegu sparowanego z soba (::test_identical_configs_have_zero_difference), szerokosc przedzialu junction zgodna z dwumianowa i szerszy przedzial genome (::test_config_intervals), wagi losowania (::test_resample_weights_shapes_and_totals), determinizm (::test_deterministic), blad parowania przy roznych skrzyzowaniach (::test_pair_needs_the_same_junctions) i CLI (::test_cli_writes_table_and_csv, ::test_cli_usage_errors, ::test_cli_missing_pair_results).
