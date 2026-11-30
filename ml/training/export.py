@@ -6,7 +6,7 @@ sequences of any length at inference time. A ``--joint`` model is the
 exception: its context and branch windows have fixed lengths
 (``joint_ctx_len``, ``joint_branch_len``), so only the batch axis is dynamic.
 
-Called from ``main.py`` via ``handle_export(args)``.
+Called from ``main.py`` via ``export_to_onnx(args)``.
 """
 
 from __future__ import annotations

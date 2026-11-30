@@ -1,7 +1,7 @@
 """End-to-end training pipeline.
 
 Loads data, builds the model, and runs :class:`~training.trainer.Trainer`.
-Called from ``main.py`` via ``handle_train(args)``.
+Called from ``main.py`` via ``train_model(args)``.
 """
 
 from __future__ import annotations
