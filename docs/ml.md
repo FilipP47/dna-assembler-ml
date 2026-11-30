@@ -185,7 +185,7 @@ Format CSV, etykiety, pary i podzialy: [data.md](data.md).
 
 - `train_model` przed wczytaniem danych ustawia `--seed` dla `random`, `numpy`, `torch` i `torch.cuda`, wlacza `cudnn.deterministic` i wylacza `cudnn.benchmark` (REQ028).
 - Pozycja poprawnej galezi w parze zalezy tylko od `pair_seed`, `junction_id` i indeksu blednej galezi, nie od kolejnosci wierszy ani liczby workerow (REQ006).
-- Wynik zalezy od modelu GPU: ten sam kod i seed daja rozne wyniki na roznych wezlach ([RAPORT_transfer_A_B.md](RAPORT_transfer_A_B.md), 7.8). Porownania robi sie wiec w obrebie jednego wezla.
+- Wynik zalezy od modelu GPU: ten sam kod i seed daja rozne wyniki na roznych wezlach ([reports/transfer-a-b.md](reports/transfer-a-b.md), 7.8). Porownania robi sie wiec w obrebie jednego wezla.
 - `test_defaults_reproduce_pre_variant_code_bit_for_bit` (`tests/training/test_train_variants.py`, REQ041): bez flag wariantow trening i ewaluacja daja bit w bit te same wagi, `*_metrics.json`, `training_history.csv`, JSON i predykcje co kopia kodu z `tests/legacy/`. Sprawdzane na CPU dla domyslnych flag, `--augment`, `--no_cov`, `--residual --batchnorm` i konfiguracji ctrl.
 - Kazdy przebieg zapisuje commit, `git_dirty` i config w checkpoincie i `*_metrics.json`; bez gita commit pochodzi z `GIT_COMMIT` lub ma wartosc `unknown` (REQ031).
 - Dane CSV nie sa powtarzalne bit w bit (REQ019); odtwarzalny jest trening na ustalonych plikach.

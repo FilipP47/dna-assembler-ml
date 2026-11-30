@@ -18,7 +18,7 @@ by -0.4 pp on glasser, and the same code differs by 1.69 pp between the two
 GPUs. Training is deterministic per node, so the n=4 re-runs give only 2
 distinct results; the tolerance is an estimate, not a confidence interval.
 The source of the +1.29 pp shift since the original run is not established
-(see ``docs/RAPORT_transfer_A_B.md``, section 7.8).
+(see ``docs/reports/transfer-a-b.md``, section 7.8).
 
 Usage (from the repo root)::
 

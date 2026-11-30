@@ -110,7 +110,7 @@ Kroki (`select_split.py`):
 | B farthest | 10 | 10 875 | 4 709 |
 | B random | 10 | 14 698 | 6 725 |
 
-Oceniane junctiony to suma `n_junctions` z `experiments/hpc/results/eval_group_*/*.json`, rowna sumie `usable` w `baseline_results.json` (labeled po filtrach). Wiersze CSV to `total_rows` z tego samego pliku. Te same liczby podaja [RAPORT_transfer_A_B.md](RAPORT_transfer_A_B.md) i [RAPORT_tuning_modelu.md](RAPORT_tuning_modelu.md) (sekcja 10.1).
+Oceniane junctiony to suma `n_junctions` z `experiments/hpc/results/eval_group_*/*.json`, rowna sumie `usable` w `baseline_results.json` (labeled po filtrach). Wiersze CSV to `total_rows` z tego samego pliku. Te same liczby podaja [reports/transfer-a-b.md](reports/transfer-a-b.md) i [reports/model-tuning.md](reports/model-tuning.md) (sekcja 10.1).
 
 ## Metryki
 
@@ -128,13 +128,13 @@ Oceniane junctiony to suma `n_junctions` z `experiments/hpc/results/eval_group_*
 | B farthest | 55,44% | 56,02% |
 | B random | 54,98% | 54,05% |
 
-Zrodla: [RAPORT.md](../RAPORT.md), [RAPORT_tuning_modelu.md](RAPORT_tuning_modelu.md) (sekcja 10.1); pula A farthest policzona z `baseline_results.json`.
+Zrodla: [RAPORT.md](../RAPORT.md), [reports/model-tuning.md](reports/model-tuning.md) (sekcja 10.1); pula A farthest policzona z `baseline_results.json`.
 
 ## Ograniczenia danych
 
 - Rozklad dlugosci kontekstu w cerevisiae i wplyw dlugosci okna na wynik sa w [RAPORT.md](../RAPORT.md), sekcja 3, podsekcje "Sweep dlugosci kontekstu" i "Analiza bledow: dokladnosc vs rzeczywista dlugosc kontekstu"; dluzsze okno nie zmienialo wyraznie wyniku mv1 sprzed strojenia, a na modelu po strojeniu (zawsze `--context_len 150`) tego nie testowano.
 - Kontekst ma zmienna dlugosc (zob. sekcja o kontekscie). W cerevisiae 2 291 z 3 965 labeled wierszy (58%) ma `context_seq` < 100 nt; liczba laczy obie przyczyny, a udzial kontigow startujacych w srodku galezi nie byl mierzony. Dla danych A/B udzial krotkich kontekstow nie byl liczony.
-- Domyslne kodowanie wyrownuje kontekst do lewej i dopelnia zerami z prawej (wybor autora, brak udokumentowanego powodu), wiec przy krotkim kontekscie junction nie lezy na stalej pozycji tensora. Eksperymenty A/B uzywaly `--context_len 150`, wiec co najmniej 50 pozycji to zawsze padding ([RAPORT_transfer_A_B.md](RAPORT_transfer_A_B.md), 7.2).
+- Przy domyslnym kodowaniu i krotkim kontekscie junction nie lezy na stalej pozycji tensora, a przy `--context_len 150` (eksperymenty A/B) co najmniej 50 pozycji to padding ([model-mv1.md](model-mv1.md), Kodowanie wejscia; [reports/transfer-a-b.md](reports/transfer-a-b.md), 7.2).
 - Ten sam wezel w wielu wierszach, czesto z roznymi etykietami (REQ022).
 - Przejscie grafu jest niedeterministyczne, liczba labeled waha sie o ok. 1% (REQ019); CSV to ustalone artefakty.
 - Wielorekordowe FASTA sa sklejane, na granicach powstaja sztuczne junctiony (REQ029).

@@ -18,7 +18,7 @@ With ``--set`` the rows of that set in tuning_sets.tsv are grouped by
 ``_<suffix>`` (e.g. ``ctrl``), and every row also shows the max-coverage
 baseline of its test set. The baseline is computed per test CSV with
 ``evaluate_file`` from baseline_max_coverage.py (the script behind the
-baseline column of docs/RAPORT_transfer_A_B.md), on the test directory under
+baseline column of docs/reports/transfer-a-b.md), on the test directory under
 ``--data-root``. When that directory is not available it falls back to the
 ``baseline_correct`` column of the runs' ``*_predictions.csv`` (junctions with
 a non-empty ``correct``, i.e. the population of the model's ``n_junctions``).

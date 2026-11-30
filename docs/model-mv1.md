@@ -115,7 +115,7 @@ Tylko w treningu, przy `--augment` (REQ007). Walidacja i test maja tylko pare ba
 | RC | rc(ctx) | rc(a) | rc(b) | y |
 | RC z zamiana | rc(ctx) | rc(b) | rc(a) | 1 - y |
 
-- RC odwraca kontekst i kazda galaz osobno, kolejnosc kontekst, potem galaz zostaje. To nie jest widok junctionu z nici przeciwnej ([RAPORT_transfer_A_B.md](RAPORT_transfer_A_B.md), 7.6).
+- RC odwraca kontekst i kazda galaz osobno, kolejnosc kontekst, potem galaz zostaje. To nie jest widok junctionu z nici przeciwnej ([reports/transfer-a-b.md](reports/transfer-a-b.md), 7.6).
 - W `pair`/`logit` zamiana pozycji zamienia tez pokrycia A i B.
 - `--no_rc`: bez dwoch wariantow RC; zostaje para i jej zamiana (REQ040). Bez `--augment` nic nie zmienia.
 - `--joint`: warianty RC sa pomijane automatycznie; zamiana pozycji zostaje (REQ039).
@@ -130,7 +130,7 @@ Tylko w treningu, przy `--augment` (REQ007). Walidacja i test maja tylko pare ba
 
 ## Konfiguracja ctrl
 
-Baza wariantow w [RAPORT_tuning_modelu.md](RAPORT_tuning_modelu.md) (sekcja 9), wiersz `h32_ctrl` w `experiments/hpc/tuning_sets.tsv` (REQ043):
+Baza wariantow w [reports/model-tuning.md](reports/model-tuning.md) (sekcja 9), wiersz `h32_ctrl` w `experiments/hpc/tuning_sets.tsv` (REQ043):
 
 ```
 --epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3
@@ -147,7 +147,7 @@ Baza wariantow w [RAPORT_tuning_modelu.md](RAPORT_tuning_modelu.md) (sekcja 9), 
 | augmentacja | pelna (para, zamiana, dwa RC) |
 | pozostale | wartosci domyslne CLI |
 
-Warianty no_rc i noaug to ctrl z `--no_rc` albo bez `--augment`. Wyniki: [RAPORT_tuning_modelu.md](RAPORT_tuning_modelu.md), sekcje 9-10.
+Warianty no_rc i noaug to ctrl z `--no_rc` albo bez `--augment`. Wyniki: [reports/model-tuning.md](reports/model-tuning.md), sekcje 9-10.
 
 ## Flagi wariantow
 

@@ -46,4 +46,4 @@ Kolejnosc przejscia grafu zalezy od HashMap, wiec liczba oznaczonych junctionow 
 
 ## Wyniki
 
-Na jednym organizmie (S. cerevisiae) model nie bije baseline max-coverage, baseline ok. 58% ([RAPORT.md](../RAPORT.md)). Trening na 90 szczepach E. coli daje zero-shot na nowych szczepach ok. 72% wobec ok. 56% baseline (grupa A), a na poziomie rodziny Enterobacteriaceae transferu nie ma (grupa B) ([RAPORT_transfer_A_B.md](RAPORT_transfer_A_B.md)). Strojenie mv1 podnosi wynik grupy A do 80-85%, w grupie B nie wykryto transferu ([RAPORT_tuning_modelu.md](RAPORT_tuning_modelu.md)). Pojecia wyjasnia [glossary.md](glossary.md).
+Na jednym organizmie (S. cerevisiae) model nie bije baseline max-coverage, baseline ok. 58% ([RAPORT.md](../RAPORT.md)). Trening na 90 szczepach E. coli daje zero-shot na nowych szczepach ok. 72% wobec ok. 56% baseline (grupa A), a na poziomie rodziny Enterobacteriaceae transferu nie ma (grupa B) ([reports/transfer-a-b.md](reports/transfer-a-b.md)). Strojenie mv1 podnosi wynik grupy A do 80-85%, w grupie B nie wykryto transferu ([reports/model-tuning.md](reports/model-tuning.md)). Pojecia wyjasnia [glossary.md](glossary.md).

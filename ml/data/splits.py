@@ -5,7 +5,7 @@
 same ``node_seq`` (or the same source CSV, i.e. genome) lands entirely in
 train or entirely in val. In *S. cerevisiae* 71% of labeled rows share their
 ``node_seq`` with another row, so a row split puts near-duplicates on both
-sides and overstates val accuracy (docs/RAPORT_transfer_A_B.md, section 7.3).
+sides and overstates val accuracy (docs/reports/transfer-a-b.md, section 7.3).
 """
 
 from __future__ import annotations

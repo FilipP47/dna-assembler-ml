@@ -1,7 +1,7 @@
 # experiments/hpc/
 
 Skrypty, ktore wygenerowaly wyniki transferu miedzy genomami (grupa A/B,
-patrz `docs/RAPORT_transfer_A_B.md`), teraz przenosne miedzy klastrem SLURM i
+patrz `docs/reports/transfer-a-b.md`), teraz przenosne miedzy klastrem SLURM i
 Dockerem. Logika kazdego zadania zyje w `tasks/*.sh` (brak `#SBATCH`, brak
 `module load`); `*_array.sh` wola ja pod SLURM-em, `run_local.sh` wola ja
 bez SLURM-a, rownolegle przez `xargs -P`. Wszystkie sciezki i parametry
@@ -140,17 +140,16 @@ krotszy, ale nie mamy dokladnych liczb zapisanych z tamtego przebiegu.
 
 ## Determinizm
 
-Przy tym samym seedzie i tym samym sprzecie (CPU albo ten sam model GPU)
-wyniki sa deterministyczne (`--seed`, ustawiane w `ml/main.py` przez
-`torch.manual_seed`/`numpy.random.seed`). Miedzy CPU i GPU, i miedzy roznymi
-modelami GPU, wyniki moga sie nieznacznie roznic - rzedu dziesiatych czesci
-punktu procentowego w `junction_accuracy` - z powodu niedeterminizmu
-niektorych operacji CUDA i roznic w zaokragleniach float. To nie jest blad;
-nie oczekuj bitowej identycznosci miedzy sprzetem.
+Seed (`--seed`) ustawia `ml/training/train.py`. Trening jest deterministyczny
+w obrebie jednego modelu GPU: dwa niezalezne treningi na h32 (joby 99076 i
+108011) daly bit w bit ten sam checkpoint (md5
+`69eb2ffbeef73492d575f70e874f3594`). Miedzy glasser a h32 wynik rozni sie o
+ok. 1,7 pp, a ewaluacja na CPU i GPU daje identyczne metryki
+(`docs/reports/transfer-a-b.md`, sekcja 7.8).
 
 ## Odtwarzalnosc: ml/ przed i po migracji na uv
 
-Grupa A/B (`docs/RAPORT_transfer_A_B.md`) byla trenowana na klastrze gdy `ml/`
+Grupa A/B (`docs/reports/transfer-a-b.md`) byla trenowana na klastrze gdy `ml/`
 jeszcze uzywalo `requirements.txt` z nieprzypietymi zakresami wersji
 (`torch>=2.0`, `polars>=0.20`, `numpy>=1.24`, `scikit-learn>=1.3`, ...) i
 bez pliku lock - `uv pip install -r requirements.txt` resolvowal co popadlo
@@ -238,7 +237,7 @@ przebiegu na starym srodowisku; hipotezy to zmiany kodu lub zaleznosci przed
 migracja na `uv`. Tolerancja 2 pp obejmuje obserwowane odchylenia (+1,29 pp na
 h32, -0,4 pp na glasser) i rozrzut miedzy GPU (1,69 pp), ale przy n=4
 odtworzeniach z 2 unikalnymi wynikami nie jest przedzialem ufnosci. Szczegoly
-w `docs/RAPORT_transfer_A_B.md`, sekcja 7.8. Dla porownania, powtorzenia z seedami 123 i 7 (`results/eval_repeats/`) daja 71,16% i 71,99%.
+w `docs/reports/transfer-a-b.md`, sekcja 7.8. Dla porownania, powtorzenia z seedami 123 i 7 (`results/eval_repeats/`) daja 71,16% i 71,99%.
 
 ## Test dymny
 
@@ -330,7 +329,7 @@ pogrupowane po `test_data`. Odniesieniem w grupie jest wiersz konczacy sie na
 `_<sufiks>` (dla `ctrl` np. `b_random_ctrl`), takze na seedzie 42. Kolumna
 `maxcov%` to baseline max-coverage tego zbioru testowego, liczony funkcja
 `evaluate_file` z `baseline_max_coverage.py` (ten sam skrypt i to samo
-filtrowanie co kolumna baseline w `docs/RAPORT_transfer_A_B.md`) na CSV z
+filtrowanie co kolumna baseline w `docs/reports/transfer-a-b.md`) na CSV z
 `data/training/<test_data>` (`--data-root` zmienia katalog). `maxcov%` jest
 wazony liczba skrzyzowan, tak jak `mean%` modelu. Pod tabela jest tez srednia
 per organizm, czyli wartosc z tabeli raportu (dla A farthest obie to 56,33%,

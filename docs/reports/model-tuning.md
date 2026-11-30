@@ -1,6 +1,6 @@
 # Raport: strojenie modelu MV1 (etapy 1-3 i warianty)
 
-Kontynuacja `docs/RAPORT_transfer_A_B.md`. Tamten raport pokazal transfer miedzy genomami w grupie A (E. coli) przy treningu przez 50 epok. Tutaj sprawdzamy, ile da sie zyskac dzieki dluzszemu treningowi, harmonogramowi learning rate i zmianom architektury, bez zmiany danych i cech wejsciowych (etapy 1-3). Sekcja 9 sprawdza warianty augmentacji, cech pokrycia i budowy modelu na wezle h32, a sekcja 10 potwierdza wybrane konfiguracje na pozostalych zbiorach grup A i B. Sekcja 11 analizuje roznice miedzy A farthest i A random, a sekcja 12 zbiera dalsze kroki.
+Kontynuacja `docs/reports/transfer-a-b.md`. Tamten raport pokazal transfer miedzy genomami w grupie A (E. coli) przy treningu przez 50 epok. Tutaj sprawdzamy, ile da sie zyskac dzieki dluzszemu treningowi, harmonogramowi learning rate i zmianom architektury, bez zmiany danych i cech wejsciowych (etapy 1-3). Sekcja 9 sprawdza warianty augmentacji, cech pokrycia i budowy modelu na wezle h32, a sekcja 10 potwierdza wybrane konfiguracje na pozostalych zbiorach grup A i B. Sekcja 11 analizuje roznice miedzy A farthest i A random, a sekcja 12 zbiera dalsze kroki.
 
 ## Spis tresci
 
@@ -32,32 +32,23 @@ Kontynuacja `docs/RAPORT_transfer_A_B.md`. Tamten raport pokazal transfer miedzy
 
 Wszystkie nowe flagi maja wartosci domyslne odpowiadajace dotychczasowemu treningowi. Model z domyslnymi argumentami ma te same nazwy parametrow, kolejnosc inicjalizacji i liczbe parametrow co oryginalny MV1 (49 473 przy `--no_cov`), wiec zaseedowany model dostaje te same wagi, a stare checkpointy sie wczytuja. Pilnuja tego testy w `ml/tests/models/test_mv1.py`.
 
-MV1 ma dwa osobne enkodery CNN o tej samej budowie i osobnych wagach: `context_encoder` dla kontekstu i `branch_encoder` dla galezi. Ten sam `branch_encoder` koduje galaz A i galaz B. Blok enkodera to Conv1d -> ReLU -> BatchNorm1d; pierwszy blok ma jadro 5, kolejne jadro 3. Domyslnie sa trzy bloki o szerokosciach 32, 64 i 64 (4 -> 32 z jadrem 5, 32 -> 64 i 64 -> 64 z jadrem 3; ostatni blok zawsze ma `--embed_dim` kanalow), a przy `--n_blocks 4` dochodzi blok 64 -> 64 z jadrem 3. Potem Global Average Pooling po dlugosci i dropout daja 64-wymiarowy embedding.
+Architekture MV1 (enkodery, scorer, `cov_feat`, augmentacje RC i `--joint`) opisuje [../model-mv1.md](../model-mv1.md). Dla wariantow z sekcji 9 istotne sa trzy wlasnosci:
 
-Scorer to MLP wspolny dla obu galezi: Linear(64 + 64 + liczba cech pokrycia -> 64) -> ReLU -> Dropout -> Linear(64 -> 32) -> ReLU -> Dropout -> Linear(32 -> 1), czyli 128 -> 64 -> 32 -> 1 przy `--no_cov`. Wejscie sciezki X to `[ctx_emb, branch_emb_X, cov_feat]`, a wynik to jeden logit na galaz. Decyzja to argmax z dwoch logitow (A, B), strata to CrossEntropy na tej parze logitow. Junction z wiecej niz dwiema galeziami daje kilka par (poprawna galaz kontra kazda bledna), a `junction_accuracy` liczy junction jako trafiony tylko wtedy, gdy wszystkie jego pary sa poprawne.
-
-Z tej budowy wynikaja trzy wlasnosci istotne dla wariantow z sekcji 9:
-
-- Domyslne cechy pokrycia (`cov_feat`, 6 liczb: `cov_ratio_max`, `log1p(total_reads)/10` i `log1p` pokrycia galezi po literach A, C, G, T) sa identyczne dla obu sciezek. Sa indeksowane litera bazy, a nie galezia na pozycji A lub B, wiec scorer nie dostaje wprost pokrycia ocenianej galezi. Wszystkie przebiegi etapow 1-3 uzywaja `--no_cov`.
+- Domyslne cechy pokrycia (`cov_feat`) sa wspolne dla obu sciezek i indeksowane litera bazy, wiec scorer nie dostaje wprost pokrycia ocenianej galezi. Wszystkie przebiegi etapow 1-3 uzywaja `--no_cov`.
 - Kontekst i galaz sa kodowane osobno i usredniane po dlugosci, wiec zaden enkoder nie widzi granicy junctionu (miejsca, w ktorym kontekst przechodzi w galaz).
-- Augmentacja RC (`--augment`) odwraca i komplementuje kontekst i galaz osobno, zachowujac kolejnosc kontekst, potem galaz (raport transferu, sekcja 7.6). To nie jest prawdziwy widok z nici przeciwnej.
+- Augmentacja RC odwraca kontekst i galaz osobno, wiec nie jest widokiem z nici przeciwnej (raport transferu, sekcja 7.6).
 
-Flagi dodane na potrzeby etapow 1-3:
+Flagi dodane na potrzeby etapow 1-3 (opis w [../model-mv1.md](../model-mv1.md) i [../ml.md](../ml.md)):
 
-- `--lr_schedule {constant,cosine,plateau}` (domyslnie `plateau`) i `--warmup_epochs` (domyslnie 0): harmonogram learning rate. Rozgrzewka podnosi LR liniowo, `lr * epoka / warmup_epochs` w epokach 1..`warmup_epochs`. `cosine` zmniejsza potem LR po krzywej cosinusa od `--lr` w pierwszej epoce po rozgrzewce do prawie zera w epoce `--epochs` (dla cos150 ok. 1e-7, zero przypadloby na epoke 151). `plateau` (dotychczasowe zachowanie) to `ReduceLROnPlateau` na walidacyjnej junction accuracy z cierpliwoscia 5 epok i wspolczynnikiem 0,5. `constant` trzyma `--lr` przez caly trening.
-- `--n_blocks` (domyslnie 3): liczba blokow konwolucyjnych w kazdym z enkoderow. Dodatkowe bloki maja 64 kanaly i jadro 3.
-- `--residual`: polaczenie resztkowe w kazdym bloku obu enkoderow, wynik to `blok(x) + skip(x)`. Skip jest tozsamoscia, gdy liczba kanalow sie nie zmienia, a konwolucja 1x1, gdy sie zmienia. Przy `--n_blocks 4` (kanaly 4 -> 32 -> 64 -> 64 -> 64) konwolucje 1x1 maja dwa pierwsze bloki, a dwa ostatnie maja skip tozsamosciowy.
-- `--width_mult` (domyslnie 1,0): mnoznik szerokosci ukrytych blokow konwolucyjnych (32 i 64). Ostatni blok zostaje przy `--embed_dim`, wiec rozmiar embeddingu i scorer sie nie zmieniaja. Przykladowo `--width_mult 4` daje szerokosci 128, 256 i 64.
-- `--batchnorm`: BatchNorm1d po kazdej ukrytej warstwie Linear scorera (Linear -> BatchNorm -> ReLU -> Dropout). Enkodery maja BatchNorm zawsze.
-- `--split_by {row,node_seq,genome}` (domyslnie `row`): jednostka podzialu train/val.
-- `evaluate --output_json <plik>.json` zapisuje obok predykcje per junction (`<plik>_predictions.csv`), a `ml/analysis/error_analysis.py` rozbija na ich podstawie dokladnosc modelu i baseline.
+- `--lr_schedule {constant,cosine,plateau}` (domyslnie `plateau`) i `--warmup_epochs` (domyslnie 0). Przy cos150 LR w epoce 150 wynosi ok. 1e-7, zero przypadloby na epoke 151.
+- `--n_blocks` (domyslnie 3).
+- `--residual`.
+- `--width_mult` (domyslnie 1,0), np. `--width_mult 4` daje szerokosci 128, 256 i 64.
+- `--batchnorm` (BatchNorm1d w scorerze; enkodery maja BatchNorm zawsze).
+- `--split_by {row,node_seq,genome}` (domyslnie `row`).
+- `evaluate --output_json <plik>.json` zapisuje tez predykcje per junction, z ktorych korzysta `ml/analysis/error_analysis.py`.
 
-Flagi uzyte w wariantach z sekcji 9 (commit fbb99b2):
-
-- `--augment`: kazda para (poprawna, bledna galaz) dostaje w treningu trzy dodatkowe warianty: zamiane pozycji A i B oraz dwa warianty RC (para i para z zamienionymi pozycjami). Bez `--augment` w treningu jest tylko para bazowa, a jej pozycja (ktora galaz jest A) jest losowana deterministycznie, tak jak w walidacji i tescie.
-- `--no_rc`: przy `--augment` pomija oba warianty RC; zostaje para bazowa i jej zamiana pozycji.
-- `--cov_mode {legacy,pair,logit}` (domyslnie `legacy`, wymaga wlaczonego pokrycia, czyli braku `--no_cov`): `legacy` to 6 cech opisanych wyzej, wspolnych dla obu sciezek. `pair` daje kazdej sciezce 5 cech jej wlasnej galezi: `log1p(cov_own)/10`, `log1p(cov_other)/10`, `cov_own/(cov_own+cov_other)`, `log1p(total_reads)/10` i `cov_ratio_max`. `logit` nie dodaje pokrycia do wejscia scorera, tylko do wyniku: `logit = scorer(...) + w * log1p(cov_own)`, gdzie `w` to jedna uczona liczba (start od 0).
-- `--joint` (z `--joint_ctx_len` i `--joint_branch_len`): jeden enkoder (`joint_encoder`) zamiast dwoch. Wejscie sciezki to sklejone okno [kontekst || galaz] z piatym kanalem segmentu (0 na kontekscie, 1 na galezi), a poczatek galezi lezy na stalej pozycji. Embedding laczy srednia i maksimum po calej dlugosci oraz srednia z okna +/- 8 pozycji wokol junctionu. Ten sam enkoder koduje obie sciezki. `--joint` sam wylacza warianty RC, bo odwrocenie sklejonej sciezki nie jest jej poprawnym widokiem.
+Flagi uzyte w wariantach z sekcji 9 (commit fbb99b2): `--augment`, `--no_rc`, `--cov_mode {legacy,pair,logit}` (wymaga braku `--no_cov`) oraz `--joint` z `--joint_ctx_len` i `--joint_branch_len` (sam wylacza warianty RC). Ich uzycie w wariantach podaje tabela w sekcji 9.
 
 ## 3. Konfiguracje
 
@@ -120,7 +111,7 @@ Checkpoint 108011 (h32, zero-shot 73,27%), czyli model sprzed strojenia (konfigu
 
 Prawie wszystkie oceniane junctiony maja dwie galezie. 69% z nich to niemal remis pokrycia, gdzie baseline jest rzutem moneta, a model korzysta z sekwencji. Jedyny przedzial, w ktorym baseline wygrywa, to `cov_ratio_max >= 0,75` (12% ocenianych).
 
-Przedzialy `cov_ratio_max` roznia sie od przedzialow w `docs/RAPORT_transfer_A_B.md` (sekcje 5.2 i 5.4), wiec tych tabel nie mozna porownywac bin do binu. Cztery przedzialy powyzej obejmuja razem wszystkie 6345 ocenianych junctionow.
+Przedzialy `cov_ratio_max` roznia sie od przedzialow w `docs/reports/transfer-a-b.md` (sekcje 5.2 i 5.4), wiec tych tabel nie mozna porownywac bin do binu. Cztery przedzialy powyzej obejmuja razem wszystkie 6345 ocenianych junctionow.
 
 Wynik dla `repeat_len >= 21` dotyczy checkpointu 108011 (h32, 73,27%). W raporcie transferu (oryginalny checkpoint z wrzesnia) ten przedzial ma 51,80% przy tym samym n=139. Proba jest mala (blad standardowy ok. 4 pp), a wynik zalezy od genomu, wiec tak duza roznica miedzy checkpointami jest mozliwa.
 
@@ -209,7 +200,7 @@ Baza wszystkich wariantow (ctrl) to konfiguracja cos150_deep_res: cosine 150 epo
 | joint | `--joint --joint_ctx_len 150 --joint_branch_len 100` | jeden enkoder na sklejonej sciezce [kontekst \|\| galaz]; RC wylaczone przez `--joint` |
 | joint_cov_logit | jak joint, bez `--no_cov`, `--cov_mode logit` | joint + pokrycie jak w cov_logit |
 
-Dokladne znaczenie flag opisuje sekcja 2. Poniewaz `--joint` wylacza RC, naturalnym punktem odniesienia dla joint jest no_rc, a nie ctrl.
+Dokladne znaczenie flag opisuje [../model-mv1.md](../model-mv1.md). Poniewaz `--joint` wylacza RC, naturalnym punktem odniesienia dla joint jest no_rc, a nie ctrl.
 
 ### 9.1 Wyniki
 
@@ -264,7 +255,7 @@ Srednia po organizmach to ta sama miara co kolumna baseline w raporcie transferu
 
 ### 10.2 Wyniki
 
-Zero-shot, h32, 3 seedy (mean +/- std). Wiersz A farthest pochodzi z sekcji 9. Kolumna "Oryginal" to konfiguracja bazowa z `docs/RAPORT_transfer_A_B.md` (50 epok, plateau, 3 bloki, pelna augmentacja, starszy kod). Inny jest model, harmonogram i kod, a wynik zalezy tez od GPU, wiec nie jest to porownanie 1:1.
+Zero-shot, h32, 3 seedy (mean +/- std). Wiersz A farthest pochodzi z sekcji 9. Kolumna "Oryginal" to konfiguracja bazowa z `docs/reports/transfer-a-b.md` (50 epok, plateau, 3 bloki, pelna augmentacja, starszy kod). Inny jest model, harmonogram i kod, a wynik zalezy tez od GPU, wiec nie jest to porownanie 1:1.
 
 | Zbior | Oryginal | ctrl | no_rc | noaug | Baseline |
 |---|---|---|---|---|---|
@@ -298,7 +289,7 @@ Strojenie poprawia wynik w obrebie gatunku. Konfiguracja no_rc daje w grupie A o
 
 Transfer miedzy rodzajami (B farthest) nadal nie dziala. Wynik jest na poziomie lub nieco ponizej baseline'u (no_rc 53,85%, noaug 53,82% wobec 55,44%), nie wykryto transferu, zgodnie z oryginalnym raportem. B random ma srednia wyzsza niz w oryginale, ale jest niestabilny miedzy seedami (std 4-6 pp), wiec nie wyciagamy z niego wnioskow o konfiguracjach.
 
-Pytanie otwarte, nierozstrzygniete: czy w grupie B brakuje sygnalu sekwencyjnego, czy model jest za slaby dla tak zroznicowanej grupy (10 rodzajow, po ok. 10 genomow).
+Pytanie otwarte, nierozstrzygniete: czy w grupie B brakuje sygnalu sekwencyjnego, czy model jest za slaby dla tak zroznicowanej grupy (10 rodzajow, po 5-15 genomow w puli).
 
 ## 11. Luka farthest-random i odleglosc Mash
 

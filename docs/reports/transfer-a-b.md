@@ -11,7 +11,7 @@ Metodologia w sekcji 1 ponizej. Instrukcja odtworzenia grup A i B: `experiments/
 ## 1. Skrot metodologii
 
 - **Grupa A (same-species):** 90 szczepow E. coli (trening) + 10 held-out, dobranych z puli 100 zdedupowanych genomow (RefSeq, Complete Genome, 4-6 Mbp). Dwa warianty testowego 10-zbioru: `farthest` (najbardziej odizolowane filogenetycznie wg macierzy odleglosci Mash) i `random`.
-- **Grupa B (same-family):** analogicznie, ale pula 100 genomow to 10 rodzajow rodziny Enterobacteriaceae (Escherichia, Salmonella, Klebsiella, Citrobacter, Enterobacter, Shigella, Serratia, Proteus, Yersinia, Cronobacter), po ~10-20 genomow na rodzaj (stratyfikowany sampling, zeby pula nie byla zdominowana przez E. coli).
+- **Grupa B (same-family):** analogicznie, ale pula 100 genomow to 10 rodzajow rodziny Enterobacteriaceae (Escherichia, Salmonella, Klebsiella, Citrobacter, Enterobacter, Shigella, Serratia, Proteus, Yersinia, Cronobacter), po 5-15 genomow na rodzaj w puli, z kandydatow losowanych po do 20 na rodzaj (stratyfikowany sampling, zeby pula nie byla zdominowana przez E. coli).
 - **Dedup:** przed podzialem train/test, genomy o odleglosci Mash < 0,0005 (near-duplicate klony, np. z jednego ogniska epidemicznego) usuwane z puli - inaczej test "losowy" bylby sztucznie zawyzony przez niemal identyczne genomy w train i test.
 - **Generowanie danych:** pipeline Rust bez zmian (k=21, coverage=100x, read-length=150), per-genom CSV z junctionami.
 - **Model:** MV1 (siec syjamska CNN), `context_len=150` (najlepszy wynik ze sweepu w RAPORT.md), `--no_cov` (cechy pokrycia WYLACZONE - patrz uzasadnienie nizej), `--augment` (RC + swap A/B), `epochs=50`, `early_stop=10`.
@@ -79,11 +79,11 @@ Kolumna baseline i "n_junctions" per organizm zweryfikowane jako identyczne mied
 
 **Farthest ~= random w grupie A.** Model radzi sobie rownie dobrze na filogenetycznie najdalszych szczepach testowych, jak na losowych. Brak spadku przy "trudniejszym" wariancie sugeruje, ze transfer dziala rownomiernie w calym gatunku, a nie tylko na szczepach blisko spokrewnionych z pula treningowa - i posrednio potwierdza, ze wynik na wariancie `random` nie jest zawyzony przez przypadkowy leakage bliskich klonow (dedup w doborze danych zadzialal).
 
-**Uwaga po strojeniu modelu:** powyzszy wniosek dotyczy konfiguracji oryginalnej. Po strojeniu (sekcja 9) A random wypada o 4-5 pp lepiej niz A farthest, a dokladnosc na genomie koreluje z odlegloscia Mash do najblizszego genomu treningowego (`docs/RAPORT_tuning_modelu.md`, sekcja 11).
+**Uwaga po strojeniu modelu:** powyzszy wniosek dotyczy konfiguracji oryginalnej. Po strojeniu (sekcja 9) A random wypada o 4-5 pp lepiej niz A farthest, a dokladnosc na genomie koreluje z odlegloscia Mash do najblizszego genomu treningowego (`docs/reports/model-tuning.md`, sekcja 11).
 
 **Grupa B: brak transferu, konsekwentnie w 3/3 seedach.** Model NIE bije baseline w zadnym z 3 powtorzen w zadnym z 2 wariantow (farthest, random) - roznica jest ujemna i mala (rzedu wielkosci wlasnego odchylenia std), co oznacza ze nie mozna nawet stwierdzic pewnej przewagi baseline'u, ale na pewno nie ma tam ukrytej przewagi modelu. Efekt transferu obserwowany w grupie A **nie rozciaga sie** na cala rodzine taksonomiczna Enterobacteriaceae.
 
-**Uwaga po strojeniu modelu:** po strojeniu B farthest nadal jest na poziomie baseline'u (sekcja 9, `docs/RAPORT_tuning_modelu.md`, sekcja 10).
+**Uwaga po strojeniu modelu:** po strojeniu B farthest nadal jest na poziomie baseline'u (sekcja 9, `docs/reports/model-tuning.md`, sekcja 10).
 
 **Gradient A >> B jest ostry, nie stopniowy.** Zamiast lagodnego oslabienia efektu ze wzrostem odleglosci taksonomicznej (czego oczekiwano w oryginalnej hipotezie: "A > B > C"), obserwujemy niemal binarny podzial: dziala w obrebie gatunku, calkowicie zanika na poziomie rodziny. Sugeruje to, ze mechanizm transferu (wspolne rodziny elementow IS + ich flanki) wymaga bardzo wysokiej identycznosci sekwencji (>98%, jak w obrebie E. coli), a nie samej obecnosci tych samych NAZW rodzin elementow w odleglejszych genomach - flanki otaczajace te elementy rozchodza sie ewolucyjnie zbyt szybko, zeby CNN zdazyl je rozpoznac jako wspolny wzorzec.
 
@@ -159,7 +159,7 @@ W wyzszych binach (>=0,80, latwe przypadki gdzie i heurystyka radzi sobie dobrze
 
 **Grupa A: wzorzec spadkowy potwierdzony w obu wariantach** (farthest i random daja niemal identyczny ksztalt krzywej) - wniosek z 5.1 jest powtarzalny, nie zalezny od konkretnego doboru zbioru testowego.
 
-**Uwaga po strojeniu modelu:** porownanie farthest i random dotyczy konfiguracji oryginalnej. Po strojeniu A random wypada o 4-5 pp lepiej niz A farthest (`docs/RAPORT_tuning_modelu.md`, sekcja 11).
+**Uwaga po strojeniu modelu:** porownanie farthest i random dotyczy konfiguracji oryginalnej. Po strojeniu A random wypada o 4-5 pp lepiej niz A farthest (`docs/reports/model-tuning.md`, sekcja 11).
 
 **Grupa B: obraz bardziej zlozony niz "brak transferu wszedzie".** W dominujacym binie `repeat_len=0` (n=3839-5560, wiekszosc danych) wynik jest blisko losowego (52,88-54,13%), zgodnie z zagregowanym wynikiem calego wariantu. Ale w binach posrednich pojawiaja sie wartosci wyraznie powyzej 54% (np. `farthest, 1-2`: 63,38%; `random, >=21`: 67,44%). **Te biny maja bardzo mala liczebnosc (n=72-536)** - przy takich probkach, roznica kilkunastu punktow procentowych moze wynikac z szumu (pojedyncze dodatkowe trafienia), nie z prawdziwego czesciowego transferu. Odroznienie tych dwoch mozliwosci wymagaloby wiekszej puli testowej w grupie B (wiecej organizmow lub wiecej labeled junctionow na organizm) - **oznaczone jako otwarte pytanie**, nie rozstrzygniete w ramach tej sesji.
 
@@ -198,7 +198,7 @@ Zbadano 7 potencjalnych zmiennych wyjasniajacych rozrzut ~15pp miedzy najslabszy
 
 **Wazny wynik negatywny: `min_dist_train` NIE tlumaczy dobrze rozrzutu** (r=-0,314, slaba). `GCF_041005995.1` (najlepszy wynik) ma odleglosc Mash do treningu w SRODKU stawki (0,0119), nie najmniejsza - najblizszy treningowi jest `GCF_001886895.1` (0,0104), ktory ma wyraznie nizszy wynik (72,27%). **To nie wspiera prostej hipotezy, ze najlepsze wyniki wynikaja z ukrytego niedostatecznego odizolowania od zbioru treningowego** - gdyby tak bylo, oczekiwalibysmy znacznie silniejszej korelacji i zgodnosci rankingow.
 
-**Uwaga po strojeniu modelu:** ta analiza dotyczyla slabego modelu i tylko zbioru farthest (10 genomow, waski zakres odleglosci). Po strojeniu analiza laczaca farthest i random (20 genomow) daje rho Spearmana dokladnosci z odlegloscia Mash -0,60 dla ctrl (p = 0,007) i -0,68 dla no_rc (p = 0,002) (`docs/RAPORT_tuning_modelu.md`, sekcja 11).
+**Uwaga po strojeniu modelu:** ta analiza dotyczyla slabego modelu i tylko zbioru farthest (10 genomow, waski zakres odleglosci). Po strojeniu analiza laczaca farthest i random (20 genomow) daje rho Spearmana dokladnosci z odlegloscia Mash -0,60 dla ctrl (p = 0,007) i -0,68 dla no_rc (p = 0,002) (`docs/reports/model-tuning.md`, sekcja 11).
 
 **`n_junctions` (r=-0,482) sugeruje czesciowy udzial szumu statystycznego.** Najlepsze organizmy maja stosunkowo mala liczbe junctionow testowych (540 i 652), co oznacza wieksza wariancje samej metryki accuracy przy mniejszej probie - czesc obserwowanego rozrzutu miedzy organizmami moze byc efektem tej wariancji, nie prawdziwa wlasciwoscia biologiczna konkretnych genomow.
 
@@ -333,7 +333,7 @@ ktorego scratch juz nie ma (ewaluacja glassera 71,58%), jest w backupie
 - [ ] Grupa C (kontrola, rozszerzenie istniejacego zbioru 5 organizmow z roznych rodzin) - definicja w sekcji 8.1, jeszcze nie wykonana w ramach tej sesji.
 - [ ] Ablacja wielkosci zbioru treningowego (10/30/60/90 organizmow) - krzywa uczenia w funkcji liczby genomow, kluczowy wykres planowany od poczatku eksperymentu, jeszcze nie wykonany.
 
-**Uwaga po strojeniu modelu:** kolejne kroki po strojeniu modelu zbiera `docs/RAPORT_tuning_modelu.md`, sekcja 12.
+**Uwaga po strojeniu modelu:** kolejne kroki po strojeniu modelu zbiera `docs/reports/model-tuning.md`, sekcja 12.
 
 ### 8.1 Wczesny eksperyment na 5 organizmach i grupa C
 
@@ -347,7 +347,7 @@ Grupa C to cross-family, czyli kontrola: rozszerzenie zbioru 5 organizmow o kole
 
 ## 9. Wyniki po tuningu modelu
 
-Po raporcie przeprowadzono strojenie modelu (`docs/RAPORT_tuning_modelu.md`): cosine 150 epok z rozgrzewka, 4 bloki konwolucyjne z polaczeniami resztkowymi, pozostale ustawienia jak w sekcji 1. ctrl to ta konfiguracja z pelna augmentacja, no_rc to augmentacja bez wariantow RC, noaug to trening bez augmentacji.
+Po raporcie przeprowadzono strojenie modelu (`docs/reports/model-tuning.md`): cosine 150 epok z rozgrzewka, 4 bloki konwolucyjne z polaczeniami resztkowymi, pozostale ustawienia jak w sekcji 1. ctrl to ta konfiguracja z pelna augmentacja, no_rc to augmentacja bez wariantow RC, noaug to trening bez augmentacji.
 
 | Zbior | Oryginal (sekcja 4.1) | ctrl | no_rc | noaug | Baseline (max-cov) |
 |---|---|---|---|---|---|
@@ -356,4 +356,4 @@ Po raporcie przeprowadzono strojenie modelu (`docs/RAPORT_tuning_modelu.md`): co
 | Grupa B, farthest | 54,90% | 55,28% | 53,85% | 53,82% | 55,44% |
 | Grupa B, random   | 53,58% | 60,70% | 64,54% | 59,19% | 54,98% |
 
-Dane pochodza z `docs/RAPORT_tuning_modelu.md` (zestawy `h32_variants` i `h32_confirm`, wezel h32, srednie z 3 seedow). Tabela nie jest porownaniem 1:1 z oryginalem: inny jest model, harmonogram i kod, a wynik zalezy tez od GPU (sekcja 7.8). B random ma duzy rozrzut miedzy seedami (std 4-6 pp), wiec jego srednie nie sa wiarygodne.
+Dane pochodza z `docs/reports/model-tuning.md` (zestawy `h32_variants` i `h32_confirm`, wezel h32, srednie z 3 seedow). Tabela nie jest porownaniem 1:1 z oryginalem: inny jest model, harmonogram i kod, a wynik zalezy tez od GPU (sekcja 7.8). B random ma duzy rozrzut miedzy seedami (std 4-6 pp), wiec jego srednie nie sa wiarygodne.
