@@ -14,7 +14,7 @@ Spis dokumentow i kolejnosc czytania wedlug celu.
 | [model-mv1.md](model-mv1.md) | Architektura mv1 i jej warianty. |
 | [scripts.md](scripts.md) | Skrypty HPC, Docker i analizy. |
 | [reports/README.md](reports/README.md) | Wejscie do raportow: przebieg badan i stan wynikow. |
-| reports/single-organism.md (w przygotowaniu) | Wyniki dla jednego organizmu (S. cerevisiae); na razie w [RAPORT.md](../RAPORT.md). |
+| [reports/single-organism.md](reports/single-organism.md) | Jeden organizm (S. cerevisiae) i porownanie asemblera z dnaasm. |
 | [reports/transfer-a-b.md](reports/transfer-a-b.md) | Transfer miedzy genomami, grupy A i B. |
 | [reports/model-tuning.md](reports/model-tuning.md) | Strojenie mv1 i warianty. |
 

@@ -1,6 +1,6 @@
 # Raport: transfer miedzy genomami (grupa A: E. coli, grupa B: Enterobacteriaceae)
 
-Kontynuacja `RAPORT.md`. Tamten raport zakonczyl sie hipoteza: model trenowany i testowany na JEDNYM organizmie nie bije baseline (57,5% vs 57,7%), a diagnoza wskazala ze 56% labeled junctionow to krotkie powtorzenia, gdzie jedyna rozstrzygajaca informacja to "z ktorej kopii powtorzenia pochodzi ten kontekst" - fakt o KONKRETNYM genomie, niemozliwy do wyuczenia w obrebie jednego organizmu.
+Kontynuacja [single-organism.md](single-organism.md). Tamten raport zakonczyl sie hipoteza: model trenowany i testowany na JEDNYM organizmie nie bije baseline (57,5% vs 57,7%), a diagnoza wskazala ze 56% labeled to remisy pokrycia (cov_ratio_max < 0,55), a krotkie powtorzenia (repeat_len < 10) to prawie wszystkie labeled (3849 z 3965), gdzie jedyna rozstrzygajaca informacja to "z ktorej kopii powtorzenia pochodzi ten kontekst" - fakt o KONKRETNYM genomie, niemozliwy do wyuczenia w obrebie jednego organizmu.
 
 Hipoteza do przetestowania: jesli model zobaczy WIELE genomow z tej samej grupy taksonomicznej, moze nauczyc sie rozpoznawac rodziny elementow repetytywnych (IS, operon rRNA) jako cecha transferowalna, zamiast pamietac pozycje w jednym genomie. Test: trening na ~90 genomach z jednej grupy, ewaluacja zero-shot na ~10 innych, trzymanych poza treningiem.
 
@@ -14,11 +14,11 @@ Metodologia w sekcji 1 ponizej. Instrukcja odtworzenia grup A i B: `experiments/
 - **Grupa B (same-family):** analogicznie, ale pula 100 genomow to 10 rodzajow rodziny Enterobacteriaceae (Escherichia, Salmonella, Klebsiella, Citrobacter, Enterobacter, Shigella, Serratia, Proteus, Yersinia, Cronobacter), po 5-15 genomow na rodzaj w puli, z kandydatow losowanych po do 20 na rodzaj (stratyfikowany sampling, zeby pula nie byla zdominowana przez E. coli).
 - **Dedup:** przed podzialem train/test, genomy o odleglosci Mash < 0,0005 (near-duplicate klony, np. z jednego ogniska epidemicznego) usuwane z puli - inaczej test "losowy" bylby sztucznie zawyzony przez niemal identyczne genomy w train i test.
 - **Generowanie danych:** pipeline Rust bez zmian (k=21, coverage=100x, read-length=150), per-genom CSV z junctionami.
-- **Model:** MV1 (siec syjamska CNN), `context_len=150` (najlepszy wynik ze sweepu w RAPORT.md), `--no_cov` (cechy pokrycia WYLACZONE - patrz uzasadnienie nizej), `--augment` (RC + swap A/B), `epochs=50`, `early_stop=10`.
+- **Model:** MV1 (siec syjamska CNN), `context_len=150` (najlepszy wynik ze sweepu w single-organism.md, 4.2), `--no_cov` (cechy pokrycia WYLACZONE - patrz uzasadnienie nizej), `--augment` (RC + swap A/B), `epochs=50`, `early_stop=10`.
 
 ### Dlaczego `--no_cov`?
 
-RAPORT.md pokazal, ze wlaczone cechy pokrycia sprawiaja, ze model w epoce 1 uczy sie kopiowac heurystyke max-coverage i przestaje szukac sygnalu w sekwencji (`best_epoch=1` z coverage vs `best_epoch=6+` bez). Skoro ten eksperyment ma odpowiedziec na pytanie "czy model wyciaga z sekwencji cos transferowalnego miedzy genomami", trening bez cech pokrycia jest jedynym sposobem, zeby nie zamaskowac efektu, ktory badamy.
+single-organism.md pokazal, ze wlaczone cechy pokrycia sprawiaja, ze model w epoce 1 uczy sie kopiowac heurystyke max-coverage i przestaje szukac sygnalu w sekwencji (`best_epoch=1` z coverage vs `best_epoch=6+` bez). Skoro ten eksperyment ma odpowiedziec na pytanie "czy model wyciaga z sekwencji cos transferowalnego miedzy genomami", trening bez cech pokrycia jest jedynym sposobem, zeby nie zamaskowac efektu, ktory badamy.
 
 ---
 
@@ -54,7 +54,7 @@ Po poprawce krzywe walidacji staly sie gladkie i monotoniczne, spojne z krzywa t
 
 ## 3. Rygor statystyczny: powtorzenia z roznymi seedami
 
-Pojedynczy trening to pojedynczy stratyfikowany split 85/15 (`seed=42`) - nie 5-fold CV jak w oryginalnym eksperymencie cerevisiae z RAPORT.md. Zeby wyniki byly obronione statystycznie, kazdy z 4 glownych wariantow (grupa A/B x farthest/random) zostal powtorzony **3x z roznymi seedami** (42, 123, 7), a nastepnie kazdy z 3 checkpointow zostal osobno poddany ewaluacji zero-shot na odpowiadajacym mu zbiorze 10 organizmow testowych. Raportowane `mean +/- std` to statystyka po tych 3 niezaleznych powtorzeniach.
+Pojedynczy trening to pojedynczy stratyfikowany split 85/15 (`seed=42`) - nie 5-fold CV jak w oryginalnym eksperymencie cerevisiae z single-organism.md. Zeby wyniki byly obronione statystycznie, kazdy z 4 glownych wariantow (grupa A/B x farthest/random) zostal powtorzony **3x z roznymi seedami** (42, 123, 7), a nastepnie kazdy z 3 checkpointow zostal osobno poddany ewaluacji zero-shot na odpowiadajacym mu zbiorze 10 organizmow testowych. Raportowane `mean +/- std` to statystyka po tych 3 niezaleznych powtorzeniach.
 
 Dodatkowo policzono baseline (max-coverage, ta sama populacja junctionow co model - zweryfikowane identycznymi liczbami `n` w obu metodach) oraz model solo (trenowany i walidowany na pojedynczym, odlozonym organizmie osobno, 5x z roznymi seedami, 20% wewnetrznej walidacji) jako gorna referencja z planu.
 
@@ -116,7 +116,7 @@ Analiza per-junction (nie tylko zagregowana celnosc) na 6345 junctionach z 10 or
 
 ### 5.1 Wedlug `repeat_len`
 
-| repeat_len | n | Model (transfer, grupa A) | RAPORT.md (solo, cerevisiae) |
+| repeat_len | n | Model (transfer, grupa A) | single-organism.md (solo, cerevisiae) |
 |---|---|---|---|
 | 0     | 5157 | **73,24%** | 57,2% |
 | 1-2   |  377 | 70,03% | 59,9% |
@@ -127,13 +127,13 @@ Analiza per-junction (nie tylko zagregowana celnosc) na 6345 junctionach z 10 or
 
 **Kluczowy wynik: monotoniczny spadek trafnosci z rosnacym `repeat_len`**, diametralnie inny obraz niz w oryginalnym eksperymencie solo (gdzie wartosci skakaly bez wyraznego trendu, 57-63%, bez systematycznej zaleznosci).
 
-Interpretacja: przewaga modelu transferowego (+15pp nad baseline w zagregowanym wyniku) **nie jest rozlana rownomiernie** - koncentruje sie w krotkich powtorzeniach (`repeat_len=0`: 73,24%, daleko powyzej baseline), i **zanika niemal do poziomu losowego** przy dlugich powtorzeniach (`repeat_len>=21`: 51,80%, praktycznie identyczne z RAPORT.md). To jest zgodne z mechanizmem hipotezy: model uczy sie rozpoznawac krotkie, transferowalne wzorce sekwencyjne wspolne miedzy szczepami E. coli, ale przy dluzszych powtorzeniach dominuje informacja pozycyjna specyficzna per-genom (liczba kopii, ich ukladu), ktora - zgodnie z wnioskiem z RAPORT.md - nie jest mozliwa do wyuczenia niezaleznie od tego, ile genomow model widzial w treningu.
+Interpretacja: przewaga modelu transferowego (+15pp nad baseline w zagregowanym wyniku) **nie jest rozlana rownomiernie** - koncentruje sie w krotkich powtorzeniach (`repeat_len=0`: 73,24%, daleko powyzej baseline), i **zanika niemal do poziomu losowego** przy dlugich powtorzeniach (`repeat_len>=21`: 51,80%, praktycznie identyczne z single-organism.md). To jest zgodne z mechanizmem hipotezy: model uczy sie rozpoznawac krotkie, transferowalne wzorce sekwencyjne wspolne miedzy szczepami E. coli, ale przy dluzszych powtorzeniach dominuje informacja pozycyjna specyficzna per-genom (liczba kopii, ich ukladu), ktora - zgodnie z wnioskiem z single-organism.md - nie jest mozliwa do wyuczenia niezaleznie od tego, ile genomow model widzial w treningu.
 
 **Wniosek: nawet w obrebie tego samego gatunku, transfer ma swoj zasieg dzialania ograniczony do krotkich powtorzen.** To zawezenie hipotezy w stosunku do oryginalnego sformulowania z planu.
 
 ### 5.2 Wedlug `cov_ratio_max`
 
-| cov_ratio_max | n | Model (transfer, grupa A) | RAPORT.md (solo, cerevisiae) |
+| cov_ratio_max | n | Model (transfer, grupa A) | single-organism.md (solo, cerevisiae) |
 |---|---|---|---|
 | <0,55       | 3702 | **70,64%** | 50,7% (poziom losowy) |
 | 0,55-0,60   |  754 | 75,73% | 51,0% |
@@ -142,7 +142,7 @@ Interpretacja: przewaga modelu transferowego (+15pp nad baseline w zagregowanym 
 | 0,70-0,80   |  579 | 70,98% | 69,1% |
 | >=0,80      |  476 | **82,77%** | 83,4% |
 
-**Najistotniejsza roznica jest w najtrudniejszym binie** (`<0,55`, gdzie pokrycie samo w sobie nie daje zadnej informacji - heurystyka to tam rzut moneta): RAPORT.md pokazal tam **50,7%** (dowod ze solo model rowniez zgaduje), podczas gdy model transferowy osiaga **70,64%** - a wiec **model znajduje realny sygnal sekwencyjny wlasnie tam, gdzie brak transferu calkowicie zawodzil**. To bezposredni dowod, ze mechanizm transferu faktycznie dziala tam, gdzie mial dzialac wedlug hipotezy (przypadki gdzie sama statystyka pokrycia jest bezuzyteczna).
+**Najistotniejsza roznica jest w najtrudniejszym binie** (`<0,55`, gdzie pokrycie samo w sobie nie daje zadnej informacji - heurystyka to tam rzut moneta): single-organism.md pokazal tam **50,7%** (dowod ze solo model rowniez zgaduje), podczas gdy model transferowy osiaga **70,64%** - a wiec **model znajduje realny sygnal sekwencyjny wlasnie tam, gdzie brak transferu calkowicie zawodzil**. To bezposredni dowod, ze mechanizm transferu faktycznie dziala tam, gdzie mial dzialac wedlug hipotezy (przypadki gdzie sama statystyka pokrycia jest bezuzyteczna).
 
 W wyzszych binach (>=0,80, latwe przypadki gdzie i heurystyka radzi sobie dobrze) obie metody sa zbiezne (82,77% vs 83,4%) - spojne z oczekiwaniem, ze tam przewaga transferu nie ma juz duzo do dodania.
 

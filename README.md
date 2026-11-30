@@ -69,7 +69,7 @@ Junction accuracy zero-shot na 10 genomach testowych, srednia z 3 seedow. "Po st
 
 Baseline: srednia po organizmach (baseline puli dla B farthest to 56,02%, patrz [docs/data.md](docs/data.md)); wynik modelu jest wazony pula junctionow.
 
-Kolumna "przed strojeniem" to konfiguracja bazowa z raportu transferu (inny kod, harmonogram i starsza wersja modelu), wiec nie jest to porownanie 1:1. W grupie B nie wykryto transferu. Na jednym organizmie (S. cerevisiae) model nie bije baseline (ok. 58%). Szczegoly: [docs/reports/README.md](docs/reports/README.md) (przeglad), [docs/reports/transfer-a-b.md](docs/reports/transfer-a-b.md), [docs/reports/model-tuning.md](docs/reports/model-tuning.md). Raport single-organism jest w przygotowaniu, na razie wyniki jednego organizmu sa w [RAPORT.md](RAPORT.md).
+Kolumna "przed strojeniem" to konfiguracja bazowa z raportu transferu (inny kod, harmonogram i starsza wersja modelu), wiec nie jest to porownanie 1:1. W grupie B nie wykryto transferu. Na jednym organizmie (S. cerevisiae) model nie bije baseline (ok. 58%). Szczegoly: [docs/reports/README.md](docs/reports/README.md) (przeglad), [docs/reports/transfer-a-b.md](docs/reports/transfer-a-b.md), [docs/reports/model-tuning.md](docs/reports/model-tuning.md). Jeden organizm: [docs/reports/single-organism.md](docs/reports/single-organism.md).
 
 ## Wymagania
 

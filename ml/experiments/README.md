@@ -5,9 +5,9 @@
 Notebook analizuje model mv1 na *S. cerevisiae* (k=21, pokrycie 100x). Liczy
 baseline max-coverage, uruchamia 5-fold CV, porownuje model z cechami pokrycia
 i bez nich na foldzie 1, grupuje bledy wedlug rzeczywistej dlugosci
-`context_seq` i robi sweep `context_len`. Jest zrodlem tabel w `RAPORT.md`
-(sekcja "Szczegolowe wyniki: S. cerevisiae k=21, 5-fold CV", w tym "Analiza
-bledow").
+`context_seq` i robi sweep `context_len`. Jest zrodlem tabel w
+`docs/reports/single-organism.md` (sekcja 4, "Szczegolowe wyniki:
+S. cerevisiae k=21, 5-fold CV", w tym "Analiza bledow").
 
 Notebook wymaga lokalnego pliku `data/training/cerevisiae_training.csv`.
 Katalog `data/training/` jest w `.gitignore`, wiec na swiezym klonie trzeba
@@ -31,7 +31,8 @@ uv run jupyter lab experiments/05_cerevisiae_model_analysis.ipynb
 
 Zapisane wyjscia pochodza ze starszego przebiegu na zbiorze n=3939 (baseline
 58,4%). Aktualne dane daja n=3965 (57,7%), bo kolejnosc przechodzenia grafu
-jest niedeterministyczna. Szczegoly w notatce przy tabelach w `RAPORT.md`.
+jest niedeterministyczna. Szczegoly w notatkach przy tabelach 4.2 i 4.3
+w `docs/reports/single-organism.md`.
 
 ## Skrypty analityczne
 
@@ -42,14 +43,15 @@ z katalogu `ml/`: `uv run python3 experiments/<skrypt>.py`.
 
 - `repeat_len_analysis.py` porownuje rozklad `repeat_len` dla skrzyzowan
   labeled i ambiguous. Jest zrodlem tabeli `repeat_len` w sekcji "Natura
-  sufitu: trudne skrzyzowania to krotkie powtorzenia" w `RAPORT.md`.
+  sufitu: trudne skrzyzowania to krotkie powtorzenia" (sekcja 6) w
+  `docs/reports/single-organism.md`.
 - `cov_ratio_analysis.py` trenuje model w 5-fold CV (ctx=150, bez pokrycia,
   seed=42), zbiera predykcje out-of-fold do `oof_predictions.csv` (w
   `.gitignore`) i porownuje model z heurystyka max-coverage wedlug
   `cov_ratio_max`, liczy gorna granice idealnego routera i testuje router z
   regresji logistycznej. Jest zrodlem sekcji "Kiedy wygrywa heurystyka, a
   kiedy model?" i "Czy niezgodnosci sa przewidywalne? Test routera" w
-  `RAPORT.md`.
+  `docs/reports/single-organism.md` (sekcja 5).
 
 ## Usuniete notebooki
 

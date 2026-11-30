@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Liczy trafnosc modelu w rozbiciu po repeat_len i cov_ratio_max, na zbiorze
-testowym grupy A (farthest). Analogiczne do sekcji RAPORT.md "Natura sufitu".
+testowym grupy A (farthest). Analogiczne do sekcji 6
+("Natura sufitu") w docs/reports/single-organism.md.
 
 Wymaga torch + polars (odpalic w dzialajacym venv, np. venv-analysis).
 """

@@ -6,7 +6,7 @@ Raporty wynikow w kolejnosci powstawania. Architekture modelu opisuje [../model-
 
 Pierwsze eksperymenty trenowaly i walidowaly model na jednym genomie (S. cerevisiae, k=21, pokrycie 100x). Model nie bije baseline max-coverage, ktory daje ok. 58%. Trudne junctiony to krotkie powtorzenia z podobnie pokrytymi galeziami, na ktorych max-coverage jest rzutem moneta.
 
-Raport: single-organism (w przygotowaniu).
+Raport: [single-organism.md](single-organism.md).
 
 ## 2. Dobor danych i transfer
 

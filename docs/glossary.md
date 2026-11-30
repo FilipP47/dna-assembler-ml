@@ -16,7 +16,7 @@ Pojecia uzywane w kodzie, REQ i raportach, z odsylaczem do zrodla. Identyfikator
 | repeat_len | Liczba krokow wstecz od junctionu do wezla z in-degree >= 2 lub zrodla (limit 300), czyli dlugosc wspolnego powtorzenia przed junctionem. Nie jest wejsciem modelu. | `generator.rs` (`upstream_repeat_len`), REQ008 |
 | reverse complement (RC) | Sekwencja drugiej nici DNA: komplementarna i czytana od konca. Graf nie laczy k-meru z jego RC (REQ023); etykietowanie szuka kontekstu takze jako RC. | REQ003, REQ023 |
 | N50 | Dlugosc kontigu, przy ktorej kontigi co najmniej tej dlugosci daja polowe sumy dlugosci. | `src/core/contig.rs` |
-| NG50 | Jak N50, ale wzgledem dlugosci genomu referencyjnego. Kod liczy tylko N50; NG50 pojawia sie w `RAPORT.md`. | `RAPORT.md` |
+| NG50 | Jak N50, ale wzgledem dlugosci genomu referencyjnego. Kod liczy tylko N50; NG50 pojawia sie w porownaniu z dnaasm. | [reports/single-organism.md](reports/single-organism.md) |
 
 ## Etykiety
 
