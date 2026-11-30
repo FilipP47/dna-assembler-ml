@@ -470,3 +470,36 @@ ale miesza tez roznice miedzy modelami obu podzialow. Dwa genomy
 te sama odleglosc, wiec `pooled` liczy je dwa razy. Przy n=10 na podzial
 tylko silna zaleznosc (|rho| okolo 0,65 i wiecej) daje p < 0,05; brak
 istotnosci nie oznacza braku zaleznosci.
+
+## Mapa wynikow
+
+Skad pochodza liczby w raportach. "Transfer A/B" to raport "Raport: transfer
+miedzy genomami (grupa A: E. coli, grupa B: Enterobacteriaceae)", a
+"Strojenie MV1" to "Raport: strojenie modelu MV1 (etapy 1-3 i warianty)".
+Surowe wyniki strojenia nie sa w repo: leza w `$HOME/dna-assembler-results/`
+na HPC i w archiwach `results-*.tgz` (kopie poza repo).
+
+| Raport, sekcja | Zestaw w `tuning_sets.tsv` | Skrypty | Surowe wyniki |
+|---|---|---|---|
+| Transfer A/B, 4.1 i 4.3 | brak (lancuch `submit_all.sh`) | `collect_results.py`, `collect_repeats.py`, `collect_solo.py`, `baseline_max_coverage.py` | JSON w `results/eval_group_*/` i `results/eval_repeats/` (w repo); checkpointy solo tylko na HPC |
+| Transfer A/B, 5 | brak | `analyze_repeat_len.py`, `analyze_repeat_len_all.py` | stdout, niezapisane |
+| Transfer A/B, 6 | brak | `investigate_best_organisms.py` | stdout, niezapisane |
+| Transfer A/B, 7.8 | brak | `compare_reproduction.py` | logi `job-*.err` w `results-summary-2026-11.tgz` |
+| Strojenie MV1, 4 i 8.2 | `glasser` | `tasks/tune.sh`, `aggregate_tuning.py`, `verify_tuning.py` | `results-summary-2026-11.tgz` |
+| Strojenie MV1, 5 | brak (checkpoint jobu 108011, Transfer A/B 7.8) | `ml/analysis/error_analysis.py` | wyniku dla 108011 nie ma w archiwach; `error_analysis_*` w `results-summary-2026-11.tgz` dotycza `base_s42` i `cos150_deep_res_s42` |
+| Strojenie MV1, 8.1 | `glasser` | jw. | `results-etap3-2026-11.tgz` |
+| Strojenie MV1, 9.1 | `h32_variants` | `tasks/tune.sh`, `aggregate_tuning.py`, `verify_tuning.py` | `results-h32-variants-2026-11.tgz` |
+| Strojenie MV1, 9.2 | `h32_variants` | `bootstrap_ci.py` | `results-csv-2026-11.tgz` |
+| Strojenie MV1, 10.1, 10.2, 10.4 | `h32_confirm` | `aggregate_tuning.py --base-of ctrl`, `verify_tuning.py` | `results-h32-confirm-2026-11.tgz` |
+| Strojenie MV1, 10.3 | `h32_confirm` | `bootstrap_ci.py` | `results-csv-2026-11.tgz` |
+| Strojenie MV1, 11.2 | `h32_variants`, `h32_confirm` (ctrl, no_rc) | `distance_vs_accuracy.py` | `results-csv-2026-11.tgz` |
+
+Archiwa:
+
+| Archiwum | Zawartosc |
+|---|---|
+| `results-summary-2026-11.tgz` | Etapy 1-3 (`tuning-2026-11/`): metryki, JSON ewaluacji i `training_history.csv` kazdego przebiegu, wyniki `aggregate_tuning.py` i `verify_tuning.py`, `error_analysis_*`, logi `job-*.err`. Bez checkpointow i predykcji. |
+| `results-etap3-2026-11.tgz` | Etap 3 (`tuning-etap3-2026-11/`): 4 przebiegi z checkpointami i predykcjami, aggregate i verify. |
+| `results-h32-variants-2026-11.tgz` | `h32_variants` (`tuning-h32-2026-11/`): 21 przebiegow bez checkpointow i predykcji, logi `tune_*.out`, aggregate, verify, `COMMIT`, `sacct.txt`. |
+| `results-h32-confirm-2026-11.tgz` | `h32_confirm` (`tuning-confirm-2026-11/`): 27 przebiegow bez checkpointow i predykcji, aggregate, verify. |
+| `results-csv-2026-11.tgz` | CSV z `bootstrap_ci.py` (`bootstrap_*.csv`, potwierdzenia jako `bootstrap_confirm_*.csv`) i `distance_vs_accuracy.csv`. |
