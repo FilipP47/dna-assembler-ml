@@ -1,0 +1,93 @@
+# Skrypty
+
+Wszystkie skrypty i narzedzia poza CLI `ml/main.py`. Sciezki bez katalogu sa wzgledem `experiments/hpc/`. Flagi `ml/main.py` opisuje [ml.md](ml.md), uruchamianie na SLURM i w Dockerze [experiments/hpc/README.md](../experiments/hpc/README.md).
+
+## Dane i podzialy
+
+Skrypty pobierania sa w `data/genomes_ecoli/` (A) i `data/genomes_enterobacteriaceae/` (B). Repo ma gotowe listy z faktycznego przebiegu, wiec pobieranie od zera jest opcjonalne.
+
+| Skrypt | Co robi | Wejscie | Wyjscie | Kiedy uzyc |
+|---|---|---|---|---|
+| `groupA_download_and_mash.sh` | Filtr Complete Genome, losowanie 200 kandydatow, pobranie, filtr rozmiaru, szkice i macierz Mash | `assembly_summary.txt` (lokalnie) | `fasta/`, `filtered_accessions.txt`, `distance_matrix_triangle.txt` | Nowa pula A od zera |
+| `groupB_filter_and_sample.sh` | Pobranie `assembly_summary_bacteria.txt`, losowanie do 20 genomow na rodzaj | NCBI RefSeq | `sampled_pool.tsv` | Nowa pula B od zera |
+| `groupB_download_and_mash.sh` | Pobranie, filtr rozmiaru, szkice i macierz Mash | `sampled_pool.tsv` | `fasta/`, `accession_to_genus.tsv`, `genome_sizes.tsv`, `distance_matrix_triangle.txt` | Po `groupB_filter_and_sample.sh` |
+| `data/genomes_ecoli/select_split.py` | Dedup, pula 100, wybor farthest i random | macierz Mash, opcjonalnie `--genus-map` | `output/*.txt` | Po Mash, dla A i B |
+| `organize_splits.sh`, `organize_splits_B.sh` | Symlinki CSV wedlug list podzialu | `output/*.txt`, `data/training/*_training.csv` | `data/training/group_{a,b}/{farthest,random}_{train,test}/` | Po generacji CSV, przed treningiem |
+| `prepare_solo_org_list.sh` | Unia genomow testowych farthest i random | `output/test_*_10.txt` | `solo_organisms.txt` | Przed `generate_task_lists.sh` |
+| `generate_task_lists.sh` | Listy zadan powtorzen (4 warianty x 3 seedy) i solo (5 seedow na genom) | `solo_organisms.txt` | `repeat_variant_tasks.txt`, `solo_tasks.txt` w katalogu repo | Przed powtorzeniami i solo |
+
+## Lancuch transferu A/B
+
+Kazde `*_array.sh` to opakowanie SLURM dla `tasks/<zadanie>.sh`; `run_local.sh` uruchamia te same zadania bez SLURM.
+
+| Skrypt | Co robi | Wejscie | Wyjscie | Kiedy uzyc |
+|---|---|---|---|---|
+| `config.sh` | Wspolne zmienne: `ROOT`, `DEVICE`, `CORES`, `SEEDS`, `MASH_BIN`, katalogi | zmienne srodowiska | zmienne eksportowane | Zrodlowany przez pozostale skrypty |
+| `build.sh` | `cargo build --release` | kod Rust | `target/release/dna-assembler` | Przed generacja CSV |
+| `groupA_full_gen_array.sh`, `groupB_full_gen_array.sh` (`tasks/gen_group_{a,b}.sh`) | CSV dla jednego genomu puli | `full_pool_100.txt`, FASTA | `data/training/<akcesja>_training.csv` | Generacja danych A/B |
+| `train_full_array.sh` (`tasks/train_full.sh`) | Trening 4 wariantow (A/B x farthest/random) | `group_*/*_train/` | `results/checkpoints/` | Glowny wynik transferu |
+| `evaluate_zero_shot.sh` (`tasks/eval_zero_shot.sh`) | Zero-shot 4 wariantow | checkpointy, `group_*/*_test/` | `results/eval_<wariant>/*.json` | Po treningu |
+| `repeat_variant_array.sh` (`tasks/train_repeat.sh`) | Trening 4 wariantow z 3 seedami | `repeat_variant_tasks.txt` | `results/checkpoints_repeats/` | Powtorzenia |
+| `evaluate_repeats.sh` (`tasks/eval_repeats.sh`) | Zero-shot powtorzen | jw. | `results/eval_repeats/<wariant>_seed<seed>/` | Po powtorzeniach |
+| `solo_train_array.sh` (`tasks/train_solo.sh`) | Trening na jednym genomie testowym | `solo_tasks.txt` | `results/checkpoints_solo/` | Odniesienie solo |
+| `submit_all.sh` | Caly lancuch przez `sbatch --dependency=afterok` | listy w repo | jak kroki | Pelny przebieg na SLURM |
+| `run_local.sh` | Zadanie `tasks/*.sh` rownolegle przez `xargs -P` | nazwa zadania, liczba indeksow | jak zadanie | Bez SLURM, w Dockerze |
+| `smoke_test_docker.sh` | Generacja, trening 2 epoki, ewaluacja na 3 malych genomach | `genomes/*.fna` w obrazie | `work/` | Test obrazu Docker |
+| `smoke_test_train.sh` | `uv sync`, import i krotki trening na CPU | `group_a/farthest_train` | `results/checkpoints_smoke/` | Test srodowiska na HPC |
+
+## Strojenie na HPC
+
+| Skrypt | Co robi | Wejscie | Wyjscie | Kiedy uzyc |
+|---|---|---|---|---|
+| `tuning_sets.tsv` | Konfiguracje sweepu: `set`, `name`, flagi treningu i ewaluacji, katalogi danych | - | - | Nowa konfiguracja to nowy wiersz |
+| `tasks/tune.sh` | Indeks tablicy na (konfiguracja, seed), trening i ewaluacja; `DRY_RUN=1`, `SMOKE=1` | `TUNE_SET`, `SLURM_ARRAY_TASK_ID` | `results/tuning/<cfg>_s<seed>/{checkpoints,eval}` | Wywolywany przez `tune_array.sh` |
+| `tune_array.sh` | Opakowanie SLURM: moduly, venv, linie `klucz=wartosc` w logu | jw., venv `$SCRATCH/venv-tune` | `logs/tune_<job>_<task>.out` | Sweep na glasser lub h32 |
+
+Zestawy: `glasser` (9 konfiguracji, etapy 1-3), `h32_variants` (7), `h32_confirm` (9).
+
+## Weryfikacja i agregacja
+
+| Skrypt | Co robi | Wejscie | Wyjscie | Kiedy uzyc |
+|---|---|---|---|---|
+| `verify_tuning.py` | Niezalezna kontrola przebiegow zestawu z TSV (pliki, liczby, commit, wezel, flagi) | `--set`, `--root`, opcjonalnie `--commit`, `--smoke` | stdout, kod wyjscia 1 przy bledzie | Po kazdym sweepie |
+| `aggregate_tuning.py` | Trafnosc wazona `n_junctions` na konfiguracje, srednia i std po seedach, roznice do bazy, baseline `maxcov%` | `results/tuning`, baza lub `--set --base-of` | tabela na stdout | Tabele raportu strojenia |
+| `collect_results.py` | Tabela zero-shot 4 wariantow | `results/eval_*/*.json` | stdout | Po `evaluate_zero_shot.sh` |
+| `collect_repeats.py` | Srednia i std po 3 seedach | `results/eval_repeats/` | stdout | Po `evaluate_repeats.sh` |
+| `collect_solo.py` | Srednia solo per genom i grupa | `results/checkpoints_solo/*_best.pt` | stdout | Po solo |
+| `compare_reproduction.py` | Porownanie powtorzonej ewaluacji z JSON w `experiments/hpc/results/eval_<wariant>/`, tolerancja 2 pp | `--variant` | stdout, kod wyjscia 1 | Odtworzenie A farthest |
+
+## Statystyka
+
+| Skrypt | Co robi | Wejscie | Wyjscie | Kiedy uzyc |
+|---|---|---|---|---|
+| `bootstrap_ci.py` | 95% CI trafnosci i sparowane roznice `--pair A B`, poziom junction i genome | `results/tuning`, `--set` | stdout, `bootstrap_ci_<set>[_s<seed>].csv` | Czy roznica konfiguracji jest istotna |
+| `distance_vs_accuracy.py` | Trafnosc per genom testowy A a odleglosc Mash do treningu, Spearman z testem permutacyjnym | `--run <split>:<config>=<katalog>` | stdout, opcjonalnie `--csv` | Luka farthest-random |
+
+Oba wymagaja numpy: `uv run --no-sync --project ../../ml python3 <skrypt>`.
+
+## Analiza
+
+| Skrypt | Co robi | Wejscie | Wyjscie | Kiedy uzyc |
+|---|---|---|---|---|
+| `baseline_max_coverage.py` | Baseline max-coverage na 40 plikach testowych A/B, filtry jak loader | `data/training/group_*/*_test/` | stdout, `results/baseline_results.json` | Baseline zbiorow testowych |
+| `ml/analysis/error_analysis.py` | Trafnosc modelu i baseline w kubelkach (`repeat_len`, `cov_tie`, ...) | `*_predictions.csv` | `error_analysis.csv`, `*_summary.txt` | Rozbicie bledow przebiegu |
+| `analyze_repeat_len.py` | Trafnosc wg `repeat_len` i `cov_ratio_max`, A farthest | checkpoint, CSV testowe | stdout | Rozbicie starego modelu transferu |
+| `analyze_repeat_len_all.py` | Jak wyzej dla 4 wariantow | checkpointy 4 wariantow | stdout | jw. |
+| `investigate_best_organisms.py` | Cechy genomow testowych A farthest a trafnosc (Pearson) | CSV testowe, macierz Mash | stdout | Rozrzut miedzy genomami |
+| `ml/experiments/05_cerevisiae_model_analysis.ipynb` | Baseline, 5-fold CV, sweep `context_len`, bledy wg dlugosci kontekstu | `cerevisiae_training.csv` | wyjscia notebooka | Wyniki jednego organizmu |
+| `ml/experiments/repeat_len_analysis.py` | `repeat_len` labeled a ambiguous | `cerevisiae_k21_training.csv` | stdout | jw. |
+| `ml/experiments/cov_ratio_analysis.py` | Predykcje out-of-fold, model a heurystyka wg `cov_ratio_max`, router | jw. | stdout, `oof_predictions.csv` | jw. |
+
+Szczegoly notebooka i skryptow cerevisiae: `ml/experiments/README.md`.
+
+`repeat_len_analysis.py` i `cov_ratio_analysis.py` czytaja `data/training/cerevisiae_k21_training.csv`, a komenda z [README.md](../README.md) tworzy `cerevisiae_training.csv`. Przed uruchomieniem trzeba zmienic nazwe pliku albo sciezke `DATA` w skrypcie.
+
+## Kontrole
+
+| Skrypt | Co robi | Wejscie | Wyjscie | Kiedy uzyc |
+|---|---|---|---|---|
+| `check_sbatch_paths.sh` | Szuka w skryptach z `#SBATCH` `dirname "${BASH_SOURCE...}"` bez `SLURM_SUBMIT_DIR` | `**/*.sh` | stderr, kod wyjscia 1 | Przed commitem nowego skryptu SLURM |
+| `check_uv_flags.sh` | `uv run` z `--no-sync`, `uv sync` z `--frozen`, `UV_NO_SYNC=1` w `Dockerfile` | `**/*.sh`, `Dockerfile` | jw. | Przed commitem zmian z `uv` |
+| `.github/workflows/ci.yml` | Rust: `fmt --check`, `clippy`, `cargo test`; Python: `ruff format --check`, `ruff check` (takze `experiments/hpc/*.py`), `pytest`, `doorstop --error-all` | push na `main`, PR | wynik CI | Automatycznie |
+
+CI nie uruchamia `check_*.sh`; trzeba je wywolac recznie. Testy skryptow z `experiments/hpc/` sa w `ml/tests/hpc/`.
