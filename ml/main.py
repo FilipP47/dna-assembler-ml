@@ -65,7 +65,9 @@ def build_parser() -> argparse.ArgumentParser:
                              "rows sharing node_seq land on both sides), 'node_seq' (all rows with the "
                              "same node_seq on one side), 'genome' (whole source CSVs on one side; "
                              "needs a directory of >= 2 CSVs)")
-    g_data.add_argument("--augment",         action="store_true",    help="Enable reverse-complement augmentation")
+    g_data.add_argument("--augment",         action="store_true",
+                        help="Training only: add, for each pair, its A/B position swap and the "
+                             "reverse-complement variants of both (see --no_rc)")
     g_data.add_argument("--no_cov",          dest="use_cov", action="store_false",
                         help="Disable coverage features (cov_feat_dim=0)")
     g_data.add_argument("--no_rc",           action="store_true",
