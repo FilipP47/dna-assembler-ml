@@ -3,17 +3,21 @@
 Available sub-commands:
 
 - ``train``    - train the Siamese CNN on junction data from the Rust pipeline.
-- ``export``   - export a trained checkpoint to ONNX for inference in Rust.
-- ``evaluate`` - evaluate on a held-out test set (not yet implemented).
+- ``evaluate`` - evaluate a checkpoint on a CSV file or directory and write
+  metrics (JSON) and per-junction predictions (CSV).
+- ``export``   - export a checkpoint to ONNX. The Rust assembler does not
+  use the exported file. With the locked torch version the export needs the
+  ``onnxscript`` package, which is not a project dependency.
 
 Example::
 
     cd ml/
-    python3 main.py train \\
-        --data_path ../data/training/ecoli_training.csv --augment
-    python3 main.py export \\
+    uv run python3 main.py train \\
+        --data_path ../data/training/cerevisiae_training.csv --augment
+    uv run python3 main.py evaluate \\
         --model_path ../results/checkpoints/mv1_siamese_cnn_best.pt \\
-        --output_onnx ../results/model.onnx
+        --test_csv ../data/training/cerevisiae_training.csv \\
+        --output_json ../results/eval/cerevisiae.json
 """
 
 from __future__ import annotations
