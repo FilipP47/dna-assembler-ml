@@ -1,6 +1,6 @@
 # Raport: strojenie modelu MV1 (etapy 1-3 i warianty)
 
-Kontynuacja `docs/RAPORT_transfer_A_B.md`. Tamten raport pokazal transfer miedzy genomami w grupie A (E. coli) przy treningu przez 50 epok. Tutaj sprawdzamy, ile da sie zyskac dzieki dluzszemu treningowi, harmonogramowi learning rate i zmianom architektury, bez zmiany danych i cech wejsciowych (etapy 1-3). Sekcja 9 sprawdza warianty augmentacji, cech pokrycia i budowy modelu na wezle h32, a sekcja 10 potwierdza wybrane konfiguracje na pozostalych zbiorach grup A i B.
+Kontynuacja `docs/RAPORT_transfer_A_B.md`. Tamten raport pokazal transfer miedzy genomami w grupie A (E. coli) przy treningu przez 50 epok. Tutaj sprawdzamy, ile da sie zyskac dzieki dluzszemu treningowi, harmonogramowi learning rate i zmianom architektury, bez zmiany danych i cech wejsciowych (etapy 1-3). Sekcja 9 sprawdza warianty augmentacji, cech pokrycia i budowy modelu na wezle h32, a sekcja 10 potwierdza wybrane konfiguracje na pozostalych zbiorach grup A i B. Sekcja 11 analizuje roznice miedzy A farthest i A random, a sekcja 12 zbiera dalsze kroki.
 
 ## Spis tresci
 
@@ -14,6 +14,8 @@ Kontynuacja `docs/RAPORT_transfer_A_B.md`. Tamten raport pokazal transfer miedzy
 8. [Etap 3](#8-etap-3)
 9. [Warianty modelu i protokolu (h32)](#9-warianty-modelu-i-protokolu-h32)
 10. [Potwierdzenie na innych zbiorach](#10-potwierdzenie-na-innych-zbiorach)
+11. [Luka farthest-random i odleglosc Mash](#11-luka-farthest-random-i-odleglosc-mash)
+12. [Dalsze kroki](#12-dalsze-kroki)
 
 ---
 
@@ -132,6 +134,7 @@ Wynik dla `repeat_len >= 21` dotyczy checkpointu 108011 (h32, 73,27%). W raporci
 6. Etap 3 (sekcja 8) nie poprawia architektury w sposob wyrazny. Szesc blokow, 300 epok, BatchNorm w scorerze i szerszy model z czterema blokami daja od -1,79 do +0,62 pp wzgledem cos150_deep_res na tym samym seedzie. Najwiekszy zysk (deep6_res, +0,62 pp) ma jeden seed i miesci sie w granicach szumu.
 7. Warianty na h32 (sekcja 9): usuniecie wariantow RC z augmentacji daje +1,73 pp, a dla pozostalej augmentacji (zamiana pozycji A i B) nie wykryto roznicy wzgledem no_rc (przedzial ufnosci obejmuje zero). Pokrycie per galaz daje przy RC prawdopodobny, umiarkowany zysk (+1,32 pp wzgledem ctrl), ale nie ma dowodu poprawy ponad no_rc. Model joint nie pomaga i jest niestabilny miedzy seedami.
 8. Potwierdzenia (sekcja 10): konfiguracja no_rc poprawia wynik w obrebie gatunku (grupa A) o ok. 9-13 pp wzgledem oryginalnej konfiguracji z raportu transferu (ctrl o ok. 7-11 pp), a efekt usuniecia RC powtarza sie na niezaleznym zbiorze A random. Porownanie z oryginalem nie jest 1:1 (inny kod i harmonogram, a wynik zalezy tez od GPU; patrz 10.2). Konfiguracje wybrano na A farthest, wiec A random jest niezaleznym potwierdzeniem, a wynik na A farthest jest lekko optymistyczny (dobor na tych samych genomach). Transfer miedzy rodzajami (B farthest) nadal nie dziala: wynik jest na poziomie lub nieco ponizej baseline'u (no_rc 53,85%, noaug 53,82% wobec 55,44%), nie wykryto transferu, zgodnie z oryginalnym raportem. B random jest niestabilny miedzy seedami.
+9. Po strojeniu A random wypada o 4-5 pp lepiej niz A farthest (sekcja 11), podczas gdy w oryginalnym raporcie oba warianty byly niemal rowne. Dokladnosc na genomie testowym koreluje z odlegloscia Mash do najblizszego genomu treningowego, ale wewnatrz podzialow korelacje nie sa istotne (p = 0,09-0,81), wiec sygnal pochodzi glownie z porownania miedzy podzialami. Ostrozny wniosek: silniejszy model wydaje sie wykorzystywac bliskich krewnych w treningu, co prawdopodobnie tlumaczy luke; sam mechanizm jest hipoteza.
 
 ## 7. Ograniczenia
 
@@ -296,3 +299,50 @@ Strojenie poprawia wynik w obrebie gatunku. Konfiguracja no_rc daje w grupie A o
 Transfer miedzy rodzajami (B farthest) nadal nie dziala. Wynik jest na poziomie lub nieco ponizej baseline'u (no_rc 53,85%, noaug 53,82% wobec 55,44%), nie wykryto transferu, zgodnie z oryginalnym raportem. B random ma srednia wyzsza niz w oryginale, ale jest niestabilny miedzy seedami (std 4-6 pp), wiec nie wyciagamy z niego wnioskow o konfiguracjach.
 
 Pytanie otwarte, nierozstrzygniete: czy w grupie B brakuje sygnalu sekwencyjnego, czy model jest za slaby dla tak zroznicowanej grupy (10 rodzajow, po ok. 10 genomow).
+
+## 11. Luka farthest-random i odleglosc Mash
+
+### 11.1 Luka w grupie A
+
+Na h32 kazda z trzech konfiguracji wypada na A random wyraznie lepiej niz na A farthest. Zbiory testowe sa rozne, wiec to porownanie nie jest sparowane.
+
+| Konfiguracja | A farthest | A random | Luka (random - farthest) |
+|---|---|---|---|
+| ctrl | 78,67% | 83,01% | +4,3 pp |
+| no_rc | 80,39% | 85,26% | +4,9 pp |
+| noaug | 80,74% | 84,92% | +4,2 pp |
+| oryginal (raport transferu) | 71,71% | 71,85% | +0,14 pp |
+
+### 11.2 Dokladnosc a odleglosc od zbioru treningowego
+
+`experiments/hpc/distance_vs_accuracy.py` liczy dla kazdego z 20 genomow testowych grupy A (10 farthest i 10 random) minimalna odleglosc Mash do genomow treningowych tego samego podzialu oraz dokladnosc modelu trenowanego na tym podziale, srednia po 3 seedach (ctrl i no_rc z sekcji 9 i 10). Korelacja to rho Spearmana dokladnosci z odlegloscia, z permutacyjna p-wartoscia.
+
+| Zakres | Genomy | ctrl: rho (p) | no_rc: rho (p) |
+|---|---|---|---|
+| pooled (oba podzialy) | 20 | -0,60 (0,007) | -0,68 (0,002) |
+| wewnatrz farthest | 10 | -0,49 (0,16) | -0,58 (0,09) |
+| wewnatrz random | 10 | -0,09 (0,81) | -0,33 (0,35) |
+
+Ilustracja dla no_rc: 4 genomy najblizsze treningowi (odleglosc ok. 0,002) maja ok. 88%, a najdalsze (ok. 0,018) 75-78%. Srednio genomy farthest maja odleglosc ok. 0,0125 i dokladnosc 81,0%, a genomy random ok. 0,0062 i 85,7%. Sa to srednie po genomach bez wazenia liczba junctionow, dlatego roznia sie od wynikow wazonych w tabelach.
+
+Zastrzezenia:
+
+- Wiersz pooled liczy dwa genomy podwojnie: GCF_017639185.1 i GCF_041316455.1 sa w obu listach testowych.
+- Modele farthest i random maja rozne zbiory treningowe, wiec pooled miesza odleglosc z roznica miedzy modelami.
+- Zakres odleglosci w farthest jest waski (0,010-0,019), co ogranicza korelacje wewnatrz tego podzialu.
+- Zaleznosc nie jest deterministyczna: GCF_041005995.1 i GCF_041316455.1 wypadaja dobrze mimo wiekszej odleglosci.
+- Korelacja nie dowodzi przyczyny.
+
+Wniosek (ostrozny): silniejszy model wydaje sie wykorzystywac bliskich krewnych obecnych w treningu, co prawdopodobnie tlumaczy luke farthest-random. Wewnatrz podzialow korelacje nie sa istotne (p = 0,09-0,81), wiec sygnal pochodzi glownie z porownania miedzy podzialami, a mechanizm "wykorzystanie bliskich krewnych" jest hipoteza. Slaby model z oryginalnego raportu nie wykazywal luki farthest-random (stara analiza dala r = -0,314 na samym zbiorze farthest), wiec dawny wniosek "farthest ~ random" dotyczy tamtego modelu. Odleglosc Mash to w przyblizeniu 1 - identycznosc sekwencji, wiec nawet genomy farthest maja w treningu sasiada o identycznosci ok. 98,1-99,0%. Transfer w grupie A zachodzi wiec w obrebie jednego gatunku, w ktorym kazdy genom testowy ma w treningu bliskiego krewnego.
+
+## 12. Dalsze kroki
+
+Ponizsze punkty to hipotezy i kierunki dalszej pracy, nie wyniki.
+
+1. Powtorzenie grupy A na innym gatunku z wieloma kompletnymi genomami. Sprawdziloby, czy wynik nie jest specyficzny dla E. coli i czy luka farthest-random jest ogolna. To kolejny etap badan, sluzacy budowaniu zaufania do architektury.
+2. Polaczenie no_rc z pokryciem per galaz (`--cov_mode logit` lub `pair`). Hipoteza: wzrost rzedu ok. 1 pp ponad no_rc. Nietestowane.
+3. Poprawne odwrocenie komplementarne calego kontekstu wraz z galezia zamiast obecnej augmentacji RC, ktora odwraca obie sekwencje osobno.
+4. Podzial walidacji po genomie (`--split_by genome`), zeby wybor najlepszej epoki nie opieral sie na zawyzonej walidacji.
+5. Rozstrzygniecie dla grupy B: wiekszy lub inny model, trening na jednym rodzaju, wieksza pula testowa.
+6. Wieksza proba genomow testowych i dokladniejsze zbadanie zaleznosci dokladnosci od odleglosci Mash.
+7. deep6_res na kolejnych seedach.
