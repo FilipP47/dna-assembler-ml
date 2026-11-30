@@ -1,0 +1,30 @@
+# Dokumentacja
+
+Spis dokumentow i kolejnosc czytania wedlug celu.
+
+## Dokumenty
+
+| Plik | Opis |
+|---|---|
+| [overview.md](overview.md) | Problem, potok, moduly i zalozenia symulacji. |
+| [glossary.md](glossary.md) | Pojecia z kodu i REQ, z odsylaczami. |
+| [data.md](data.md) | Format CSV, etykiety i filtry danych. |
+| [assembler.md](assembler.md) | Asembler w Rust: graf, przejscie, generator danych. |
+| [ml.md](ml.md) | Czesc ML: loader, dataset, trening, ewaluacja. |
+| [model-mv1.md](model-mv1.md) | Architektura mv1 i jej warianty. |
+| [scripts.md](scripts.md) | Skrypty HPC, Docker i analizy. |
+| [reports/README.md](reports/README.md) | Wejscie do raportow: przebieg badan i stan wynikow. |
+| reports/single-organism.md (w przygotowaniu) | Wyniki dla jednego organizmu (S. cerevisiae); na razie w [RAPORT.md](../RAPORT.md). |
+| [reports/transfer-a-b.md](reports/transfer-a-b.md) | Transfer miedzy genomami, grupy A i B. |
+| [reports/model-tuning.md](reports/model-tuning.md) | Strojenie mv1 i warianty. |
+
+Do uzupelnienia: dystrybucja danych i gotowego modelu.
+
+## Kolejnosc czytania
+
+| Cel | Kolejnosc |
+|---|---|
+| Zrozumiec projekt | overview.md, glossary.md, assembler.md, data.md |
+| Zrozumiec model | glossary.md, data.md, ml.md, model-mv1.md |
+| Odtworzyc eksperymenty | overview.md, scripts.md, [experiments/hpc/README.md](../experiments/hpc/README.md) |
+| Zobaczyc wyniki | overview.md, [reports/README.md](reports/README.md) |
