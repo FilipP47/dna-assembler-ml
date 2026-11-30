@@ -121,7 +121,7 @@ bash experiments/hpc/run_local.sh eval_repeats 12
 
 ## Orientacyjne czasy
 
-Zmierzone w teście dymnym (patrz nizej) na CPU, k=21, coverage=100x -
+Zmierzone w tescie dymnym (patrz nizej) na CPU, k=21, coverage=100x -
 skaluje sie z dlugoscia genomu i liczba junctionow, nie liniowo z samym
 rozmiarem:
 
