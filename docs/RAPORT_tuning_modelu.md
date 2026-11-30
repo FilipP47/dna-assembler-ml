@@ -1,6 +1,6 @@
-# Raport: strojenie modelu MV1 (etapy 1-3)
+# Raport: strojenie modelu MV1 (etapy 1-3 i warianty)
 
-Kontynuacja `docs/RAPORT_transfer_A_B.md`. Tamten raport pokazal transfer miedzy genomami w grupie A (E. coli) przy treningu przez 50 epok. Tutaj sprawdzamy, ile da sie zyskac dzieki dluzszemu treningowi, harmonogramowi learning rate i zmianom architektury, bez zmiany danych i cech wejsciowych.
+Kontynuacja `docs/RAPORT_transfer_A_B.md`. Tamten raport pokazal transfer miedzy genomami w grupie A (E. coli) przy treningu przez 50 epok. Tutaj sprawdzamy, ile da sie zyskac dzieki dluzszemu treningowi, harmonogramowi learning rate i zmianom architektury, bez zmiany danych i cech wejsciowych (etapy 1-3). Sekcja 9 sprawdza warianty augmentacji, cech pokrycia i budowy modelu na wezle h32.
 
 ## Spis tresci
 
@@ -11,24 +11,35 @@ Kontynuacja `docs/RAPORT_transfer_A_B.md`. Tamten raport pokazal transfer miedzy
 5. [Analiza bledow](#5-analiza-bledow)
 6. [Wnioski](#6-wnioski)
 7. [Ograniczenia](#7-ograniczenia)
-8. [Etap 3 (w toku)](#8-etap-3-w-toku)
+8. [Etap 3](#8-etap-3)
+9. [Warianty modelu i protokolu (h32)](#9-warianty-modelu-i-protokolu-h32)
 
 ---
 
 ## 1. Metoda
 
 - **Dane i metryka:** jak w raporcie transferu. Trening na `group_a/farthest_train` (90 genomow), test zero-shot na `group_a/farthest_test` (10 genomow, 6345 ocenianych junctionow). Metryka to `junction_accuracy` wazona `n_junctions`. Baseline max-coverage: 56,33%.
-- **Stale ustawienia:** `--context_len 150`, `--no_cov`, `--augment`.
-- **Wezel:** wszystkie przebiegi na glasser (RTX 4090). Wynik zalezy od modelu GPU (sekcja 7.8 raportu transferu), dlatego porownujemy tylko przebiegi z jednego wezla.
-- **Seedy:** 42 dla wszystkich konfiguracji (etap 1), 123 i 7 dla trzech wybranych (etap 2). Trening jest deterministyczny dla danego seeda, wezla i kodu: base z seedem 42 daje 71,57%, tyle samo co odtworzenie 94577 z raportu transferu.
-- **Kod:** wszystkie przebiegi etapow 1-2 uruchomiono z commita 4e63f03 (`git_dirty=False`). Wyniki sprawdzono niezaleznym skryptem: metryki z plikow JSON zgadzaja sie z predykcjami per junction co do 0,01 pp, kazdy przebieg ma 10 plikow (po jednym na genom testowy) i 6345 junctionow.
-- **Skrypty:** `experiments/hpc/tune_array.sh` i `tasks/tune.sh` (konfiguracje x seedy w jednej tablicy zadan SLURM), agregacja `aggregate_tuning.py`. Skrypty sa na HPC i nie ma ich jeszcze w repozytorium. Wyniki per przebieg: `results/tuning/<konfiguracja>_s<seed>/`.
+- **Stale ustawienia (etapy 1-3):** `--context_len 150`, `--no_cov`, `--augment`.
+- **Wezel:** etapy 1-3 na glasser (RTX 4090), warianty z sekcji 9 na h32 (RTX PRO 6000, MIG 1g). Wynik zalezy od modelu GPU (sekcja 7.8 raportu transferu), dlatego porownujemy tylko przebiegi z jednego wezla.
+- **Seedy:** 42 dla wszystkich konfiguracji (etap 1), 123 i 7 dla trzech wybranych (etap 2). Etap 3 ma tylko seed 42, warianty z sekcji 9 seedy 42, 123 i 7. Trening jest deterministyczny dla danego seeda, wezla i kodu: base z seedem 42 daje 71,57%, tyle samo co odtworzenie 94577 z raportu transferu.
+- **Kod:** wszystkie przebiegi etapow 1-3 uruchomiono z commita 4e63f03 (`git_dirty=False`), warianty z sekcji 9 z commita fbb99b2. Wyniki sprawdzono niezaleznym skryptem (`verify_tuning.py`): metryki z plikow JSON zgadzaja sie z predykcjami per junction co do 0,01 pp, kazdy przebieg ma 10 plikow (po jednym na genom testowy) i 6345 junctionow.
+- **Skrypty:** `experiments/hpc/tune_array.sh` i `experiments/hpc/tasks/tune.sh` (konfiguracje x seedy w jednej tablicy zadan SLURM), zestawy konfiguracji w `experiments/hpc/tuning_sets.tsv`, agregacja `aggregate_tuning.py`, kontrola `verify_tuning.py`, przedzialy ufnosci `bootstrap_ci.py` (opis w `experiments/hpc/README.md`). Wyniki per przebieg: `results/tuning/<konfiguracja>_s<seed>/`.
 
 ## 2. Zmiany w kodzie
 
 Wszystkie nowe flagi maja wartosci domyslne odpowiadajace dotychczasowemu treningowi. Model z domyslnymi argumentami ma te same nazwy parametrow, kolejnosc inicjalizacji i liczbe parametrow co oryginalny MV1 (49 473 przy `--no_cov`), wiec zaseedowany model dostaje te same wagi, a stare checkpointy sie wczytuja. Pilnuja tego testy w `ml/tests/models/test_mv1.py`.
 
-MV1 ma dwa osobne enkodery CNN (kontekst i galaz) o tej samej budowie; enkoder galezi jest wspoldzielony przez obie galezie. Blok enkodera to Conv1d -> ReLU -> BatchNorm1d; pierwszy blok ma jadro 5, kolejne jadro 3. Domyslnie sa trzy bloki o szerokosciach 32, 64 i 64 (ostatni blok zawsze ma `--embed_dim` kanalow), potem Global Average Pooling i dropout. Scorer to MLP 128 -> 64 -> 32 -> 1, wspolny dla obu galezi.
+MV1 ma dwa osobne enkodery CNN o tej samej budowie i osobnych wagach: `context_encoder` dla kontekstu i `branch_encoder` dla galezi. Ten sam `branch_encoder` koduje galaz A i galaz B. Blok enkodera to Conv1d -> ReLU -> BatchNorm1d; pierwszy blok ma jadro 5, kolejne jadro 3. Domyslnie sa trzy bloki o szerokosciach 32, 64 i 64 (4 -> 32 z jadrem 5, 32 -> 64 i 64 -> 64 z jadrem 3; ostatni blok zawsze ma `--embed_dim` kanalow), a przy `--n_blocks 4` dochodzi blok 64 -> 64 z jadrem 3. Potem Global Average Pooling po dlugosci i dropout daja 64-wymiarowy embedding.
+
+Scorer to MLP wspolny dla obu galezi: Linear(64 + 64 + liczba cech pokrycia -> 64) -> ReLU -> Dropout -> Linear(64 -> 32) -> ReLU -> Dropout -> Linear(32 -> 1), czyli 128 -> 64 -> 32 -> 1 przy `--no_cov`. Wejscie sciezki X to `[ctx_emb, branch_emb_X, cov_feat]`, a wynik to jeden logit na galaz. Decyzja to argmax z dwoch logitow (A, B), strata to CrossEntropy na tej parze logitow. Junction z wiecej niz dwiema galeziami daje kilka par (poprawna galaz kontra kazda bledna), a `junction_accuracy` liczy junction jako trafiony tylko wtedy, gdy wszystkie jego pary sa poprawne.
+
+Z tej budowy wynikaja trzy wlasnosci istotne dla wariantow z sekcji 9:
+
+- Domyslne cechy pokrycia (`cov_feat`, 6 liczb: `cov_ratio_max`, `log1p(total_reads)/10` i `log1p` pokrycia galezi po literach A, C, G, T) sa identyczne dla obu sciezek. Sa indeksowane litera bazy, a nie galezia na pozycji A lub B, wiec scorer nie dostaje wprost pokrycia ocenianej galezi. Wszystkie przebiegi etapow 1-3 uzywaja `--no_cov`.
+- Kontekst i galaz sa kodowane osobno i usredniane po dlugosci, wiec zaden enkoder nie widzi granicy junctionu (miejsca, w ktorym kontekst przechodzi w galaz).
+- Augmentacja RC (`--augment`) odwraca i komplementuje kontekst i galaz osobno, zachowujac kolejnosc kontekst, potem galaz (raport transferu, sekcja 7.6). To nie jest prawdziwy widok z nici przeciwnej.
+
+Flagi dodane na potrzeby etapow 1-3:
 
 - `--lr_schedule {constant,cosine,plateau}` (domyslnie `plateau`) i `--warmup_epochs` (domyslnie 0): harmonogram learning rate. Rozgrzewka podnosi LR liniowo, `lr * epoka / warmup_epochs` w epokach 1..`warmup_epochs`. `cosine` zmniejsza potem LR po krzywej cosinusa od `--lr` w pierwszej epoce po rozgrzewce do prawie zera w epoce `--epochs` (dla cos150 ok. 1e-7, zero przypadloby na epoke 151). `plateau` (dotychczasowe zachowanie) to `ReduceLROnPlateau` na walidacyjnej junction accuracy z cierpliwoscia 5 epok i wspolczynnikiem 0,5. `constant` trzyma `--lr` przez caly trening.
 - `--n_blocks` (domyslnie 3): liczba blokow konwolucyjnych w kazdym z enkoderow. Dodatkowe bloki maja 64 kanaly i jadro 3.
@@ -37,6 +48,13 @@ MV1 ma dwa osobne enkodery CNN (kontekst i galaz) o tej samej budowie; enkoder g
 - `--batchnorm`: BatchNorm1d po kazdej ukrytej warstwie Linear scorera (Linear -> BatchNorm -> ReLU -> Dropout). Enkodery maja BatchNorm zawsze.
 - `--split_by {row,node_seq,genome}` (domyslnie `row`): jednostka podzialu train/val.
 - `evaluate --output_json <plik>.json` zapisuje obok predykcje per junction (`<plik>_predictions.csv`), a `ml/analysis/error_analysis.py` rozbija na ich podstawie dokladnosc modelu i baseline.
+
+Flagi uzyte w wariantach z sekcji 9 (commit fbb99b2):
+
+- `--augment`: kazda para (poprawna, bledna galaz) dostaje w treningu trzy dodatkowe warianty: zamiane pozycji A i B oraz dwa warianty RC (para i para z zamienionymi pozycjami). Bez `--augment` w treningu jest tylko para bazowa, a jej pozycja (ktora galaz jest A) jest losowana deterministycznie, tak jak w walidacji i tescie.
+- `--no_rc`: przy `--augment` pomija oba warianty RC; zostaje para bazowa i jej zamiana pozycji.
+- `--cov_mode {legacy,pair,logit}` (domyslnie `legacy`, wymaga wlaczonego pokrycia, czyli braku `--no_cov`): `legacy` to 6 cech opisanych wyzej, wspolnych dla obu sciezek. `pair` daje kazdej sciezce 5 cech jej wlasnej galezi: `log1p(cov_own)/10`, `log1p(cov_other)/10`, `cov_own/(cov_own+cov_other)`, `log1p(total_reads)/10` i `cov_ratio_max`. `logit` nie dodaje pokrycia do wejscia scorera, tylko do wyniku: `logit = scorer(...) + w * log1p(cov_own)`, gdzie `w` to jedna uczona liczba (start od 0).
+- `--joint` (z `--joint_ctx_len` i `--joint_branch_len`): jeden enkoder (`joint_encoder`) zamiast dwoch. Wejscie sciezki to sklejone okno [kontekst || galaz] z piatym kanalem segmentu (0 na kontekscie, 1 na galezi), a poczatek galezi lezy na stalej pozycji. Embedding laczy srednia i maksimum po calej dlugosci oraz srednia z okna +/- 8 pozycji wokol junctionu. Ten sam enkoder koduje obie sciezki. `--joint` sam wylacza warianty RC, bo odwrocenie sklejonej sciezki nie jest jej poprawnym widokiem.
 
 ## 3. Konfiguracje
 
@@ -82,7 +100,7 @@ Zrodlo: `aggregate_tuning.py` na HPC (2026-11-28), surowe pliki w `$HOME/dna-ass
 
 ## 5. Analiza bledow
 
-Checkpoint 108011 (h32, zero-shot 73,27%), czyli model sprzed strojenia. Skrot z `error_analysis.py`: 18 769 junctionow, z czego 6345 ocenianych (Known), reszta to Ambiguous bez etykiety.
+Checkpoint 108011 (h32, zero-shot 73,27%), czyli model sprzed strojenia (konfiguracja bazowa z raportu transferu). Analiza nie dotyczy modeli z sekcji 8-10. Skrot z `error_analysis.py`: 18 769 junctionow, z czego 6345 ocenianych (Known), reszta to Ambiguous bez etykiety.
 
 | Podzial | Model | Baseline |
 |---|---|---|
@@ -109,18 +127,23 @@ Wynik dla `repeat_len >= 21` dotyczy checkpointu 108011 (h32, 73,27%). W raporci
 2. Cztery bloki z polaczeniami resztkowymi dokladaja +2,8 pp ponad cos150.
 3. Szerszy model (`--width_mult` 2 i 4) nie poprawia wyniku (jeden seed, w granicach szumu).
 4. Rozrzut miedzy seedami jest maly dla dluzszych konfiguracji (0,10-0,23 pp) i wiekszy dla base (0,89 pp), wiec roznice 2,8-5,2 pp nie sa szumem.
-5. Najlepsze epoki 139-150 ze 150 moga oznaczac, ze trening jeszcze nie zbiegl, sprawdza to etap 3. Czesc tego efektu wynika z samego harmonogramu: przy cosine LR spada do prawie zera dopiero w ostatnich epokach, wiec najlepszy checkpoint pod koniec jest oczekiwany nawet przy zbieznym treningu.
+5. Dla cos150_deep_res 300 epok zamiast 150 nic nie dodaje (+0,22 pp, sekcja 8). Najlepsza epoka blisko konca (139-150 ze 150 w etapach 1-2) wynika z harmonogramu cosine: LR spada do zera dopiero w ostatnich epokach, wiec najlepszy checkpoint pod koniec jest oczekiwany nawet przy zbieznym treningu.
+6. Etap 3 (sekcja 8) nie poprawia architektury w sposob wyrazny. Szesc blokow, 300 epok, BatchNorm w scorerze i szerszy model z czterema blokami daja od -1,79 do +0,62 pp wzgledem cos150_deep_res na tym samym seedzie. Najwiekszy zysk (deep6_res, +0,62 pp) ma jeden seed i miesci sie w granicach szumu.
+7. Warianty na h32 (sekcja 9): usuniecie wariantow RC z augmentacji daje +1,73 pp, a dla pozostalej augmentacji (zamiana pozycji A i B) nie wykryto roznicy wzgledem no_rc (przedzial ufnosci obejmuje zero). Pokrycie per galaz daje przy RC prawdopodobny, umiarkowany zysk (+1,32 pp wzgledem ctrl), ale nie ma dowodu poprawy ponad no_rc. Model joint nie pomaga i jest niestabilny miedzy seedami.
 
 ## 7. Ograniczenia
 
-- Konfiguracje wybieralismy na tych samych 10 genomach testowych, na ktorych je oceniamy, co daje optymistyczne obciazenie. Wynik wymaga potwierdzenia w pozostalych wariantach (A random, B farthest, B random).
-- Wyniki pochodza tylko z glasser. Inny model GPU zmienial wynik o ok. 1,7 pp (raport transferu, sekcja 7.8).
-- cos150_w2 i cos150_w4 maja tylko jeden seed (etap 1), a etap 2 obejmuje tylko trzy konfiguracje.
-- Podzial train/val po wierszach CSV daje zawyzona walidacje (raport transferu, sekcja 7.3), a checkpoint jest wybierany po val.
+- Konfiguracje wybieralismy na tych samych 10 genomach testowych A farthest, na ktorych je oceniamy, co daje optymistyczne obciazenie (dotyczy etapow 1-3 i wariantow z sekcji 9). Wynik wymaga potwierdzenia w pozostalych wariantach (A random, B farthest, B random).
+- Wynik zalezy od modelu GPU: ten sam kod daje na glasser i h32 wyniki rozne o ok. 1,7 pp (raport transferu, sekcja 7.8). Porownujemy wiec tylko przebiegi z jednego wezla: etapy 1-3 na glasser, warianty z sekcji 9 na h32. Liczb z sekcji 4 i 8 nie nalezy zestawiac wprost z sekcja 9.
+- cos150_w2, cos150_w4 i wszystkie konfiguracje etapu 3 maja tylko jeden seed. Pozostale konfiguracje maja trzy seedy, co nadal jest mala proba.
+- Wczesniejsza kopia zapasowa checkpointu h32 byla blednie nazwana (zawierala model z glassera); nazwy poprawiono, a zachowane checkpointy opisuje sekcja 7.8 raportu transferu.
+- Podzial train/val po wierszach CSV daje zawyzona walidacje (raport transferu, sekcja 7.3), a checkpoint jest wybierany po val. Podzial po genomie jest dostepny (`--split_by genome`), ale nie byl uzywany.
+- Przedzialy bootstrap (sekcja 9) obejmuja tylko dobor junctionow i genomow testowych. Nie obejmuja zmiennosci miedzy seedami treningu ani obciazenia z wyboru konfiguracji.
+- Kazdy zbior testowy ma 10 genomow.
 
-## 8. Etap 3 (w toku)
+## 8. Etap 3
 
-Seed 42, konfiguracje:
+Glasser (RTX 4090), commit 4e63f03, seed 42, bez powtorzen seedow. Konfiguracje:
 
 | Nazwa | Flagi | Parametry |
 |---|---|---|
@@ -129,4 +152,92 @@ Seed 42, konfiguracje:
 | cos150_deep_res_w2 | jak cos150_deep_res + `--width_mult 2` | 245 633 |
 | cos150_deep_res_bn | jak cos150_deep_res + `--batchnorm` | 79 169 |
 
-Wyniki zostana dopisane.
+### 8.1 Wyniki
+
+Zero-shot, grupa A farthest. Punkt odniesienia to cos150_deep_res z tym samym seedem 42 (79,02%).
+
+| Konfiguracja | Zero-shot | Roznica vs cos150_deep_res s42 | Najlepsza epoka |
+|---|---|---|---|
+| cos150_deep6_res | 79,64% | +0,62 pp | 148 |
+| cos300_deep_res | 79,24% | +0,22 pp | 295 (z 300) |
+| cos150_deep_res_bn | 79,20% | +0,18 pp | 135 |
+| cos150_deep_res_w2 | 77,23% | -1,79 pp | 148 |
+| cos150_deep_res (odniesienie) | 79,02% | 0 | 142 |
+
+cos300_deep_res trenowal 6 h 27 min wobec 3 h 17 min dla cos150_deep_res.
+
+Zaden wariant nie wygrywa wyraznie. Rozrzut seedow samego cos150_deep_res to 79,02 / 79,46 / 79,35% (std 0,23 pp), wiec roznice rzedu kilku dziesiatych punktu na jednym seedzie sa w granicach szumu. deep6_res nie powtarzano na kolejnych seedach; jego zysk wzgledem sredniej cos150_deep_res (79,28%) to +0,36 pp, rowniez w granicach szumu. Architektura osiaga w etapie 3 plateau: cos150_deep_res i cos150_deep6_res daja na A farthest ok. 79-79,6%.
+
+Dwa razy dluzszy trening (cos300_deep_res) daje tylko +0,22 pp, wiec modele trenowane 150 epok nie sa niedotrenowane. Najlepsza epoka blisko konca treningu wynika z harmonogramu cosine: LR spada do zera dopiero w ostatnich epokach, wiec przy 300 epokach najlepszy checkpoint takze wypada pod koniec.
+
+### 8.2 Pelna tabela etapow 1-3
+
+15 przebiegow, wszystkie z commita 4e63f03 (`git_dirty=False`), glasser, kontrola `verify_tuning.py` bez bledow.
+
+| Konfiguracja | Seedy | Zero-shot (mean +/- std) |
+|---|---|---|
+| base | 3 | 71,33% +/- 0,89pp |
+| cos150 | 3 | 76,52% +/- 0,10pp |
+| cos150_w2 | 1 | 76,36% |
+| cos150_w4 | 1 | 76,22% |
+| cos150_deep_res | 3 | 79,28% +/- 0,23pp |
+| cos150_deep6_res | 1 | 79,64% |
+| cos300_deep_res | 1 | 79,24% |
+| cos150_deep_res_bn | 1 | 79,20% |
+| cos150_deep_res_w2 | 1 | 77,23% |
+| baseline max-coverage | - | 56,33% |
+
+## 9. Warianty modelu i protokolu (h32)
+
+Sweep `h32_variants` (`experiments/hpc/tuning_sets.tsv`): trening na A farthest, test zero-shot na 10 genomach A farthest (6345 junctionow), wezel h32 (RTX PRO 6000, MIG 1g), commit fbb99b2, 21 przebiegow (7 konfiguracji x seedy 42, 123, 7), kontrola `verify_tuning.py` bez bledow.
+
+Baza wszystkich wariantow (ctrl) to konfiguracja cos150_deep_res: cosine 150 epok, rozgrzewka 3 epoki, 4 bloki z polaczeniami resztkowymi, `--context_len 150`, `--no_cov`, `--augment`. Ze wzgledu na zaleznosc od GPU ctrl na h32 nie jest tym samym wynikiem co cos150_deep_res na glasser; warianty porownujemy tylko z ctrl i miedzy soba.
+
+| Wariant | Zmiana wzgledem ctrl | Znaczenie |
+|---|---|---|
+| ctrl | - | augmentacja: para, zamiana pozycji A/B i dwa warianty RC |
+| no_rc | `--no_rc` | augmentacja bez wariantow RC (para i zamiana pozycji) |
+| noaug | bez `--augment` | brak augmentacji: tylko para bazowa (bez zamiany pozycji i RC) |
+| cov_pair | bez `--no_cov`, `--cov_mode pair` | 5 cech pokrycia wlasnej galezi w wejsciu scorera; RC wlaczone |
+| cov_logit | bez `--no_cov`, `--cov_mode logit` | `w * log1p(cov_own)` dodane do logitu; RC wlaczone |
+| joint | `--joint --joint_ctx_len 150 --joint_branch_len 100` | jeden enkoder na sklejonej sciezce [kontekst \|\| galaz]; RC wylaczone przez `--joint` |
+| joint_cov_logit | jak joint, bez `--no_cov`, `--cov_mode logit` | joint + pokrycie jak w cov_logit |
+
+Dokladne znaczenie flag opisuje sekcja 2. Poniewaz `--joint` wylacza RC, naturalnym punktem odniesienia dla joint jest no_rc, a nie ctrl.
+
+### 9.1 Wyniki
+
+Zero-shot, A farthest, h32, 3 seedy.
+
+| Wariant | Zero-shot (mean +/- std) |
+|---|---|
+| noaug | 80,74% +/- 0,16pp |
+| no_rc | 80,39% +/- 0,33pp |
+| cov_logit | 79,99% +/- 0,22pp |
+| cov_pair | 79,86% +/- 0,32pp |
+| joint_cov_logit | 79,19% +/- 1,03pp |
+| joint | 78,98% +/- 1,00pp |
+| ctrl | 78,67% +/- 0,33pp |
+
+### 9.2 Przedzialy ufnosci (bootstrap)
+
+`bootstrap_ci.py`, 10000 powtorzen, percentylowy przedzial 95%, poziom genomow: losowane ze zwracaniem sa genomy testowe, a potem junctiony wewnatrz kazdego wylosowanego genomu. Roznica jest sparowana, czyli obie konfiguracje dostaja w kazdym powtorzeniu te same junctiony. Wynik to roznica srednich po seedach; p to dwustronna p-wartosc bootstrapowa.
+
+| Porownanie | Roznica | 95% CI | p | Roznica per seed (42 / 123 / 7) |
+|---|---|---|---|---|
+| no_rc - ctrl | +1,73 pp | [0,79; 2,73] | 0,0002 | +1,97 / +1,21 / +2,00 |
+| noaug - no_rc | +0,35 pp | [-0,46; 1,25] | 0,42 | - |
+| cov_logit - ctrl | +1,32 pp | [0,32; 2,37] | 0,010 | - |
+| cov_logit - no_rc | -0,40 pp | [-1,47; 0,75] | 0,47 | - |
+| cov_pair - no_rc | -0,54 pp | [-1,43; 0,38] | 0,25 | - |
+| joint - no_rc | -1,42 pp | [-2,48; -0,46] | 0,003 | -0,27 / -1,21 / -2,77 |
+
+Na pojedynczym seedzie przedzial moze obejmowac zero: no_rc - ctrl na seedzie 123 ma [-0,41; 2,89], a cov_logit - ctrl na seedzie 123 ma [-0,68; 2,77]. Dlatego wnioski opieramy na sredniej po seedach.
+
+### 9.3 Wnioski z wariantow
+
+Odwracanie RC w obecnej postaci (kontekst i galaz osobno) szkodzi: jego usuniecie daje +1,73 pp, z tym samym znakiem na wszystkich trzech seedach. Pozostala augmentacja jest neutralna, bo noaug (bez zamiany pozycji) i no_rc (z zamiana) nie roznia sie (+0,35 pp, przedzial obejmuje zero).
+
+Pokrycie per galaz daje przy wlaczonym RC prawdopodobny, umiarkowany zysk (cov_logit +1,32 pp wzgledem ctrl). Nie ma jednak dowodu poprawy ponad no_rc: cov_logit i cov_pair sa od niego nieco slabsze, a oba przedzialy obejmuja zero. Polaczenie no_rc z pokryciem per galaz nie bylo testowane.
+
+Model joint, ktory widzi miejsce polaczenia kontekstu z galezia, nie pomaga. Jest gorszy od no_rc (-1,42 pp) i niestabilny miedzy seedami (std ok. 1 pp, roznice per seed od -0,27 do -2,77 pp).
