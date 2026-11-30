@@ -1,6 +1,6 @@
 # Raport: strojenie modelu MV1 (etapy 1-3 i warianty)
 
-Kontynuacja `docs/RAPORT_transfer_A_B.md`. Tamten raport pokazal transfer miedzy genomami w grupie A (E. coli) przy treningu przez 50 epok. Tutaj sprawdzamy, ile da sie zyskac dzieki dluzszemu treningowi, harmonogramowi learning rate i zmianom architektury, bez zmiany danych i cech wejsciowych (etapy 1-3). Sekcja 9 sprawdza warianty augmentacji, cech pokrycia i budowy modelu na wezle h32.
+Kontynuacja `docs/RAPORT_transfer_A_B.md`. Tamten raport pokazal transfer miedzy genomami w grupie A (E. coli) przy treningu przez 50 epok. Tutaj sprawdzamy, ile da sie zyskac dzieki dluzszemu treningowi, harmonogramowi learning rate i zmianom architektury, bez zmiany danych i cech wejsciowych (etapy 1-3). Sekcja 9 sprawdza warianty augmentacji, cech pokrycia i budowy modelu na wezle h32, a sekcja 10 potwierdza wybrane konfiguracje na pozostalych zbiorach grup A i B.
 
 ## Spis tresci
 
@@ -13,6 +13,7 @@ Kontynuacja `docs/RAPORT_transfer_A_B.md`. Tamten raport pokazal transfer miedzy
 7. [Ograniczenia](#7-ograniczenia)
 8. [Etap 3](#8-etap-3)
 9. [Warianty modelu i protokolu (h32)](#9-warianty-modelu-i-protokolu-h32)
+10. [Potwierdzenie na innych zbiorach](#10-potwierdzenie-na-innych-zbiorach)
 
 ---
 
@@ -20,9 +21,9 @@ Kontynuacja `docs/RAPORT_transfer_A_B.md`. Tamten raport pokazal transfer miedzy
 
 - **Dane i metryka:** jak w raporcie transferu. Trening na `group_a/farthest_train` (90 genomow), test zero-shot na `group_a/farthest_test` (10 genomow, 6345 ocenianych junctionow). Metryka to `junction_accuracy` wazona `n_junctions`. Baseline max-coverage: 56,33%.
 - **Stale ustawienia (etapy 1-3):** `--context_len 150`, `--no_cov`, `--augment`.
-- **Wezel:** etapy 1-3 na glasser (RTX 4090), warianty z sekcji 9 na h32 (RTX PRO 6000, MIG 1g). Wynik zalezy od modelu GPU (sekcja 7.8 raportu transferu), dlatego porownujemy tylko przebiegi z jednego wezla.
-- **Seedy:** 42 dla wszystkich konfiguracji (etap 1), 123 i 7 dla trzech wybranych (etap 2). Etap 3 ma tylko seed 42, warianty z sekcji 9 seedy 42, 123 i 7. Trening jest deterministyczny dla danego seeda, wezla i kodu: base z seedem 42 daje 71,57%, tyle samo co odtworzenie 94577 z raportu transferu.
-- **Kod:** wszystkie przebiegi etapow 1-3 uruchomiono z commita 4e63f03 (`git_dirty=False`), warianty z sekcji 9 z commita fbb99b2. Wyniki sprawdzono niezaleznym skryptem (`verify_tuning.py`): metryki z plikow JSON zgadzaja sie z predykcjami per junction co do 0,01 pp, kazdy przebieg ma 10 plikow (po jednym na genom testowy) i 6345 junctionow.
+- **Wezel:** etapy 1-3 na glasser (RTX 4090), warianty i potwierdzenia z sekcji 9 i 10 na h32 (RTX PRO 6000, MIG 1g). Wynik zalezy od modelu GPU (sekcja 7.8 raportu transferu), dlatego porownujemy tylko przebiegi z jednego wezla.
+- **Seedy:** 42 dla wszystkich konfiguracji (etap 1), 123 i 7 dla trzech wybranych (etap 2). Etap 3 ma tylko seed 42, warianty i potwierdzenia z sekcji 9 i 10 seedy 42, 123 i 7. Trening jest deterministyczny dla danego seeda, wezla i kodu: base z seedem 42 daje 71,57%, tyle samo co odtworzenie 94577 z raportu transferu.
+- **Kod:** wszystkie przebiegi etapow 1-3 uruchomiono z commita 4e63f03 (`git_dirty=False`), warianty z sekcji 9 z commita fbb99b2, potwierdzenia z sekcji 10 z commita abc0fab. Wyniki sprawdzono niezaleznym skryptem (`verify_tuning.py`): metryki z plikow JSON zgadzaja sie z predykcjami per junction co do 0,01 pp, kazdy przebieg ma 10 plikow (po jednym na genom testowy) i 6345 junctionow.
 - **Skrypty:** `experiments/hpc/tune_array.sh` i `experiments/hpc/tasks/tune.sh` (konfiguracje x seedy w jednej tablicy zadan SLURM), zestawy konfiguracji w `experiments/hpc/tuning_sets.tsv`, agregacja `aggregate_tuning.py`, kontrola `verify_tuning.py`, przedzialy ufnosci `bootstrap_ci.py` (opis w `experiments/hpc/README.md`). Wyniki per przebieg: `results/tuning/<konfiguracja>_s<seed>/`.
 
 ## 2. Zmiany w kodzie
@@ -130,16 +131,18 @@ Wynik dla `repeat_len >= 21` dotyczy checkpointu 108011 (h32, 73,27%). W raporci
 5. Dla cos150_deep_res 300 epok zamiast 150 nic nie dodaje (+0,22 pp, sekcja 8). Najlepsza epoka blisko konca (139-150 ze 150 w etapach 1-2) wynika z harmonogramu cosine: LR spada do zera dopiero w ostatnich epokach, wiec najlepszy checkpoint pod koniec jest oczekiwany nawet przy zbieznym treningu.
 6. Etap 3 (sekcja 8) nie poprawia architektury w sposob wyrazny. Szesc blokow, 300 epok, BatchNorm w scorerze i szerszy model z czterema blokami daja od -1,79 do +0,62 pp wzgledem cos150_deep_res na tym samym seedzie. Najwiekszy zysk (deep6_res, +0,62 pp) ma jeden seed i miesci sie w granicach szumu.
 7. Warianty na h32 (sekcja 9): usuniecie wariantow RC z augmentacji daje +1,73 pp, a dla pozostalej augmentacji (zamiana pozycji A i B) nie wykryto roznicy wzgledem no_rc (przedzial ufnosci obejmuje zero). Pokrycie per galaz daje przy RC prawdopodobny, umiarkowany zysk (+1,32 pp wzgledem ctrl), ale nie ma dowodu poprawy ponad no_rc. Model joint nie pomaga i jest niestabilny miedzy seedami.
+8. Potwierdzenia (sekcja 10): konfiguracja no_rc poprawia wynik w obrebie gatunku (grupa A) o ok. 9-13 pp wzgledem oryginalnej konfiguracji z raportu transferu (ctrl o ok. 7-11 pp), a efekt usuniecia RC powtarza sie na niezaleznym zbiorze A random. Porownanie z oryginalem nie jest 1:1 (inny kod i harmonogram, a wynik zalezy tez od GPU; patrz 10.2). Konfiguracje wybrano na A farthest, wiec A random jest niezaleznym potwierdzeniem, a wynik na A farthest jest lekko optymistyczny (dobor na tych samych genomach). Transfer miedzy rodzajami (B farthest) nadal nie dziala: wynik jest na poziomie lub nieco ponizej baseline'u (no_rc 53,85%, noaug 53,82% wobec 55,44%), nie wykryto transferu, zgodnie z oryginalnym raportem. B random jest niestabilny miedzy seedami.
 
 ## 7. Ograniczenia
 
-- Konfiguracje wybieralismy na tych samych 10 genomach testowych A farthest, na ktorych je oceniamy, co daje optymistyczne obciazenie (dotyczy etapow 1-3 i wariantow z sekcji 9). Wynik wymaga potwierdzenia w pozostalych wariantach (A random, B farthest, B random).
-- Wynik zalezy od modelu GPU: ten sam kod daje na glasser i h32 wyniki rozne o ok. 1,7 pp (raport transferu, sekcja 7.8). Porownujemy wiec tylko przebiegi z jednego wezla: etapy 1-3 na glasser, warianty z sekcji 9 na h32. Liczb z sekcji 4 i 8 nie nalezy zestawiac wprost z sekcja 9.
+- Konfiguracje wybieralismy na tych samych 10 genomach testowych A farthest, na ktorych je oceniamy, co daje optymistyczne obciazenie (dotyczy etapow 1-3 i wariantow z sekcji 9). Potwierdzenia z sekcji 10 (A random, B farthest, B random) czesciowo to zalatwiaja: efekt usuniecia RC powtarza sie na niezaleznym zbiorze A random. Na nowych zbiorach testowano jednak tylko trzy konfiguracje.
+- Wynik zalezy od modelu GPU: ten sam kod daje na glasser i h32 wyniki rozne o ok. 1,7 pp (raport transferu, sekcja 7.8). Porownujemy wiec tylko przebiegi z jednego wezla: etapy 1-3 na glasser, warianty i potwierdzenia z sekcji 9 i 10 na h32. Liczb z sekcji 4 i 8 nie nalezy zestawiac wprost z sekcjami 9 i 10.
 - cos150_w2, cos150_w4 i wszystkie konfiguracje etapu 3 maja tylko jeden seed. Pozostale konfiguracje maja trzy seedy, co nadal jest mala proba.
 - Wczesniejsza kopia zapasowa checkpointu h32 byla blednie nazwana (zawierala model z glassera); nazwy poprawiono, a zachowane checkpointy opisuje sekcja 7.8 raportu transferu.
 - Podzial train/val po wierszach CSV daje zawyzona walidacje (raport transferu, sekcja 7.3), a checkpoint jest wybierany po val. Podzial po genomie jest dostepny (`--split_by genome`), ale nie byl uzywany.
-- Przedzialy bootstrap (sekcja 9) obejmuja tylko dobor junctionow i genomow testowych. Nie obejmuja zmiennosci miedzy seedami treningu ani obciazenia z wyboru konfiguracji.
-- Kazdy zbior testowy ma 10 genomow.
+- Przedzialy bootstrap (sekcje 9 i 10) obejmuja tylko dobor junctionow i genomow testowych. Nie obejmuja zmiennosci miedzy seedami treningu ani obciazenia z wyboru konfiguracji.
+- Kazdy zbior testowy (A farthest, A random, B farthest, B random) ma 10 genomow.
+- Etap 4 (polaczenie no_rc z pokryciem per galaz) nie zostal wykonany: oczekiwane zyski sa male wzgledem kosztu i ryzyka kolejnego doboru konfiguracji na tych samych 10 genomach A farthest. Zasada na dalsza prace: kazdy nowy wariant stroic na A farthest, ale potwierdzac na A random, B farthest i B random (3 seedy) i dopiero te liczby podawac jako wynik.
 
 ## 8. Etap 3
 
@@ -241,3 +244,55 @@ Odwracanie RC w obecnej postaci (kontekst i galaz osobno) szkodzi: jego usunieci
 Pokrycie per galaz daje przy wlaczonym RC prawdopodobny, umiarkowany zysk (cov_logit +1,32 pp wzgledem ctrl). Nie ma jednak dowodu poprawy ponad no_rc: cov_logit i cov_pair sa od niego nieco slabsze, a oba przedzialy obejmuja zero. Polaczenie no_rc z pokryciem per galaz nie bylo testowane.
 
 Model joint, ktory widzi miejsce polaczenia kontekstu z galezia, nie pomaga. Jest gorszy od no_rc (-1,42 pp) i niestabilny miedzy seedami (std ok. 1 pp, roznice per seed od -0,27 do -2,77 pp).
+
+## 10. Potwierdzenie na innych zbiorach
+
+Zestaw `h32_confirm` (`experiments/hpc/tuning_sets.tsv`): konfiguracje ctrl, no_rc i noaug z sekcji 9 (te same flagi) trenowane na zbiorze treningowym danego wariantu (90 genomow) i testowane zero-shot na jego 10 genomach testowych. Kazdy zbior ma wlasna kontrole ctrl. Wezel h32, commit abc0fab, 27 przebiegow (3 zbiory x 3 konfiguracje x seedy 42, 123, 7), kontrola `verify_tuning.py` bez bledow.
+
+### 10.1 Baseline i liczebnosc
+
+| Zbior | Junctiony testowe | Baseline max-coverage (srednia po organizmach) | Baseline (pula junctionow) |
+|---|---|---|---|
+| A random | 6016 | 56,89% | 56,93% |
+| B farthest | 4709 | 55,44% | 56,02% |
+| B random | 6725 | 54,98% | 54,05% |
+
+Srednia po organizmach to ta sama miara co kolumna baseline w raporcie transferu. Baseline puli liczy wszystkie junctiony razem (wazenie jak w wyniku modelu).
+
+### 10.2 Wyniki
+
+Zero-shot, h32, 3 seedy (mean +/- std). Wiersz A farthest pochodzi z sekcji 9. Kolumna "Oryginal" to konfiguracja bazowa z `docs/RAPORT_transfer_A_B.md` (50 epok, plateau, 3 bloki, pelna augmentacja, starszy kod). Inny jest model, harmonogram i kod, a wynik zalezy tez od GPU, wiec nie jest to porownanie 1:1.
+
+| Zbior | Oryginal | ctrl | no_rc | noaug | Baseline |
+|---|---|---|---|---|---|
+| A farthest | 71,71% | 78,67% +/- 0,33pp | 80,39% +/- 0,33pp | 80,74% +/- 0,16pp | 56,33% |
+| A random | 71,85% | 83,01% +/- 0,52pp | 85,26% +/- 0,68pp | 84,92% +/- 0,34pp | 56,89% |
+| B farthest | 54,90% | 55,28% +/- 0,91pp | 53,85% +/- 0,57pp | 53,82% +/- 0,69pp | 55,44% |
+| B random | 53,58% | 60,70% +/- 5,73pp | 64,54% +/- 4,08pp | 59,19% +/- 5,71pp | 54,98% |
+
+Wyniki per seed w B random (42 / 123 / 7): ctrl 54,10 / 63,67 / 64,33%, no_rc 62,41 / 69,23 / 61,96%, noaug 54,77 / 65,64 / 57,16%.
+
+### 10.3 Przedzialy ufnosci (bootstrap)
+
+Metoda jak w sekcji 9.2 (10000 powtorzen, percentylowy przedzial 95%, poziom genomow, roznica sparowana, srednia po seedach).
+
+| Zbior | Porownanie | Roznica | 95% CI | p | Roznica per seed (42 / 123 / 7) |
+|---|---|---|---|---|---|
+| A random | no_rc - ctrl | +2,24 pp | [1,10; 3,29] | 0,0002 | +2,63 / +1,98 / +2,13 |
+| A random | noaug - no_rc | -0,34 pp | [-1,05; 0,42] | 0,36 | - |
+| B farthest | no_rc - ctrl | -1,43 pp | [-3,03; 0,46] | 0,14 | - |
+| B random | no_rc - ctrl | +3,84 pp | [1,55; 6,09] | 0,001 | +8,31 / +5,56 / -2,36 |
+
+Na A random usuniecie RC daje zysk z tym samym znakiem na wszystkich seedach, a noaug nie rozni sie od no_rc, tak jak na A farthest. Na B farthest przedzial obejmuje zero (brak wykrytej roznicy). Na B random przedzial nie obejmuje zera (p = 0,001), ale znaki roznic per seed sa niezgodne (+8,31 / +5,56 / -2,36), wiec z tego porownania nie wyciagamy wnioskow.
+
+### 10.4 Przebiegi z najlepsza epoka 1
+
+Dwa przebiegi wybraly checkpoint z epoki 1: b_farthest_ctrl_s7 (54,53%) i b_random_ctrl_s42 (54,10%). To nie jest awaria. W tych dwoch przebiegach walidacja nie poprawila sie po pierwszej epoce (val_junc_acc ok. 0,54 przez caly trening, a val_loss w b_farthest_ctrl_s7 rosnie z 0,674 do 0,699), wiec wybor najlepszej epoki po walidacji trafil w epoke 1. Nie dotyczy to pozostalych przebiegow B. Pozostale przebiegi ctrl i no_rc w B random osiagnely 62-69%, wiec jakis sygnal w B random da sie wyuczyc, byc moze wewnatrz rodzaju.
+
+### 10.5 Wnioski z potwierdzen
+
+Strojenie poprawia wynik w obrebie gatunku. Konfiguracja no_rc daje w grupie A ok. 9-13 pp wiecej niz oryginalna konfiguracja z raportu transferu (ctrl ok. 7-11 pp), a efekt usuniecia RC potwierdza sie na niezaleznym zbiorze A random (+2,24 pp). Porownanie z oryginalem nie jest 1:1 (inny kod i harmonogram, a wynik zalezy tez od GPU; patrz 10.2). Konfiguracje wybrano na A farthest, wiec A random jest niezaleznym potwierdzeniem, a wynik na A farthest jest lekko optymistyczny (dobor na tych samych genomach).
+
+Transfer miedzy rodzajami (B farthest) nadal nie dziala. Wynik jest na poziomie lub nieco ponizej baseline'u (no_rc 53,85%, noaug 53,82% wobec 55,44%), nie wykryto transferu, zgodnie z oryginalnym raportem. B random ma srednia wyzsza niz w oryginale, ale jest niestabilny miedzy seedami (std 4-6 pp), wiec nie wyciagamy z niego wnioskow o konfiguracjach.
+
+Pytanie otwarte, nierozstrzygniete: czy w grupie B brakuje sygnalu sekwencyjnego, czy model jest za slaby dla tak zroznicowanej grupy (10 rodzajow, po ok. 10 genomow).
