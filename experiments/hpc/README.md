@@ -432,3 +432,41 @@ Pojedynczy seed moze dac "istotna" roznice na poziomie skrzyzowan (tu 123),
 ktora znika na poziomie genomow i po usrednieniu seedow. Dlatego wnioski
 warto opierac na wierszu `mean` i przedziale genomowym. Trzy seedy i oba
 poziomy dla dwoch konfiguracji licza sie lokalnie okolo 10 s.
+
+### Trafnosc a odleglosc od zbioru treningowego
+
+`distance_vs_accuracy.py` sprawdza dla grupy A, czy trafnosc na genomie
+testowym zalezy od odleglosci Mash do najblizszego genomu treningowego. Dla
+kazdego genomu z `test_farthest_10.txt` i `test_random_10.txt` liczy
+minimalna odleglosc (z `data/genomes_ecoli/distance_matrix_triangle.txt`) do
+genomow z `train_90_for_<split>_split.txt` tego samego podzialu oraz trafnosc
+z `<accession>_predictions.csv` (skrzyzowania z niepusta kolumna `correct`,
+jak w `bootstrap_ci.py`), srednia po seedach. Kazdy argument `--run` to jeden
+katalog wynikow (`eval/` w srodku albo same pliki predykcji), a argumenty z
+tym samym `<split>:<config>` to seedy jednej konfiguracji:
+
+```
+uv run --no-sync --project ../../ml python3 distance_vs_accuracy.py \
+    --run farthest:ctrl=../../results/tuning/h32_ctrl_s{42,123,7} \
+    --run random:ctrl=../../results/tuning/a_random_ctrl_s{42,123,7} \
+    --csv ../../results/tuning/distance_vs_accuracy.csv
+```
+
+Na stdout jest tabela per genom (accession, split, `min_dist`, trafnosc kazdej
+konfiguracji), a pod nia korelacja Spearmana trafnosci z `min_dist` dla
+kazdej konfiguracji: osobno dla `farthest`, `random` i lacznie (`pooled`), z
+dwustronna p-wartoscia permutacyjna (`--n-perm`, domyslnie 10000). CSV ma
+wiersze `kind=genome` (kolumny `accession`, `split`, `min_dist`,
+`nearest_train`, `acc_<config>`, `n_junctions_<config>`) i `kind=spearman`
+(`config`, `split`, `n`, `spearman_rho`, `p_value`, `n_perm`); kolumny
+nienalezace do danego rodzaju wiersza sa puste.
+
+Ujemne `rho` oznacza, ze genomy dalsze od zbioru treningowego sa rozwiazywane
+gorzej. W `farthest` odleglosci sa waskie (0,010-0,019), wiec korelacja w
+samym tym podziale ma malo zmiennosci do wykorzystania. W `random` wiekszosc
+genomow ma bliskiego sasiada (0,002-0,010). Wiersz `pooled` laczy oba zakresy,
+ale miesza tez roznice miedzy modelami obu podzialow. Dwa genomy
+(GCF_017639185.1, GCF_041316455.1) sa w obu listach testowych i maja w obu
+te sama odleglosc, wiec `pooled` liczy je dwa razy. Przy n=10 na podzial
+tylko silna zaleznosc (|rho| okolo 0,65 i wiecej) daje p < 0,05; brak
+istotnosci nie oznacza braku zaleznosci.

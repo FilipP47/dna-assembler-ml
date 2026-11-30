@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Trafnosc per genom a odleglosc Mash od zbioru treningowego
+level: 4.12
+links:
+- CAT004: ZMdfGXzJMu7pq0Jiymarvl_IK7j5ED8b5BfOsWRnKkE=
+normative: true
+ref: ''
+references:
+- path: experiments/hpc/distance_vs_accuracy.py
+  type: file
+reviewed: DfM_bHVYjG-PhH-WJJIpAorg2ZiL3ZX8OOQ3uLuFxuU=
+text: |
+  experiments/hpc/distance_vs_accuracy.py --run <split>:<config>=<dir> [--run ...] [--triangle <path>] [--splits-dir <path>] [--n-perm 10000] [--rng-seed 0] [--csv <path>] dla kazdego genomu z test_farthest_10.txt i test_random_10.txt grupy A liczy minimalna odleglosc Mash (wyjscie mash triangle, domyslnie data/genomes_ecoli/distance_matrix_triangle.txt) do genomow z train_90_for_<split>_split.txt tego samego podzialu oraz trafnosc z <accession>_predictions.csv (w <dir>/eval albo w <dir>), liczona po skrzyzowaniach z niepusta kolumna correct i usredniona po katalogach (seedach) konfiguracji. Argumenty --run z tym samym <split>:<config> to seedy jednej konfiguracji; zly format, nieznany podzial, powtorzony katalog, genom spoza macierzy albo brak pliku predykcji sa bledem. Wyjscie: tabela per genom (accession, split, min_dist, trafnosc kazdej konfiguracji) i korelacja Spearmana trafnosci z min_dist per konfiguracja osobno dla kazdego podzialu i lacznie, z dwustronna p-wartoscia permutacyjna (#(|rho_perm| >= |rho|) + 1) / (n_perm + 1), deterministyczna dla danego --rng-seed; z --csv plik z wierszami genome (accession, split, min_dist, nearest_train, acc_<config>, n_junctions_<config>) i spearman (config, split, n, spearman_rho, p_value, n_perm). Skrypt uzywa tylko biblioteki standardowej i numpy.

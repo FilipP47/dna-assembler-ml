@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Trafnosc per genom a odleglosc Mash od zbioru treningowego
+level: 4.12
+links:
+- REQ045: 9o4O6av59LOJ7S5dO9uDQwcVLZBEr5vmLKEyboIDFAg=
+normative: true
+ref: ''
+references:
+- path: ml/tests/hpc/test_distance_vs_accuracy.py
+  type: file
+reviewed: X5o9ZFsIDHA-kUfHT3cszfp_7Od87or0jkdS-r-KVf0=
+text: |
+  ml/tests/hpc/test_distance_vs_accuracy.py na syntetycznej grupie (3 genomy treningowe i 5 testowych na podzial, odleglosc rosnaca z numerem genomu, trafnosc malejaca w farthest i rosnaca w random, 3 seedy): odczyt macierzy i blad zlego wiersza (::test_parse_triangle, ::test_parse_triangle_rejects_bad_rows), najblizszy genom treningowy (::test_min_distance), rangi z remisami i rho zgodne ze wzorem zamknietym (::test_rank_and_spearman), oba uklady katalogow i pomijanie pustych correct (::test_genome_accuracy_layouts), bledy --run (::test_parse_runs_errors), CLI z rho -1 i +1, wierszem pooled i kolumnami CSV (::test_cli_table_correlations_and_csv), jeden podzial bez pooled (::test_cli_single_split_without_pooled) oraz bledy CLI (::test_cli_errors).
