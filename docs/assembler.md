@@ -1,0 +1,159 @@
+# Asembler (Rust)
+
+Opis crate `dna-assembler`: CLI, uklad `src/`, algorytmy, decyzje i ograniczenia.
+
+## Rola modulu
+
+Asembler symuluje odczyty z genomu referencyjnego, buduje z nich graf de Bruijna i przechodzi go zachlannie, tnac kontigi w wezlach z out-degree >= 2. Przy kazdym takim wezle moze zapisac wiersz danych treningowych z etykieta wyznaczona z referencji.
+
+## Uzycie CLI
+
+Binarka: `target/release/dna-assembler` (`cargo build --release`), definicja w `src/main.rs`.
+
+| Komenda | Co robi | Wyjscie |
+|---|---|---|
+| `simulate` | Losuje odczyty z referencji. | plik FASTA (`--output`, domyslnie `reads.fasta`) |
+| `assemble` | Wczytuje odczyty (`.fa`, `.fasta`, `.fna`), buduje graf, zapisuje kontigi. | `<results-dir>/contigs.fasta`, z `--analyze` takze `junctions.csv` |
+| `pipeline` | `simulate` i `assemble` w jednym kroku, opcjonalnie dane treningowe. | `<results-dir>/contigs.fasta`, CSV w `<train-data-dir>/<genom>_training.csv` |
+
+Flagi i wartosci domyslne:
+
+| Flaga | Komendy | Domyslnie | Opis |
+|---|---|---|---|
+| `-r, --reference` | simulate, pipeline | wymagana | genom referencyjny FASTA |
+| `--read-length` | simulate, pipeline | 150 | dlugosc odczytu (bp) |
+| `--coverage` | simulate, pipeline | 30 | docelowe pokrycie |
+| `--seed` | simulate, pipeline | 42 | seed PRNG (REQ004) |
+| `-i, --input` | assemble | wymagana | plik z odczytami |
+| `-k, --k` | assemble, pipeline | 31 | dlugosc k-meru (eksperymenty: 21, REQ001) |
+| `--results-dir` | assemble, pipeline | `results` | katalog wynikow |
+| `--analyze` | assemble, pipeline | wylaczona | zbiera cechy junctionow do `junctions.csv` |
+| `--save-reads` | pipeline | wylaczona | zapisuje odczyty do `<results-dir>/reads.fasta` |
+| `--gen-train-data` | pipeline | wylaczona | generuje CSV treningowy |
+| `--train-data-dir` | pipeline | `data/training` | katalog CSV, wymaga `--gen-train-data` |
+
+Przyklad z eksperymentow:
+
+```
+./target/release/dna-assembler pipeline --reference genomes/cerevisiae.fna \
+  --k 21 --coverage 100 --gen-train-data --results-dir results/cerevisiae_k21
+```
+
+## Uklad src/
+
+| Sciezka | Odpowiedzialnosc |
+|---|---|
+| `src/main.rs` | CLI (clap): `simulate`, `assemble`, `pipeline` |
+| `src/lib.rs` | eksport publicznego API crate |
+| `src/core/kmer/encoding.rs` | `DnaKey`: 2-bitowe kodowanie k-merow i (k-1)-merow |
+| `src/core/graph/` | `DeBruijnGraph` (`debruijn.rs`), `DeBruijnNode`, `DeBruijnEdge` |
+| `src/core/contig.rs` | `Contig`, `ContigStats` (w tym N50) |
+| `src/pipeline/simulator/` | trait `ReadSimulator`, `RandomReadSimulator` |
+| `src/pipeline/assembler/` | trait `Assembler`, `SimpleAssembler` |
+| `src/pipeline/analysis/` | trait `JunctionAnalyzer`, `JunctionContext`, `MlDataCollector` |
+| `src/pipeline/training_data/` | `TrainingDataGenerator` (`generator.rs`), etykiety (`ground_truth.rs`) |
+| `src/infra/config/` | `SimulatorConfig`, `AssemblerConfig` (buildery) |
+| `src/infra/io/` | `FastaReader`, `FastaWriter`, `reader_for_path` |
+| `tests/cli_pipeline.rs` | testy end-to-end komendy `pipeline` |
+
+## Algorytmy
+
+### Kodowanie k-merow
+
+- Kazda zasada to 2 bity: A=00, C=01, G=10, T=11 (`src/core/kmer/encoding.rs`).
+- `DnaKey` trzyma do 64 zasad w dwoch `u64` i dlugosc `NonZeroU8`, razem 24 bajty.
+- Ten sam typ sluzy jako `KmerKey` (krawedz) i `NodeId` (wezel).
+- `prefix_node` i `suffix_node` daja wezly poczatkowy i koncowy krawedzi.
+- Limit: k <= 64; dluzsza sekwencja konczy sie panikiem w `DnaKey::encode`.
+
+### Budowa grafu de Bruijna
+
+- `DeBruijnGraph::build` przesuwa okno k po kazdym odczycie (`src/core/graph/debruijn.rs`).
+- Wezly to (k-1)-mery, krawedzie to k-mery; oba w `HashMap`.
+- Nowy k-mer tworzy krawedz z pokryciem 1, powtorzony zwieksza `coverage` o 1.
+- Wezel ma tablice `out_edges[4]` i `in_edges[4]` indeksowane zasada A/C/G/T, wiec stopien wynosi najwyzej 4.
+- Odczyty krotsze niz k i okna z zasada spoza ACGT (np. N) sa pomijane; k < 2 to blad.
+
+### Przejscie grafu i ciecie kontigow
+
+- `DeBruijnGraph::traverse`, wywolywane przez `SimpleAssembler`.
+- Przejscie 1 startuje z wezlow z in-degree != 1 i idzie kazda nieodwiedzona krawedzia wychodzaca.
+- Kontig konczy sie, gdy nastepny wezel ma out-degree 0 (martwy koniec), out-degree >= 2 (junction) albo krawedz byla juz odwiedzona (cykl).
+- Na wezle z out-degree >= 2 wywolywany jest `JunctionAnalyzer::analyze` z sekwencja kontigu do tego miejsca.
+- Przejscie 2 bierze wszystkie krawedzie jeszcze nieodwiedzone, w kolejnosci `HashMap`.
+- Kontigi trafiaja do `contigs.fasta` (linie po 60 znakow, naglowek z `len`, `avg_cov`, `edges`).
+
+### N50
+
+- `ContigStats::compute` w `src/core/contig.rs`.
+- Dlugosci sortowane malejaco, sumowane do osiagniecia polowy sumy dlugosci (dzielenie calkowite).
+- N50 to dlugosc kontigu, na ktorym suma przekracza lub osiaga te polowe.
+- Wypisywane na stdout razem z liczba, suma, min/max dlugosci i srednim pokryciem.
+
+### Wykrywanie junctionow
+
+- Asembler wywoluje analizator na kazdym wezle z out-degree >= 2.
+- Generator pomija galezie z pokryciem krawedzi < `min_branch_coverage` = 2 (sekwencja i pokrycie `NA`) (REQ024).
+- Jesli zostaja mniej niz 2 galezie, wiersz nie jest zapisywany (REQ024).
+- `DeBruijnGraph::junction_count` liczy wezly z out-degree > 1, bez filtra pokrycia; z niego korzysta blad z REQ027.
+
+### Etykietowanie z referencji
+
+- `find_ground_truth` w `src/pipeline/training_data/ground_truth.rs` (REQ003).
+- Szuka kontekstu (do 100 nt) w referencji na nici prostej i jego reverse complement.
+- Dla wystapienia na nici prostej bierze zasade po kontekscie; dla RC dopelnienie zasady przed wystapieniem.
+- Wystapienia z zasada spoza dostepnych galezi sa pomijane.
+- Wynik: Known (jedna galaz), Ambiguous (rozne galezie), NotFound (brak wystapien lub zadne nie wskazuje dostepnej galezi).
+- Wyszukiwanie jest liniowym skanem calej referencji (`find_all_occurrences`).
+
+### Generator danych treningowych
+
+- `TrainingDataGenerator` implementuje `JunctionAnalyzer` i zapisuje CSV strumieniowo przez `BufWriter`.
+- Jeden wiersz na junction, 21 kolumn (REQ002); opis kolumn w REQ002, szczegoly formatu w [data.md](data.md).
+- `context_seq`: ostatnie do 100 nt kontigu, wlacznie z wezlem junctionu (REQ025).
+- Galaz: do 100 nt, krocej na martwym koncu lub wezle z out-degree != 1 (REQ025).
+- `cov_ratio_max` = max pokrycie / suma pokryc galezi po filtrze; `total_reads` = ta suma.
+- `repeat_len`: kroki wstecz do wezla z in-degree >= 2 lub zrodla, limit 300 (`upstream_repeat_len`).
+- `junction_id` to licznik wszystkich wywolan, takze odrzuconych przez filtr, wiec ma luki.
+
+## Decyzje projektowe
+
+| Decyzja | Powod | REQ / plik |
+|---|---|---|
+| Pokrycie galezi >= 2 | Galezie ponizej progu traktowane jako prawdopodobny szum (komentarz w kodzie). | REQ024, `generator.rs` |
+| Szukanie kontekstu takze jako RC | Zeby etykietowac junctiony pokryte tylko przez nic komplementarna (komentarz w kodzie). | REQ003, `ground_truth.rs` |
+| Sklejanie rekordow FASTA bez separatora | Uproszczenie; wplyw tylko na granicach rekordow w genomach wielorekordowych (np. S. cerevisiae, 17 sekwencji); odczyty przechodzace przez granice sa sztuczne; zmiana wymagalaby nowych danych. | REQ029, `main.rs` (`load_reference`) |
+| Uproszczony symulator (bez bledow, jedna nic, stala dlugosc) | Etap 1 bez modelu bledow; reszta odlozona (komentarz w kodzie). | REQ023, `random.rs` |
+| Galaz konczy sie na nastepnym junctionie | Zeby wycieta sekwencja byla jednoznaczna (komentarz w kodzie). | REQ025, `generator.rs` |
+| `DnaKey` zamiast `String` | Brak alokacji na stercie, `Option<DnaKey>` bez narzutu (komentarz w kodzie). | `encoding.rs` |
+| Tablica `[Option<KmerKey>; 4]` w wezle | Brak alokacji, dostep O(1) po zasadzie (komentarz w kodzie). | `node.rs` |
+| CSV w `data/training/` niezaleznie od `--results-dir` | Zeby CSV z wielu genomow zbieraly sie w jednym miejscu. | `main.rs` (`cmd_pipeline`) |
+| Brak korekcji grafu (usuwania slabych krawedzi, scalania krotkich sciezek) | Krotkie kontigi miedzy bliskimi junctionami to miejsca, ktore model ma rozstrzygac; daje to wiecej kontigow niz w asemblerach z korekcja (porownanie z dnaasm w raporcie single-organism). | `debruijn.rs` (`traverse`) |
+| k = 21 w eksperymentach | Wybor autora; k = 31 i 30x to domyslne wartosci CLI; wartosci nie byly porownywane. | REQ001 |
+
+## Znane ograniczenia
+
+- Niedeterministyczne przejscie: `HashMap` z losowym `RandomState` zmienia kolejnosc, `contig_id` i zbior zapisanych junctionow; liczba oznaczonych waha sie o ok. 1% (REQ019).
+- Galezie za junctionem z in-degree 1 nie sa startami w przejsciu 1, wiec obsluguje je przejscie 2 w kolejnosci `HashMap`; kontig moze wtedy zaczac sie w srodku galezi, a galaz rozpada sie na kilka kontigow (sprawdzone na malym przykladzie).
+- Liczone jest tylko N50, bez NG50.
+- Odczyty bez bledow sekwencjonowania, stala dlugosc (REQ023).
+- Odczyty tylko z nici prostej; graf nie laczy k-meru z jego reverse complement (REQ023).
+- Sklejone rekordy FASTA daja sztuczne k-mery na granicach (REQ029).
+- k <= 64 (limit `DnaKey`).
+
+## Mozliwe ulepszenia
+
+- Poprawic sklejanie rekordow FASTA: osobne sekwencje lub separator (REQ029).
+
+## Testy
+
+| Gdzie | Co |
+|---|---|
+| `src/core/kmer/encoding.rs` | rozmiar `DnaKey`, kodowanie i dekodowanie, prefix/suffix |
+| `src/infra/io/fasta.rs` | parser FASTA |
+| `src/pipeline/simulator/random.rs` | symulator, w tym powtarzalnosc dla seeda (REQ004, REQ023) |
+| `src/pipeline/training_data/ground_truth.rs` | Known, Ambiguous, NotFound, RC (REQ003) |
+| `src/pipeline/training_data/generator.rs` | filtr pokrycia i okna kontekstu/galezi (REQ024, REQ025) |
+| `tests/cli_pipeline.rs` | `pipeline` end-to-end: kontigi, schemat CSV, k = 31, blad bez junctionow (REQ001, REQ002, REQ027) |
+
+Testy jednostkowe sa w modulach `#[cfg(test)]`. Uruchomienie: `cargo test` (wszystkie) lub `cargo test --test cli_pipeline` (tylko end-to-end).
