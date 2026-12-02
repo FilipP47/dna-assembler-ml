@@ -57,6 +57,9 @@ experiments/hpc/data/**/*_candidates.tsv
 !experiments/hpc/results/
 experiments/hpc/results/checkpoints*/
 
+# Local HPC settings (login, host); template in experiments/hpc/config.example.sh
+experiments/hpc/config.local.sh
+
 # SLURM logs of the tuning sweep (tune_array.sh --output=logs/...)
 experiments/hpc/logs/
 

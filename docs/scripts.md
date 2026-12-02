@@ -22,7 +22,7 @@ Kazde `*_array.sh` to opakowanie SLURM dla `tasks/<zadanie>.sh`; `run_local.sh` 
 
 | Skrypt | Co robi | Wejscie | Wyjscie | Kiedy uzyc |
 |---|---|---|---|---|
-| `config.sh` | Wspolne zmienne: `ROOT`, `DEVICE`, `CORES`, `SEEDS`, `MASH_BIN`, katalogi | zmienne srodowiska | zmienne eksportowane | Zrodlowany przez pozostale skrypty |
+| `config.sh` | Wspolne zmienne: `HPC_USER`, `HPC_HOST`, `ROOT`, `DEVICE`, `CORES`, `SEEDS`, `MASH_BIN`, katalogi; wczytuje opcjonalny `config.local.sh` (szablon `config.example.sh`) | zmienne srodowiska | zmienne eksportowane | Zrodlowany przez pozostale skrypty |
 | `build.sh` | `cargo build --release` | kod Rust | `target/release/dna-assembler` | Przed generacja CSV |
 | `groupA_full_gen_array.sh`, `groupB_full_gen_array.sh` (`tasks/gen_group_{a,b}.sh`) | CSV dla jednego genomu puli | `full_pool_100.txt`, FASTA | `data/training/<akcesja>_training.csv` | Generacja danych A/B |
 | `train_full_array.sh` (`tasks/train_full.sh`) | Trening 4 wariantow (A/B x farthest/random) | `group_*/*_train/` | `results/checkpoints/` | Glowny wynik transferu |

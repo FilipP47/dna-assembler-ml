@@ -30,3 +30,5 @@ experiments/hpc/data/genomes_ecoli/fasta/
 experiments/hpc/data/genomes_ecoli/sketches/
 experiments/hpc/data/genomes_enterobacteriaceae/fasta/
 experiments/hpc/data/genomes_enterobacteriaceae/sketches/
+# Local HPC settings (login, host)
+experiments/hpc/config.local.sh

@@ -7,14 +7,36 @@
 #
 # Every value below can be overridden by exporting it before sourcing this
 # file, e.g.:
-#   ROOT=/scratch/fpietrew/dna-assembler CORES=16 ./run_local.sh train_full 4
+#   ROOT=/scratch/$HPC_USER/dna-assembler CORES=16 ./run_local.sh train_full 4
 set -euo pipefail
+
+# Optional local overrides, kept out of git (see config.example.sh). Sourced
+# first, so the defaults below only fill in what it leaves unset.
+_CONFIG_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+if [ -f "$_CONFIG_DIR/config.local.sh" ]; then
+    # shellcheck source=/dev/null
+    source "$_CONFIG_DIR/config.local.sh"
+fi
+unset _CONFIG_DIR
+
+# HPC login and ssh host. The login is never stored in the repo: set
+# HPC_USER in the environment or in config.local.sh. HPC_HOST defaults to
+# the ssh alias "hpc" (Host entry in ~/.ssh/config). Scripts that need the
+# login call require_hpc_user, which stops with a clear message if unset.
+: "${HPC_USER:=}"
+: "${HPC_HOST:=hpc}"
+
+require_hpc_user() {
+    if [ -z "$HPC_USER" ]; then
+        echo "BLAD: zmienna HPC_USER nie jest ustawiona. Ustaw ja (export HPC_USER=<login>) albo skopiuj experiments/hpc/config.example.sh do config.local.sh i uzupelnij (zob. experiments/hpc/README.md, sekcja \"Konfiguracja HPC\")." >&2
+        exit 1
+    fi
+}
 
 # Repo root. Default: walk up from this file's location, so it works
 # whether you cd into experiments/hpc/ or source it from elsewhere. On the
-# HPC cluster this used to be hardcoded to /scratch/fpietrew/dna-assembler;
-# override with ROOT=/scratch/<user>/dna-assembler if the checkout lives on
-# scratch rather than $HOME.
+# HPC cluster override with ROOT=/scratch/$HPC_USER/dna-assembler if the
+# checkout lives on scratch rather than $HOME.
 : "${ROOT:=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)}"
 
 # cpu or cuda. Passed straight through as --device to ml/main.py (which
@@ -61,4 +83,4 @@ TRAIN_DATA_DIR="$ROOT/data/training"
 RESULTS_DIR="$ROOT/results"
 HPC_DIR="$ROOT/experiments/hpc"
 
-export ROOT DEVICE CORES MASH_BIN DATA_DIR TRAIN_DATA_DIR RESULTS_DIR HPC_DIR UV_SYNC_EXTRA_ARGS
+export HPC_USER HPC_HOST ROOT DEVICE CORES MASH_BIN DATA_DIR TRAIN_DATA_DIR RESULTS_DIR HPC_DIR UV_SYNC_EXTRA_ARGS

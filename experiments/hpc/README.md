@@ -7,6 +7,35 @@ Dockerem. Logika kazdego zadania zyje w `tasks/*.sh` (brak `#SBATCH`, brak
 bez SLURM-a, rownolegle przez `xargs -P`. Wszystkie sciezki i parametry
 (seed, liczba rdzeni, DEVICE=cpu/cuda) sa w `config.sh`.
 
+## Konfiguracja HPC
+
+Login na klastrze nie jest przechowywany w repozytorium. Skrypty czytaja go
+ze zmiennej `HPC_USER`, a nazwe hosta ssh ze zmiennej `HPC_HOST` (domyslnie
+alias `hpc`). Obie ustawia sie na jeden z dwoch sposobow:
+
+1. W powloce, np. w `~/.bashrc`: `export HPC_USER=<login>` i opcjonalnie
+   `export HPC_HOST=<host>`.
+2. W pliku `experiments/hpc/config.local.sh`, skopiowanym z szablonu
+   `cp experiments/hpc/config.example.sh experiments/hpc/config.local.sh`.
+   Login wpisuje sie po `:-`, np. `HPC_USER="${HPC_USER:-<login>}"`. Plik
+   jest w `.gitignore` i `.dockerignore`; `config.sh` wczytuje go przed
+   swoimi wartosciami domyslnymi. Zmienna wyeksportowana w powloce ma
+   pierwszenstwo przed wartoscia z pliku.
+
+Alias ssh `hpc` definiuje wpis w `~/.ssh/config` na komputerze lokalnym:
+
+```
+Host hpc
+    HostName <adres klastra>
+    User <login>
+```
+
+Pusta wartosc `HPC_HOST` oznacza alias `hpc`. Skrypt, ktory potrzebuje
+loginu, wywoluje `require_hpc_user` z `config.sh` i przy braku `HPC_USER`
+konczy sie komunikatem z instrukcja ustawienia zmiennej. Skrypty z tego
+katalogu uruchamiane na samym klastrze loginu nie potrzebuja; sciezke na
+scratchu podaje sie przez `ROOT=/scratch/$HPC_USER/dna-assembler`.
+
 ## Kolejnosc uruchamiania
 
 ### SLURM (HPC)
