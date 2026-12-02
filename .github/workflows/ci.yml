@@ -44,7 +44,6 @@ jobs:
         run: uv run --no-sync ruff check . ../experiments/hpc/*.py
       - name: pytest
         run: uv run --no-sync pytest
-      # Runs once reqs/ exists (added together with the doorstop dev dependency).
       - name: doorstop --error-all
         if: hashFiles('reqs/req/*.yml') != ''
         working-directory: .
