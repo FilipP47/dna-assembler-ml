@@ -18,7 +18,7 @@ Spis dokumentow i kolejnosc czytania wedlug celu.
 | [reports/transfer-a-b.md](reports/transfer-a-b.md) | Transfer miedzy genomami, grupy A i B. |
 | [reports/model-tuning.md](reports/model-tuning.md) | Strojenie mv1 i warianty. |
 
-Do uzupelnienia: dystrybucja danych i gotowego modelu.
+Dane: patrz [README](../README.md), sekcja "Dane i licencja"; checkpoint modelu zostanie opublikowany przy integracji z asemblerem.
 
 ## Kolejnosc czytania
 
