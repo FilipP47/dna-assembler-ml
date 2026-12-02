@@ -1,6 +1,6 @@
 //! `ReadWriter` - the write-side counterpart of `ReadParser`.
 //!
-//! Implemented by format-specific writers (FASTA, FASTQ, …).
+//! Implemented by format-specific writers (FASTA, FASTQ, ...).
 
 use super::reader::DnaRead;
 use anyhow::Result;

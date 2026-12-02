@@ -4,7 +4,7 @@
 //!                      a branching node.  Passed to `JunctionAnalyzer::analyze`.
 //!
 //! `JunctionFeatures` - the computed feature vector ready for ML export.
-//!                      Fields are `Option<…>` so the collector can populate
+//!                      Fields are `Option<...>` so the collector can populate
 //!                      only those enabled by `AnalysisOptions`.
 
 use crate::core::kmer::NodeId;
@@ -20,7 +20,7 @@ pub struct JunctionContext {
     /// Number of edges (kmers) traversed so far in the current contig.
     pub depth_in_contig: usize,
 
-    /// Number of outgoing edges from this node (always ≥ 2 at a junction).
+    /// Number of outgoing edges from this node (always >= 2 at a junction).
     pub out_degree: u8,
 
     /// Number of incoming edges into this node.

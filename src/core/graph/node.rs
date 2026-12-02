@@ -5,9 +5,9 @@
 //! exactly 4 symbols, the maximum degree is 4 in either direction.
 //!
 //! Using `[Option<KmerKey>; 4]` instead of a `HashSet` gives:
-//!   • zero heap allocation for the adjacency lists
-//!   • O(1) lookup and insertion by base index
-//!   • the entire node fits in a single cache line for small k
+//!   - zero heap allocation for the adjacency lists
+//!   - O(1) lookup and insertion by base index
+//!   - the entire node fits in a single cache line for small k
 
 use crate::core::kmer::KmerKey;
 
@@ -84,7 +84,7 @@ impl DeBruijnNode {
         self.in_degree == 0
     }
 
-    /// Returns the single outgoing edge key, or `None` if degree ≠ 1.
+    /// Returns the single outgoing edge key, or `None` if degree != 1.
     ///
     /// Avoids an iterator allocation for the common unambiguous-continuation case.
     pub fn single_out_edge(&self) -> Option<&KmerKey> {

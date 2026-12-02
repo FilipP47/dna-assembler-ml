@@ -4,7 +4,7 @@
 //! uniformly-random positions across the reference genome.
 //!
 //! ## Algorithm
-//! 1. Compute `num_reads = ceil(genome_len × coverage / read_length)`.
+//! 1. Compute `num_reads = ceil(genome_len x coverage / read_length)`.
 //! 2. For each read, draw a random start position from [0, genome_len - read_length].
 //! 3. Extract the subsequence and store it as a `DnaRead`.
 //!
@@ -12,9 +12,9 @@
 //! with the same parameters fully reproducible.
 //!
 //! ## Assumptions (Stage 1 - no error model)
-//! • Reads are exact substrings of the reference (zero sequencing errors).
-//! • Read length is constant (variable-length support deferred to Stage 2).
-//! • Only the forward strand is sampled (reverse-complement deferred).
+//! - Reads are exact substrings of the reference (zero sequencing errors).
+//! - Read length is constant (variable-length support deferred to Stage 2).
+//! - Only the forward strand is sampled (reverse-complement deferred).
 
 use anyhow::{bail, Result};
 use rand::{rngs::StdRng, Rng, SeedableRng};
@@ -41,7 +41,7 @@ impl RandomReadSimulator {
 
     /// Calculate the number of reads needed to achieve target coverage.
     ///
-    /// Formula: `num_reads = ceil(genome_len × coverage / read_length)`
+    /// Formula: `num_reads = ceil(genome_len x coverage / read_length)`
     fn num_reads(&self, genome_len: usize) -> usize {
         let total_bases = genome_len * self.coverage;
         total_bases.div_ceil(self.read_length)

@@ -2,12 +2,12 @@
 //!
 //! ## Building
 //! For every read, slide a window of width k and insert each k-mer:
-//!   • New k-mer -> create edge + update source/destination nodes.
-//!   • Seen k-mer -> increment coverage on the existing edge (no duplicates).
+//!   - New k-mer -> create edge + update source/destination nodes.
+//!   - Seen k-mer -> increment coverage on the existing edge (no duplicates).
 //!
 //! ## Traversal
 //! Greedy contig extraction (two passes):
-//!   Pass 1 - Start from every node where `in_degree ≠ 1` (sources,
+//!   Pass 1 - Start from every node where `in_degree != 1` (sources,
 //!             convergence points, and the split side of a junction).
 //!             For each unvisited outgoing edge, walk forward appending
 //!             the last base of each k-mer until:
@@ -140,11 +140,11 @@ impl DeBruijnGraph {
         let mut contig_id = 0usize;
 
         // Pass 1: start from all "contig start" nodes.
-        // A node starts one or more new contigs when in_degree ≠ 1.
+        // A node starts one or more new contigs when in_degree != 1.
         // This covers:
-        //   • true sources         (in_degree == 0)
-        //   • convergence points   (in_degree  > 1)
-        //   • the source of a split after a junction is itself reached again
+        //   - true sources         (in_degree == 0)
+        //   - convergence points   (in_degree  > 1)
+        //   - the source of a split after a junction is itself reached again
         let start_ids: Vec<NodeId> = self
             .nodes
             .iter()
