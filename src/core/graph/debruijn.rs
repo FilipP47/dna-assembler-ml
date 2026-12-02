@@ -7,14 +7,18 @@
 //!
 //! ## Traversal
 //! Greedy contig extraction (two passes):
-//!   Pass 1 - Start from every node where `in_degree != 1` (sources,
-//!             convergence points, and the split side of a junction).
+//!   Pass 1 - Start from every node where `in_degree != 1` (sources and
+//!             convergence points).
 //!             For each unvisited outgoing edge, walk forward appending
 //!             the last base of each k-mer until:
 //!               - dead end   (out_degree == 0) -> end of contig
 //!               - junction   (out_degree  > 1) -> cut contig here
 //!               - cycle      (edge already visited)
-//!   Pass 2 - Pick up any edges still unvisited (pure cycles).
+//!   Pass 2 - Walk every edge still unvisited, in HashMap order: pure
+//!             cycles and the branches after a junction with
+//!             `in_degree == 1` (not a Pass 1 start). Such a contig can
+//!             start in the middle of a branch, which then splits into
+//!             several contigs.
 
 use anyhow::Result;
 use std::collections::{HashMap, HashSet};
@@ -116,7 +120,9 @@ impl DeBruijnGraph {
         self.edges.len()
     }
 
-    /// Number of nodes with out-degree > 1 (branching points).
+    /// Number of nodes with out-degree > 1 (branching points). Unlike the
+    /// junctions written to the training CSV, no branch-coverage filter is
+    /// applied here.
     pub fn junction_count(&self) -> usize {
         self.nodes.values().filter(|n| n.is_junction()).count()
     }
@@ -144,7 +150,8 @@ impl DeBruijnGraph {
         // This covers:
         //   - true sources         (in_degree == 0)
         //   - convergence points   (in_degree  > 1)
-        //   - the source of a split after a junction is itself reached again
+        // A junction with in_degree == 1 is not a start; its branches are
+        // left to Pass 2.
         let start_ids: Vec<NodeId> = self
             .nodes
             .iter()
@@ -173,7 +180,8 @@ impl DeBruijnGraph {
             }
         }
 
-        // Pass 2: pick up any remaining edges (pure cycles).
+        // Pass 2: walk any remaining edges (pure cycles and branches after a
+        // junction with in_degree == 1), in HashMap order.
         let remaining: Vec<(KmerKey, NodeId)> = self
             .edges
             .iter()

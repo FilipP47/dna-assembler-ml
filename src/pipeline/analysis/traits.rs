@@ -2,7 +2,8 @@
 //!
 //! The assembler calls `analyze` every time it reaches a branching node.
 //! Implementations decide what to record and how to store it.
-//! A `NoOpAnalyzer` is provided for the `--no-analyze` path with zero overhead.
+//! `NoOpAnalyzer` is a do-nothing implementation with zero overhead; the CLI
+//! itself passes no analyzer (`None`) when analysis is off.
 
 use super::features::{JunctionContext, JunctionFeatures};
 use anyhow::Result;

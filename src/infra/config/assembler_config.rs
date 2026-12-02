@@ -57,7 +57,8 @@ impl AssemblerConfigBuilder {
         self
     }
 
-    /// Set the output directory (default: `"output"`).
+    /// Set the output directory (builder default: `"output"`; the CLI always
+    /// sets it from `--results-dir`, default `"results"`).
     pub fn output_dir(mut self, dir: impl Into<PathBuf>) -> Self {
         self.output_dir = Some(dir.into());
         self

@@ -71,7 +71,8 @@ pub struct JunctionFeatures {
     /// The (k-1)-mer sequence at the junction node (decoded to String).
     pub node_sequence: Option<String>,
 
-    /// Total reads passing through this node (sum of in-edge coverage).
+    /// Sum of the coverage of the outgoing branches (`branch_coverage`),
+    /// i.e. k-mer coverage, not a count of reads.
     pub total_read_count: Option<u32>,
 
     /// Number of nodes reachable within `local_graph_depth` hops.
@@ -80,7 +81,8 @@ pub struct JunctionFeatures {
     /// Number of additional junctions within `local_graph_depth` hops.
     pub local_junction_count: Option<usize>,
 
-    /// How many bases into the current contig this junction was reached.
+    /// Number of edges (k-mers) traversed in the current contig before this
+    /// junction; counts edges, not bases.
     pub depth_in_contig: usize,
 
     /// Out-degree of the junction node.
