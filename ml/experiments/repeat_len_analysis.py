@@ -64,7 +64,6 @@ def main() -> None:
             f"\n  repeat_len < {thr}:  labeled {lab_below:.1f}%   ambiguous {amb_below:.1f}%"
         )
 
-    # Binned counts.
     edges = [0, 10, 20, 40, 60, 100, 300, 10_000]
     lbls = ["<10", "10-20", "20-40", "40-60", "60-100", "100-300", ">=300"]
     print(f"\n{'repeat_len':>12}  {'labeled':>10}  {'ambiguous':>10}")
