@@ -10,7 +10,12 @@ repository = "https://github.com/FilipP47/dna-assembler-ml"
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 rand = "0.8"
+tract-onnx = { version = "0.23.11", optional = true }
 
 [dev-dependencies]
 assert_cmd = "2.2.2"
 tempfile = "3.27.0"
+
+[features]
+# ONNX inference for --resolver model (tract-onnx); off by default.
+ml = ["dep:tract-onnx"]
