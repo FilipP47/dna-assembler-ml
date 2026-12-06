@@ -21,6 +21,20 @@ jobs:
       - name: cargo test
         run: cargo test --locked
 
+  # --resolver model (tract-onnx); the default build above stays without it.
+  rust-ml:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust 1.91 (same as Dockerfile)
+        run: |
+          rustup toolchain install 1.91 --profile minimal --component clippy
+          rustup default 1.91
+      - name: cargo clippy --features ml
+        run: cargo clippy --all-targets --locked --features ml -- -D warnings
+      - name: cargo test --features ml
+        run: cargo test --locked --features ml
+
   python:
     runs-on: ubuntu-latest
     defaults:
