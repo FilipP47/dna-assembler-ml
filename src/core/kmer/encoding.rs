@@ -52,7 +52,9 @@ fn unpack_u64(val: u64, len: usize) -> String {
 ///   len: NonZeroU8 - sequence length (enables `Option<DnaKey>` niche, zero overhead)
 ///
 /// `Option<DnaKey>` is the same size as `DnaKey` - no extra byte for discriminant.
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+///
+/// `Ord` gives graph traversal a fixed order independent of `HashMap` iteration.
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DnaKey {
     lo: u64,
     hi: u64,

@@ -1,14 +1,15 @@
 active: true
 derived: false
 header: |
-  Znane ograniczenie: niedeterministyczne przejscie grafu
+  Deterministyczne przejscie grafu
 level: 1.5
-links: []
-normative: false
+links:
+- CAT001: qtObB17RKohbi2rkociZso-Cj7X5rjuo1e8VR6TBNwk=
+normative: true
 ref: ''
 references:
 - path: src/core/graph/debruijn.rs
   type: file
-reviewed: CovApRlgJndKPbVAZoDEHeYyWOPmz0guDZ_UMjK2k7k=
+reviewed: Yloqrrr5oFXxTBl9QvYJkd_9gb6BxAmC9JJC0UDxDw0=
 text: |
-  Graf przechowuje wezly i krawedzie w std HashMap z losowym RandomState, wiec kolejnosc przejscia grafu zmienia sie miedzy uruchomieniami. Przy tych samych odczytach zmienia sie kolejnosc wierszy CSV, contig_id i to, ktore junctiony zostana zapisane. Liczba oznaczonych junctionow waha sie o ok. 1%.
+  Przejscie grafu nie zalezy od kolejnosci iteracji HashMap: starty przejscia 1 (wezly z in_degree != 1) i przejscia 2 (nieodwiedzone krawedzie) sa sortowane wedlug klucza. Dla tych samych odczytow i k asembler zapisuje identyczny contigs.fasta (te same kontigi, contig_id i kolejnosc) i identyczny CSV treningowy. CSV wygenerowane przed ta zmiana powstaly przy kolejnosci zaleznej od HashMap i nie sa odtwarzalne bit w bit.

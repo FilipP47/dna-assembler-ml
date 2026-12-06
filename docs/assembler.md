@@ -80,7 +80,8 @@ Przyklad z eksperymentow:
 - Przejscie 1 startuje z wezlow z in-degree != 1 i idzie kazda nieodwiedzona krawedzia wychodzaca.
 - Kontig konczy sie, gdy nastepny wezel ma out-degree 0 (martwy koniec), out-degree >= 2 (junction) albo krawedz byla juz odwiedzona (cykl).
 - Na wezle z out-degree >= 2 wywolywany jest `JunctionAnalyzer::analyze` z sekwencja kontigu do tego miejsca.
-- Przejscie 2 bierze wszystkie krawedzie jeszcze nieodwiedzone, w kolejnosci `HashMap`.
+- Przejscie 2 bierze wszystkie krawedzie jeszcze nieodwiedzone.
+- Starty obu przejsc sa sortowane wedlug klucza (wezla albo k-meru), nie brane w kolejnosci `HashMap`, wiec te same odczyty daja te same kontigi w tej samej kolejnosci (REQ019).
 - Kontigi trafiaja do `contigs.fasta` (linie po 60 znakow, naglowek z `len`, `avg_cov`, `edges`).
 
 ### N50
@@ -133,8 +134,8 @@ Przyklad z eksperymentow:
 
 ## Znane ograniczenia
 
-- Niedeterministyczne przejscie: `HashMap` z losowym `RandomState` zmienia kolejnosc, `contig_id` i zbior zapisanych junctionow; liczba oznaczonych waha sie o ok. 1% (REQ019).
-- Galezie za junctionem z in-degree 1 nie sa startami w przejsciu 1, wiec obsluguje je przejscie 2 w kolejnosci `HashMap`; kontig moze wtedy zaczac sie w srodku galezi, a galaz rozpada sie na kilka kontigow (sprawdzone na malym przykladzie).
+- CSV w `data/training/` powstaly, zanim przejscie stalo sie deterministyczne (REQ019); wtedy kolejnosc, `contig_id` i zbior zapisanych junctionow zmienialy sie miedzy uruchomieniami, a liczba oznaczonych wahala sie o ok. 1%.
+- Galezie za junctionem z in-degree 1 nie sa startami w przejsciu 1, wiec obsluguje je przejscie 2 w kolejnosci kluczy k-merow; kontig moze wtedy zaczac sie w srodku galezi, a galaz rozpada sie na kilka kontigow (sprawdzone na malym przykladzie).
 - Liczone jest tylko N50, bez NG50.
 - Odczyty bez bledow sekwencjonowania, stala dlugosc (REQ023).
 - Odczyty tylko z nici prostej; graf nie laczy k-meru z jego reverse complement (REQ023).

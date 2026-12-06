@@ -188,4 +188,4 @@ Format CSV, etykiety, pary i podzialy: [data.md](data.md).
 - Wynik zalezy od modelu GPU: ten sam kod i seed daja rozne wyniki na roznych wezlach ([reports/transfer-a-b.md](reports/transfer-a-b.md), 7.8). Porownania robi sie wiec w obrebie jednego wezla.
 - `test_defaults_reproduce_pre_variant_code_bit_for_bit` (`tests/training/test_train_variants.py`, REQ041): bez flag wariantow trening i ewaluacja daja bit w bit te same wagi, `*_metrics.json`, `training_history.csv`, JSON i predykcje co kopia kodu z `tests/legacy/`. Sprawdzane na CPU dla domyslnych flag, `--augment`, `--no_cov`, `--residual --batchnorm` i konfiguracji ctrl.
 - Kazdy przebieg zapisuje commit, `git_dirty` i config w checkpoincie i `*_metrics.json`; bez gita commit pochodzi z `GIT_COMMIT` lub ma wartosc `unknown` (REQ031).
-- Dane CSV nie sa powtarzalne bit w bit (REQ019); odtwarzalny jest trening na ustalonych plikach.
+- Obecne pliki CSV powstaly przy niedeterministycznym przejsciu grafu, wiec nie da sie ich odtworzyc bit w bit; nowe przebiegi sa deterministyczne (REQ019). Odtwarzalny jest trening na ustalonych plikach.

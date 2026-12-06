@@ -4,6 +4,7 @@
 //! - REQ002: the training CSV has the 21-column schema, one row per junction
 //!   with at least 2 branches of coverage >= 2.
 //! - REQ027: `--gen-train-data` fails on a graph without junctions.
+//! - REQ019: two runs with the same inputs write identical contigs and CSV.
 
 use assert_cmd::cargo::cargo_bin_cmd;
 use rand::{rngs::StdRng, Rng, SeedableRng};
@@ -164,4 +165,20 @@ fn gen_train_data_fails_without_junctions() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("No junctions found"), "stderr: {stderr}");
     assert!(stderr.contains("lowering k"), "stderr: {stderr}");
+}
+
+#[test]
+fn pipeline_output_is_identical_across_runs() {
+    let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+
+    let rows_a = run_pipeline(a.path(), Some("21"));
+    let rows_b = run_pipeline(b.path(), Some("21"));
+
+    assert_eq!(rows_a, rows_b, "training CSV differs between runs");
+    let contigs = |dir: &Path| fs::read_to_string(dir.join("results/contigs.fasta")).unwrap();
+    assert_eq!(
+        contigs(a.path()),
+        contigs(b.path()),
+        "contigs.fasta differs"
+    );
 }

@@ -136,6 +136,6 @@ Zrodla: [reports/single-organism.md](reports/single-organism.md), [reports/model
 - Kontekst ma zmienna dlugosc (zob. sekcja o kontekscie). W cerevisiae 2 291 z 3 965 labeled wierszy (58%) ma `context_seq` < 100 nt; liczba laczy obie przyczyny, a udzial kontigow startujacych w srodku galezi nie byl mierzony. Dla danych A/B udzial krotkich kontekstow nie byl liczony.
 - Przy domyslnym kodowaniu i krotkim kontekscie junction nie lezy na stalej pozycji tensora, a przy `--context_len 150` (eksperymenty A/B) co najmniej 50 pozycji to padding ([model-mv1.md](model-mv1.md), Kodowanie wejscia; [reports/transfer-a-b.md](reports/transfer-a-b.md), 7.2).
 - Ten sam wezel w wielu wierszach, czesto z roznymi etykietami (REQ022).
-- Przejscie grafu jest niedeterministyczne, liczba labeled waha sie o ok. 1% (REQ019); CSV to ustalone artefakty.
+- Obecne CSV powstaly przy niedeterministycznym przejsciu grafu (liczba labeled wahala sie o ok. 1%); przejscie jest juz deterministyczne (REQ019), ale ponowne wygenerowanie da inne pliki niz obecne, wiec CSV traktujemy jako ustalone artefakty.
 - Wielorekordowe FASTA sa sklejane, na granicach powstaja sztuczne junctiony (REQ029).
 - Odczyty bez bledow i z jednej nici (REQ023).

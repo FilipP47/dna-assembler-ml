@@ -15,6 +15,9 @@
 //!               - junction   (out_degree  > 1) -> cut contig here
 //!               - cycle      (edge already visited)
 //!   Pass 2 - Pick up any edges still unvisited (pure cycles).
+//!
+//! Both passes visit their start points sorted by key, not in `HashMap`
+//! order, so the same reads always give the same contigs in the same order.
 
 use anyhow::Result;
 use std::collections::{HashMap, HashSet};
@@ -145,12 +148,13 @@ impl DeBruijnGraph {
         //   • true sources         (in_degree == 0)
         //   • convergence points   (in_degree  > 1)
         //   • the source of a split after a junction is itself reached again
-        let start_ids: Vec<NodeId> = self
+        let mut start_ids: Vec<NodeId> = self
             .nodes
             .iter()
             .filter(|(_, n)| n.in_degree != 1)
             .map(|(id, _)| id.clone())
             .collect();
+        start_ids.sort_unstable();
 
         for node_id in &start_ids {
             let node = match self.nodes.get(node_id) {
@@ -174,12 +178,13 @@ impl DeBruijnGraph {
         }
 
         // Pass 2: pick up any remaining edges (pure cycles).
-        let remaining: Vec<(KmerKey, NodeId)> = self
+        let mut remaining: Vec<(KmerKey, NodeId)> = self
             .edges
             .iter()
             .filter(|(k, _)| !visited.contains(k))
             .map(|(k, e)| (k.clone(), e.from.clone()))
             .collect();
+        remaining.sort_unstable_by(|a, b| a.0.cmp(&b.0));
 
         for (edge_key, from_id) in remaining {
             if !visited.contains(&edge_key) {
@@ -284,5 +289,65 @@ impl DeBruijnGraph {
 
         let avg_coverage = total_coverage as f64 / edge_count as f64;
         Some(Contig::new(id, sequence, avg_coverage, edge_count))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rand::{rngs::StdRng, Rng, SeedableRng};
+
+    const K: usize = 21;
+
+    /// Seeded random ACGT string.
+    fn random_seq(rng: &mut StdRng, len: usize) -> String {
+        (0..len)
+            .map(|_| INDEX_TO_BASE[rng.gen_range(0..4)])
+            .collect()
+    }
+
+    /// Error-free genome with a 60 bp repeat in three copies, so the graph has
+    /// junctions, merge points and several contigs.
+    fn genome_with_repeats() -> String {
+        let mut rng = StdRng::seed_from_u64(7);
+        let repeat = random_seq(&mut rng, 60);
+        let mut genome = String::new();
+        for _ in 0..3 {
+            genome.push_str(&random_seq(&mut rng, 400));
+            genome.push_str(&repeat);
+        }
+        genome.push_str(&random_seq(&mut rng, 400));
+        genome
+    }
+
+    /// Overlapping exact reads covering the whole genome.
+    fn tiled_reads(genome: &str) -> Vec<DnaRead> {
+        let (len, step) = (100, 10);
+        (0..=genome.len() - len)
+            .step_by(step)
+            .map(|i| DnaRead::new("r", genome[i..i + len].to_string()))
+            .collect()
+    }
+
+    /// Contig ids and sequences, in output order.
+    fn assemble(reads: &[DnaRead]) -> Vec<(usize, String)> {
+        let graph = DeBruijnGraph::build(reads, K).unwrap();
+        graph
+            .traverse(&mut None)
+            .into_iter()
+            .map(|c| (c.id, c.sequence))
+            .collect()
+    }
+
+    #[test]
+    fn traversal_is_deterministic_across_graph_builds() {
+        let reads = tiled_reads(&genome_with_repeats());
+        let first = assemble(&reads);
+        assert!(first.len() > 1, "expected several contigs, got {first:?}");
+        // Each build gets a fresh HashMap RandomState, so a traversal that
+        // follows map order would differ between builds.
+        for _ in 0..10 {
+            assert_eq!(assemble(&reads), first);
+        }
     }
 }
