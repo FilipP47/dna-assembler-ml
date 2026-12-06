@@ -1,0 +1,1180 @@
+{
+ "meta": {
+  "checkpoint_md5": "87fc2b517ca5649a904ee9f65ac9b8ab",
+  "onnx_md5": "2832e265ae8df506b542af22fe3740e3",
+  "model_hparams": {
+   "context_embed_dim": 64,
+   "branch_embed_dim": 64,
+   "cov_feat_dim": 0,
+   "hidden_dim": 64,
+   "dropout": 0.3,
+   "width_mult": 1.0,
+   "n_blocks": 4,
+   "residual": true,
+   "scorer_batchnorm": false,
+   "cov_mode": "legacy",
+   "cov_dropout": 0.0,
+   "joint": false,
+   "joint_ctx_len": 64,
+   "joint_branch_len": 64
+  },
+  "context_len": 150,
+  "branch_len": 100,
+  "cov_feat_dim": 0,
+  "min_branch_coverage": 2,
+  "tolerance": 0.0001,
+  "encoding": "rows A,C,G,T; context: last context_len bases, left-aligned, zero columns on the right (right-aligned for joint models); branch: first branch_len bases, zero columns on the right; a base outside ACGT is an all-zero column",
+  "score": "ONNX input context (B,4,context_len), branch (B,4,branch_len); output score (B,)"
+ },
+ "cases": [
+  {
+   "name": "ecoli_training_junction_0",
+   "context": "TAAATGCCTTGAATCAGCCTATTTAGACCGTTTCTTCGCCATTTAAGGCGTTATCCCCAGTTTTTAGTGAGATCTCTCCCACTGACGTATCATTTGGTCC",
+   "branches": {
+    "A": {
+     "seq": "ACCCGAAACAGGTTGGCCAGGGTGAATAACATCGCCAGTTGGTTATCGTTTTTCAGCA",
+     "coverage": 76
+    },
+    "G": {
+     "seq": "GCCCGAAACAGGTTGGCCAGCGTGAATAACATCGCCAGTTGGTTATCGTTTTTCAGCA",
+     "coverage": 690
+    }
+   },
+   "context_channels": "3000321133200310211303330201123331331211033300221233031111023333302320203131311101320123031033322311..................................................",
+   "branch_channels": {
+    "A": "0111200010223322110222320030010312110233223303123333310210..........................................",
+    "G": "2111200010223322110212320030010312110233223303123333310210.........................................."
+   },
+   "candidates": [
+    "A",
+    "G"
+   ],
+   "scores": {
+    "A": -7.0094170570373535,
+    "G": 8.938711166381836
+   },
+   "choice": "G"
+  },
+  {
+   "name": "ecoli_training_junction_1",
+   "context": "TTTGCCTGATGCGACGCTGACGCGT",
+   "branches": {
+    "C": {
+     "seq": "CTTATC",
+     "coverage": 594
+    },
+    "T": {
+     "seq": "TTTATCATGCCTACGGACCTGAACCGTAGGTCGGATAAGGCGCTCGCG",
+     "coverage": 99
+    }
+   },
+   "context_channels": "3332113203212012132012123.............................................................................................................................",
+   "branch_channels": {
+    "C": "133031..............................................................................................",
+    "T": "333031032113012201132001123022312203002212131212...................................................."
+   },
+   "candidates": [
+    "C",
+    "T"
+   ],
+   "scores": {
+    "C": 2.8160927295684814,
+    "T": 0.09230998158454895
+   },
+   "choice": "C"
+  },
+  {
+   "name": "ecoli_training_junction_2",
+   "context": "TATTACGAAGGGATAAAGCTCAATCCACTGGCATTGCGTAAACCGGATGCGGCTTCGCAATAAAAACGTAGTTGCCTGATGCGCTACGCTTATCAGGCCT",
+   "branches": {
+    "A": {
+     "seq": "AC",
+     "coverage": 2087
+    },
+    "G": {
+     "seq": "GAATTTCCATACAATATATTGAATTCGCAAGGATTTGTAGGCCGGATAAGGCGTT",
+     "coverage": 87
+    }
+   },
+   "context_channels": "3033012002220300021310031101322103321230001122032122133121003000001230233211320321213012133031022113..................................................",
+   "branch_channels": {
+    "A": "01..................................................................................................",
+    "G": "2003331103010030303320033121002203332302211220300221233............................................."
+   },
+   "candidates": [
+    "A",
+    "G"
+   ],
+   "scores": {
+    "A": 1.818493127822876,
+    "G": -9.113431930541992
+   },
+   "choice": "A"
+  },
+  {
+   "name": "ecoli_training_junction_3",
+   "context": "TTACCTGCCTGATACCGCAAAAGAAGAATTAGAGAAGAAGAAAAATATGGGGTATTGAGGGTTGCTATGCCTGATGCCGATTCGTAGGCCGGATAAGGCG",
+   "branches": {
+    "C": {
+     "seq": "CTCGC",
+     "coverage": 86
+    },
+    "T": {
+     "seq": "TT",
+     "coverage": 78
+    }
+   },
+   "context_channels": "3301132113203011210000200200330202002002000003032222303320222332130321132032112033123022112203002212..................................................",
+   "branch_channels": {
+    "C": "13121...............................................................................................",
+    "T": "33.................................................................................................."
+   },
+   "candidates": [
+    "C",
+    "T"
+   ],
+   "scores": {
+    "C": 8.287203788757324,
+    "T": 0.2319273054599762
+   },
+   "choice": "C"
+  },
+  {
+   "name": "ecoli_training_junction_4",
+   "context": "GAAGCAGGTAAAAAAGGTGGACAGCACAGCGGGGGTAATTTCAAGAATGACCCGCAGCGCGCATCTGAAGCAGGTAAAAAAGGTGG",
+   "branches": {
+    "A": {
+     "seq": "ACAGCACAGCGGGGGTAATTTCAAGAATGACCCGCAGCGCGCATCTGAAGCAGGTAAAAAAGGTGG",
+     "coverage": 81
+    },
+    "T": {
+     "seq": "TAAGAGCAGTCACGGCAAAAGCGACAACTAGCCGGGCTAATCAATGACGAATGCATTTTTGTCTGTAGCTCGTCAAAAAGCCATCACCGCCGGTTACCCG",
+     "coverage": 75
+    }
+   },
+   "context_channels": "20021022300000022322010210102122222300333100200320111210212121031320021022300000022322................................................................",
+   "branch_channels": {
+    "A": "010210102122222300333100200320111210212121031320021022300000022322..................................",
+    "T": "3002021023101221000021201001302112221300310032012003210333332313230213123100000211031011211223301112"
+   },
+   "candidates": [
+    "A",
+    "T"
+   ],
+   "scores": {
+    "A": -6.852810382843018,
+    "T": 8.474775314331055
+   },
+   "choice": "T"
+  },
+  {
+   "name": "ecoli_training_junction_6",
+   "context": "TTTGTTCATGCCGGATGCGGC",
+   "branches": {
+    "G": {
+     "seq": "GT",
+     "coverage": 690
+    },
+    "T": {
+     "seq": "TAATGTAGATCGCTGAACTTGTAGGCCTGATAAGCG",
+     "coverage": 62
+    }
+   },
+   "context_channels": "333233103211220321221.................................................................................................................................",
+   "branch_channels": {
+    "G": "23..................................................................................................",
+    "T": "300323020312132001332302211320300212................................................................"
+   },
+   "candidates": [
+    "G",
+    "T"
+   ],
+   "scores": {
+    "G": 3.705188035964966,
+    "T": -7.213080883026123
+   },
+   "choice": "G"
+  },
+  {
+   "name": "ecoli_training_junction_7",
+   "context": "ACGTAGGCCTGATAAGCGTAGCG",
+   "branches": {
+    "A": {
+     "seq": "AATCAGGCAATTTTAATGTTTAACTTCCCTGTTTAATCAGTTACTGCTGGCGTAGCTGGAGATCCAGCGGCGTTTTGCTGGGTTCGCCGCCAATTTCTCG",
+     "coverage": 83
+    },
+    "C": {
+     "seq": "CA",
+     "coverage": 2059
+    }
+   },
+   "context_channels": "01230221132030021230212...............................................................................................................................",
+   "branch_channels": {
+    "A": "0031022100333300323330013311132333003102330132132212302132202031102122123333213222331211211003331312",
+    "C": "10.................................................................................................."
+   },
+   "candidates": [
+    "A",
+    "C"
+   ],
+   "scores": {
+    "A": -1.1545087099075317,
+    "C": 2.6233160495758057
+   },
+   "choice": "C"
+  },
+  {
+   "name": "ecoli_training_junction_8",
+   "context": "CTGATAAGACGCGTTAGCGTCGCATCAG",
+   "branches": {
+    "A": {
+     "seq": "ACATTTATTGCCTTTGTAGGCCCGATAAGCTTGCGCATCGGGCATGGCAACGTCACAAACGCCCTTCCCCCACCCGGTGCTGATAACTCTGCTGAAACGT",
+     "coverage": 80
+    },
+    "G": {
+     "seq": "GCATCTG",
+     "coverage": 333
+    }
+   },
+   "context_channels": "1320300201212330212312103102..........................................................................................................................",
+   "branch_channels": {
+    "A": "0103330332113332302211120300213321210312221032210012310100012111331111101112232132030013132132000123",
+    "G": "2103132............................................................................................."
+   },
+   "candidates": [
+    "A",
+    "G"
+   ],
+   "scores": {
+    "A": 0.5648476481437683,
+    "G": 2.607822895050049
+   },
+   "choice": "G"
+  },
+  {
+   "name": "ecoli_training_junction_9",
+   "context": "TGTCGGATGCGGCGTAAACGCCTTATC",
+   "branches": {
+    "A": {
+     "seq": "AGGCCTACAAGATCGTGCAAATTCAACATATTGC",
+     "coverage": 74
+    },
+    "C": {
+     "seq": "C",
+     "coverage": 2163
+    }
+   },
+   "context_channels": "323122032122123000121133031...........................................................................................................................",
+   "branch_channels": {
+    "A": "0221130100203123210003310010303321..................................................................",
+    "C": "1..................................................................................................."
+   },
+   "candidates": [
+    "A",
+    "C"
+   ],
+   "scores": {
+    "A": 0.1798686534166336,
+    "C": 4.226807594299316
+   },
+   "choice": "C"
+  },
+  {
+   "name": "ecoli_training_junction_10",
+   "context": "GAAGCAGAAAAACTGTTCCGGAT",
+   "branches": {
+    "C": {
+     "seq": "CCGGGAGGCGGAAGAAACAAAAAACA",
+     "coverage": 91
+    },
+    "T": {
+     "seq": "TCGGGAGGCGGAAGAAACAAAAAACA",
+     "coverage": 71
+    }
+   },
+   "context_channels": "20021020000013233112203...............................................................................................................................",
+   "branch_channels": {
+    "C": "11222022122002000100000010..........................................................................",
+    "T": "31222022122002000100000010.........................................................................."
+   },
+   "candidates": [
+    "C",
+    "T"
+   ],
+   "scores": {
+    "C": -3.3900530338287354,
+    "T": -0.2701297402381897
+   },
+   "choice": "T"
+  },
+  {
+   "name": "ecoli_training_junction_11",
+   "context": "TGCCTGATGCGACGCTTGCCGCGTCTTATC",
+   "branches": {
+    "A": {
+     "seq": "AGGCCT",
+     "coverage": 705
+    },
+    "C": {
+     "seq": "CGGCCTGGAGTAACGTGCTGAACGTAGGCCGGATAAGGCGTT",
+     "coverage": 85
+    }
+   },
+   "context_channels": "321132032120121332112123133031........................................................................................................................",
+   "branch_channels": {
+    "A": "022113..............................................................................................",
+    "C": "122113220230012321320012302211220300221233.........................................................."
+   },
+   "candidates": [
+    "A",
+    "C"
+   ],
+   "scores": {
+    "A": 4.115843296051025,
+    "C": -3.500908613204956
+   },
+   "choice": "A"
+  },
+  {
+   "name": "ecoli_training_junction_12",
+   "context": "GTAGGCCTGATAAGACGCGTCAAGCGTCGCATC",
+   "branches": {
+    "A": {
+     "seq": "AGGCA",
+     "coverage": 168
+    },
+    "C": {
+     "seq": "CGGCAAATAGCGCCTGGCTGATAATTACTGATTACCCACCTGATCGCCATAGGGCAGTGTGTCGTAATCGATCAGTGCGTTTTTCTTATACGGGTTACCA",
+     "coverage": 92
+    }
+   },
+   "context_channels": "230221132030020121231002123121031.....................................................................................................................",
+   "branch_channels": {
+    "A": "02210...............................................................................................",
+    "C": "1221000302121132213203003301320330111011320312110302221023232312300312031023212333331330301222330110"
+   },
+   "candidates": [
+    "A",
+    "C"
+   ],
+   "scores": {
+    "A": 0.9279292821884155,
+    "C": -5.4725775718688965
+   },
+   "choice": "A"
+  },
+  {
+   "name": "ecoli_training_junction_13",
+   "context": "TCTTATCAGGCCTACAAGACC",
+   "branches": {
+    "C": {
+     "seq": "CGAGCACAGAACCGTAGGACGGATAAGGCGTT",
+     "coverage": 84
+    },
+    "G": {
+     "seq": "GGGCTGATGGTTAATCCCACAAATCACGCGCCGGATCGAGCACCGGGCGAATGATGCCCGCACGCACCGTAAAGTCGCCGAAGCCTTCACCCGCTTCGCG",
+     "coverage": 64
+    }
+   },
+   "context_channels": "313303102211301002011.................................................................................................................................",
+   "branch_channels": {
+    "C": "12021010200112302201220300221233....................................................................",
+    "G": "2221320322330031110100031012121122031202101122212003203211121012101123000231211200211331011121331212"
+   },
+   "candidates": [
+    "C",
+    "G"
+   ],
+   "scores": {
+    "C": 1.5451297760009766,
+    "G": -0.6376919150352478
+   },
+   "choice": "C"
+  },
+  {
+   "name": "ecoli_training_junction_14",
+   "context": "CTGCCGGGGCAGCAGTATGAT",
+   "branches": {
+    "A": {
+     "seq": "AAGGAGTCGGGGCTGTACTACAACCGGAACCGGTACTACGATCCGTTGCAGGGGCGGTATAT",
+     "coverage": 90
+    },
+    "G": {
+     "seq": "GAGGAGTCCGGCCTGTATTACAACCGCCACCGCTATTATGACCCGCTGC",
+     "coverage": 370
+    }
+   },
+   "context_channels": "132112222102102303203.................................................................................................................................",
+   "branch_channels": {
+    "A": "00220231222213230130100112200112230130120311233210222212230303......................................",
+    "G": "2022023112211323033010011211011213033032011121321..................................................."
+   },
+   "candidates": [
+    "A",
+    "G"
+   ],
+   "scores": {
+    "A": -0.23111137747764587,
+    "G": -0.14639869332313538
+   },
+   "choice": "G"
+  },
+  {
+   "name": "ecoli_training_junction_15",
+   "context": "CCAATACCGGTTTCAGTAATAAAATGGCGAGGCCGGGCCGGATCCTGTTCCAGTTTTTGTCGCAGATG",
+   "branches": {
+    "C": {
+     "seq": "CCCCATATAATTACGCAAATAGTTGCTGTGTTCGATCGCGTTTAGACCCTACATCTGCCGGATGCGGCATAAATAACGAACTATTTGCCAACAAACAGAA",
+     "coverage": 91
+    },
+    "T": {
+     "seq": "TCCCATATAAATACGCAAATAGTGACTGTGTTCGACCGCGTTTGGCCCCCACACCTGGTTAAGGAGCTGGCGCTGGGTGAGTACTTTTCCGGCATTGTTG",
+     "coverage": 97
+    }
+   },
+   "context_channels": "11003011223331023003000032212022112221122031132331102333332312102032..................................................................................",
+   "branch_channels": {
+    "C": "1111030300330121000302332132323312031212333020111301031321122032122103000300120013033321100100010200",
+    "T": "3111030300030121000302320132323312011212333221111101011322330022021322121322232023013333112210332332"
+   },
+   "candidates": [
+    "C",
+    "T"
+   ],
+   "scores": {
+    "C": 7.259273052215576,
+    "T": -5.113771915435791
+   },
+   "choice": "C"
+  },
+  {
+   "name": "ecoli_training_junction_16",
+   "context": "CATTCAGCGCCTGATGCGACGCT",
+   "branches": {
+    "G": {
+     "seq": "G",
+     "coverage": 71
+    },
+    "T": {
+     "seq": "TGACGCGTCTTATCAGGCCTAC",
+     "coverage": 88
+    }
+   },
+   "context_channels": "10331021211320321201213...............................................................................................................................",
+   "branch_channels": {
+    "G": "2...................................................................................................",
+    "T": "3201212313303102211301.............................................................................."
+   },
+   "candidates": [
+    "G",
+    "T"
+   ],
+   "scores": {
+    "G": 2.481886625289917,
+    "T": 0.6267856359481812
+   },
+   "choice": "G"
+  },
+  {
+   "name": "ecoli_training_junction_17",
+   "context": "TCGTTACAGGCGTTAGAACAGGATGGTTTTCTTAACCGTATCGCGTATCCGGTGGTGCCGCCGCATGTGGAATATAGCCTCACGCCGCTGGGCGAGCAGG",
+   "branches": {
+    "G": {
+     "seq": "GGA",
+     "coverage": 90
+    },
+    "T": {
+     "seq": "TGAGCGAAAAGGTTGCTGCACTGGCGGACTGGATTGAGTTGAATTTGCCCGAGGTGTTGGCGGTGCGGGATGAACGTGCGGCATAACTGCCGGATGCGCT",
+     "coverage": 75
+    }
+   },
+   "context_channels": "3123301022123302001022032233331330011230312123031122322321121121032322003030211310121121322212021022..................................................",
+   "branch_channels": {
+    "G": "220.................................................................................................",
+    "T": "3202120000223321321013221220132203320233200333211120223233221223212220320012321221030013211220321213"
+   },
+   "candidates": [
+    "G",
+    "T"
+   ],
+   "scores": {
+    "G": -3.095649480819702,
+    "T": 11.797599792480469
+   },
+   "choice": "T"
+  },
+  {
+   "name": "ecoli_training_junction_19",
+   "context": "TGAACTCTATCGCATCACCGGCTGGGGGGCGCTGGAAGGACATAAAGTTTTCTATCACGAAACATATATTAATCCTGAAGTTGCTCCGGGCTTTATTGAA",
+   "branches": {
+    "A": {
+     "seq": "ACGGACATGACACGTGCGCTGAGCGATGACCAGCGTGCGGGTATCCTGGCGCAGGTTCCTGCGGGTCGCCTCGGCGGCGCACAGGAAATCGCCAACGCGG",
+     "coverage": 97
+    },
+    "C": {
+     "seq": "CAACTTGAAAACCACTCATTTTCTGCAGTCTGGGAAAAGTGCTACCAAAAAGAGACGGTAGTAAAAAAATTGATTTTCAAACCCGTCAGAATGCCGGGCG",
+     "coverage": 77
+    }
+   },
+   "context_channels": "3200131303121031011221322222212132200220103000233331303101200010303033003113200233213112221333033200..................................................",
+   "branch_channels": {
+    "A": "0122010320101232121320212032011021232122230311322121022331132122231211312212212101022000312110012122",
+    "C": "1001332000011013103333132102313222000023213011000002020122302300000003320333310001112310200321122212"
+   },
+   "candidates": [
+    "A",
+    "C"
+   ],
+   "scores": {
+    "A": -10.490906715393066,
+    "C": 5.2635087966918945
+   },
+   "choice": "C"
+  },
+  {
+   "name": "ecoli_training_junction_21",
+   "context": "GATTCCACCGGTACGGAAATCAACGGTAATAACGG",
+   "branches": {
+    "A": {
+     "seq": "AAAAGTTATTCAGGACGGCGATCTGGATGTCAGCGGCGGCGGTCACGGTATTGATATCACCGG",
+     "coverage": 102
+    },
+    "G": {
+     "seq": "GAAAGTGATTCAGGACGGCGATCTGGATGTCAGCGGCGGCGGTCACGGTATTGATATCACCGG",
+     "coverage": 78
+    }
+   },
+   "context_channels": "20331101122301220003100122300300122...................................................................................................................",
+   "branch_channels": {
+    "A": "000023303310220122120313220323102122122122310122303320303101122.....................................",
+    "G": "200023203310220122120313220323102122122122310122303320303101122....................................."
+   },
+   "candidates": [
+    "A",
+    "G"
+   ],
+   "scores": {
+    "A": 1.5107022523880005,
+    "G": -0.2591787278652191
+   },
+   "choice": "A"
+  },
+  {
+   "name": "ecoli_training_junction_22",
+   "context": "GATTCCACCGGTACGGAAATTGCTGGCAATAACGGGAAGGTGATTCAGGACGGCGATCTGGATGTCAGCGGCGGCGGTCACGGTATTGATATCACCGG",
+   "branches": {
+    "C": {
+     "seq": "CGACAGCGCAACGGTGGATAACAAGGGCACCATGACCGTCACCGATCCGGAGTCCAT",
+     "coverage": 163
+    },
+    "T": {
+     "seq": "TGACAGCGCGACGGTGGATAACAAGGGCACCATGACCGTCACCGATCCGGAGTCCAT",
+     "coverage": 72
+    }
+   },
+   "context_channels": "20331101122301220003321322100300122200223203310220122120313220323102122122122310122303320303101122....................................................",
+   "branch_channels": {
+    "C": "120102121001223220300100222101103201123101120311220231103...........................................",
+    "T": "320102121201223220300100222101103201123101120311220231103..........................................."
+   },
+   "candidates": [
+    "C",
+    "T"
+   ],
+   "scores": {
+    "C": 0.12578728795051575,
+    "T": -6.663213729858398
+   },
+   "choice": "C"
+  },
+  {
+   "name": "ecoli_training_junction_5",
+   "context": "CGCCGGTTACCCGGTGGTTGATACTGATGACAAATGTAAGCTTGCCTGATGCGCGATGCTTATCAGGCCTACCAGAAGATTGCAATATATTGAATTTGCA",
+   "branches": {
+    "A": {
+     "seq": "AAGTTTTGTAGGCCGGATAAGGCGTT",
+     "coverage": 87
+    },
+    "C": {
+     "seq": "C",
+     "coverage": 170
+    },
+    "T": {
+     "seq": "TG",
+     "coverage": 171
+    }
+   },
+   "context_channels": "1211223301112232233203013203201000323002133211320321212032133031022113011020020332100303033200333210..................................................",
+   "branch_channels": {
+    "A": "00233332302211220300221233..........................................................................",
+    "C": "1...................................................................................................",
+    "T": "32.................................................................................................."
+   },
+   "candidates": [
+    "A",
+    "C",
+    "T"
+   ],
+   "scores": {
+    "A": -2.3872175216674805,
+    "C": 8.192582130432129,
+    "T": -1.3766093254089355
+   },
+   "choice": "C"
+  },
+  {
+   "name": "ecoli_training_junction_18",
+   "context": "TCCTGTCGGGCGCGCCATTTAGTCCCGGCGCTTGAGCTGCGGTGGTAGTAATACCGCGTAACAAGATTTGTAGTGGTGGCTATAGCTCAGTTGGTAGAGC",
+   "branches": {
+    "A": {
+     "seq": "A",
+     "coverage": 80
+    },
+    "C": {
+     "seq": "CCTGGATTGTGATTCCAGTTGTCGTGGGTTCGAATCCCATTAGCCACCCCATTATTAGAAGTTGTGACAATGCGAAGGTGGCGGAATTGGTAGACGCGCT",
+     "coverage": 91
+    },
+    "G": {
+     "seq": "GCACCCTTGGTAAGGGTGAGGTCGGCAGTTCGAATCTGCCTATCAGCACCACTTCTTTTCTCCTCCCTGTTTTTTCCTTCTGTTTATTGCATTCAACAAG",
+     "coverage": 76
+    }
+   },
+   "context_channels": "3113231222121211033302311122121332021321223223023003011212300100203332302322322130302131023322302021..................................................",
+   "branch_channels": {
+    "A": "0...................................................................................................",
+    "C": "1132203323203311023323123222331200311103302110111103303302002332320100321200223221220033223020121213",
+    "G": "2101113322300222320223122102331200313211303102101101331333313113111323333331133132333033210331001002"
+   },
+   "candidates": [
+    "A",
+    "C",
+    "G"
+   ],
+   "scores": {
+    "A": 0.8401100039482117,
+    "C": 18.10199546813965,
+    "G": 0.9403254389762878
+   },
+   "choice": "C"
+  },
+  {
+   "name": "ecoli_training_junction_20",
+   "context": "TTTTTGTAGGCCGGATAAGGCGTT",
+   "branches": {
+    "A": {
+     "seq": "AACGCCGCATC",
+     "coverage": 82
+    },
+    "C": {
+     "seq": "C",
+     "coverage": 1399
+    },
+    "T": {
+     "seq": "TA",
+     "coverage": 1221
+    }
+   },
+   "context_channels": "333332302211220300221233..............................................................................................................................",
+   "branch_channels": {
+    "A": "00121121031.........................................................................................",
+    "C": "1...................................................................................................",
+    "T": "30.................................................................................................."
+   },
+   "candidates": [
+    "A",
+    "C",
+    "T"
+   ],
+   "scores": {
+    "A": 2.918299913406372,
+    "C": 3.2331693172454834,
+    "T": 2.518347978591919
+   },
+   "choice": "C"
+  },
+  {
+   "name": "ecoli_training_junction_57",
+   "context": "GCCTGATGCGACGCTTGACGCGTCTTATCAGGCCTAC",
+   "branches": {
+    "A": {
+     "seq": "A",
+     "coverage": 671
+    },
+    "C": {
+     "seq": "CCACTGTTTTTACACCGATAATTTTTCCCCCACCTTTTTGCACTCATTCATATAAAAAATATATTTCCCCACGAAAACGATTGCTTTTTATCTTCAGATG",
+     "coverage": 93
+    },
+    "G": {
+     "seq": "G",
+     "coverage": 408
+    }
+   },
+   "context_channels": "2113203212012133201212313303102211301.................................................................................................................",
+   "branch_channels": {
+    "A": "0...................................................................................................",
+    "C": "1101323333301011203003333311111011333332101310331030300000030303331111012000012033213333303133102032",
+    "G": "2..................................................................................................."
+   },
+   "candidates": [
+    "A",
+    "C",
+    "G"
+   ],
+   "scores": {
+    "A": 2.4817464351654053,
+    "C": -1.2903764247894287,
+    "G": 2.6868693828582764
+   },
+   "choice": "G"
+  },
+  {
+   "name": "ecoli_training_junction_69",
+   "context": "CCGTAGGCCGGATAAGGCGTT",
+   "branches": {
+    "A": {
+     "seq": "AACGCCGCATC",
+     "coverage": 98
+    },
+    "C": {
+     "seq": "C",
+     "coverage": 643
+    },
+    "T": {
+     "seq": "TA",
+     "coverage": 770
+    }
+   },
+   "context_channels": "112302211220300221233.................................................................................................................................",
+   "branch_channels": {
+    "A": "00121121031.........................................................................................",
+    "C": "1...................................................................................................",
+    "T": "30.................................................................................................."
+   },
+   "candidates": [
+    "A",
+    "C",
+    "T"
+   ],
+   "scores": {
+    "A": 3.7334647178649902,
+    "C": 4.602654933929443,
+    "T": 2.147052049636841
+   },
+   "choice": "C"
+  },
+  {
+   "name": "ecoli_training_junction_77",
+   "context": "AGGGCGAGCGAAGCGAGTCATCCTGCACGACCCACCA",
+   "branches": {
+    "A": {
+     "seq": "AT",
+     "coverage": 250
+    },
+    "C": {
+     "seq": "CTAA",
+     "coverage": 169
+    },
+    "T": {
+     "seq": "TCCTGAATGATTAAGGCAGCATAATCCCGCAAGGGGTCGTTAGCTCAGTTGGTAGAGCAG",
+     "coverage": 75
+    }
+   },
+   "context_channels": "0222120212002120231031132101201110110.................................................................................................................",
+   "branch_channels": {
+    "A": "03..................................................................................................",
+    "C": "1300................................................................................................",
+    "T": "311320032033002210210300311121002222312330213102332230202102........................................"
+   },
+   "candidates": [
+    "A",
+    "C",
+    "T"
+   ],
+   "scores": {
+    "A": 2.3550353050231934,
+    "C": 2.551762104034424,
+    "T": -2.406785488128662
+   },
+   "choice": "C"
+  },
+  {
+   "name": "ecoli_training_junction_221",
+   "context": "CTGTAGGCCTGATAAGACGCG",
+   "branches": {
+    "A": {
+     "seq": "ATAAGCGTCGCATCAGGCATGCTGCTCCAGACGCCGCAACTTACTGCTGTGACGCCTGCTGAAACAGGTTTTCCCACATATCGGTCACCAGCGCCTGGTC",
+     "coverage": 83
+    },
+    "C": {
+     "seq": "C",
+     "coverage": 782
+    },
+    "G": {
+     "seq": "GTAGCGTCGCATCAGGCATCTG",
+     "coverage": 96
+    },
+    "T": {
+     "seq": "T",
+     "coverage": 340
+    }
+   },
+   "context_channels": "132302211320300201212.................................................................................................................................",
+   "branch_channels": {
+    "A": "0300212312103102210321321311020121121001330132132320121132132000102233331110103031223101102121132231",
+    "C": "1...................................................................................................",
+    "G": "2302123121031022103132..............................................................................",
+    "T": "3..................................................................................................."
+   },
+   "candidates": [
+    "A",
+    "C",
+    "G",
+    "T"
+   ],
+   "scores": {
+    "A": 8.301773071289062,
+    "C": -0.476510614156723,
+    "G": 2.6366257667541504,
+    "T": 2.8794333934783936
+   },
+   "choice": "A"
+  },
+  {
+   "name": "ecoli_training_junction_269",
+   "context": "ATGGCTCCAGATGACAAACATGATCTCATATCAGGGACTTGTTCGCACCTTCC",
+   "branches": {
+    "A": {
+     "seq": "ATAACGCTGTAGCCACCAGAACAGATATTGCGGAACGACAAAGAGAAACAGAACCAGATTGATGCATTGAGCTTTCATCCTATGAAATTAATTGCTGTTA",
+     "coverage": 86
+    },
+    "C": {
+     "seq": "CTAGAACACCACAATTTCGCTCTCTCGGTAAGGCACTGTCACAGCATTCAACAGAATGTGACTTGCCAGATTTATTAGCGCCACCAGATGTTTAACCGGG",
+     "coverage": 96
+    },
+    "G": {
+     "seq": "GGAGGCGTTATGAGCTGGCGGCCCTTTTTGTATCTGATTATTAATCCCCACCCGCTATTAAGCGCCCGGCGCGGGCATCTGCGTCTGGTGCAGGGTTGAC",
+     "coverage": 96
+    },
+    "T": {
+     "seq": "TTA",
+     "coverage": 443
+    }
+   },
+   "context_channels": "03221311020320100010320313103031022201332331210113311.................................................................................................",
+   "branch_channels": {
+    "A": "0300121323021101102001020303321220012010002020001020011020332032103320213331031130320003300332132330",
+    "C": "1302001011010033312131313122300221013231010210331001020032320133211020333033021211011020323330011222",
+    "G": "2202212330320213221221113333323031320330330031111011121303300212111221212221031321231322321022233201",
+    "T": "330................................................................................................."
+   },
+   "candidates": [
+    "A",
+    "C",
+    "G",
+    "T"
+   ],
+   "scores": {
+    "A": 0.30852943658828735,
+    "C": 2.190563440322876,
+    "G": -0.019680889323353767,
+    "T": 2.771848678588867
+   },
+   "choice": "T"
+  },
+  {
+   "name": "ecoli_training_junction_290",
+   "context": "GCGTCTTATCAGGCCTACAAA",
+   "branches": {
+    "A": {
+     "seq": "A",
+     "coverage": 171
+    },
+    "C": {
+     "seq": "C",
+     "coverage": 320
+    },
+    "G": {
+     "seq": "GGCATACCCATTACGCCTGCCCAATATACAAATAGATCGCCAGAAAGTGGCACACACTACCGCCGAGCACGAAGCCGTGCCAGATGGCATGGTTGTATGG",
+     "coverage": 86
+    },
+    "T": {
+     "seq": "TGCTCCCCGTAGGCCGGATAAG",
+     "coverage": 99
+    }
+   },
+   "context_channels": "212313303102211301000.................................................................................................................................",
+   "branch_channels": {
+    "A": "0...................................................................................................",
+    "C": "1...................................................................................................",
+    "G": "2210301110330121132111003030100030203121102000232210101013011211202101200211232110203221032233230322",
+    "T": "3213111123022112203002.............................................................................."
+   },
+   "candidates": [
+    "A",
+    "C",
+    "G",
+    "T"
+   ],
+   "scores": {
+    "A": 4.68053674697876,
+    "C": 5.360391616821289,
+    "G": -3.221165895462036,
+    "T": -2.254028558731079
+   },
+   "choice": "C"
+  },
+  {
+   "name": "ecoli_training_junction_323",
+   "context": "GCGCGTCTTATCAGGCCTACA",
+   "branches": {
+    "A": {
+     "seq": "A",
+     "coverage": 1350
+    },
+    "C": {
+     "seq": "CCGCTGTGAAGTGC",
+     "coverage": 448
+    },
+    "G": {
+     "seq": "G",
+     "coverage": 336
+    },
+    "T": {
+     "seq": "T",
+     "coverage": 190
+    }
+   },
+   "context_channels": "212123133031022113010.................................................................................................................................",
+   "branch_channels": {
+    "A": "0...................................................................................................",
+    "C": "11213232002321......................................................................................",
+    "G": "2...................................................................................................",
+    "T": "3..................................................................................................."
+   },
+   "candidates": [
+    "A",
+    "C",
+    "G",
+    "T"
+   ],
+   "scores": {
+    "A": 4.460851192474365,
+    "C": 0.031087158247828484,
+    "G": 3.564229726791382,
+    "T": 1.5248973369598389
+   },
+   "choice": "A"
+  },
+  {
+   "name": "context_21_nt",
+   "context": "TAAAAAAGCAAAGTTCACAAT",
+   "branches": {
+    "A": {
+     "seq": "ACATAAAGAGTGGCCTAAAGCTTCAATCACCAGACGTATGACGCGCTATGTGTTATCTTGGACTTAATTGCGACGCGTAATCAGACAGGTAGATCATCTC",
+     "coverage": 30
+    },
+    "G": {
+     "seq": "GGCTCCGAGCTTGCCACCAGCAAACCATTGCTGGTGCAGGTTGATGCGTAGTCTCTGAATTGTTCTTCGGGCCTTATAAGTACGGGGGGCGACGGGTGAA",
+     "coverage": 25
+    }
+   },
+   "context_channels": "300000021000233101003.................................................................................................................................",
+   "branch_channels": {
+    "A": "0103000202322113000213310031011020123032012121303232330313322013300332120121230031020102230203103131",
+    "G": "2213112021332110110210001103321322321022332032123023131320033233133122211330300230122222212012223200"
+   },
+   "candidates": [
+    "A",
+    "G"
+   ],
+   "scores": {
+    "A": -9.579896926879883,
+    "G": -8.593244552612305
+   },
+   "choice": "G"
+  },
+  {
+   "name": "branch_1_nt",
+   "context": "CGGCATAACCGGTAGGTCGAAGCCTTCACCCTGCTAGAGTAAGCCGTTAATAGTGCTCAGGTCAACCCCGATGGGTTGCGAGGAACGCGGGGCTCATCCT",
+   "branches": {
+    "C": {
+     "seq": "C",
+     "coverage": 40
+    },
+    "T": {
+     "seq": "TGCGTTTTTGATCATTACGCAGTGGTCTTGTATAACCGCTGCGACGAAAGTGGGTCTTAGGGCCCTTTGGTTGTGCGCCTCACGCTTATAAACTTTCGGT",
+     "coverage": 40
+    }
+   },
+   "context_channels": "1221030011223022312002113310111321302023002112330030232131022310011112032223321202200121222213103113..................................................",
+   "branch_channels": {
+    "C": "1...................................................................................................",
+    "T": "3212333332031033012102322313323030011213212012000232223133022211133322332321211310121330300013331223"
+   },
+   "candidates": [
+    "C",
+    "T"
+   ],
+   "scores": {
+    "C": 9.396533966064453,
+    "T": -3.5130083560943604
+   },
+   "choice": "C"
+  },
+  {
+   "name": "context_longer_than_window",
+   "context": "AGACCCTTCCGATGCGTTGGCATCTCAGCGCTCCCCGTAGCCAAGTCATTTTGCTGTAAGATCTTCATTATCCAGCCATACGAGAGAATTAGCCTAGCTTCGCTGAGGCCAGTATCTGGAATGATTCTAGCATAGCAGTGAATAGACATCAGTGAGGCAC",
+   "branches": {
+    "A": {
+     "seq": "AAGAAAAGGTATTACAGGGTGAACCTGCAAGCAGTATGATGCCCTCTTCTTTGGGCGCGGCGCCTAGTGAGAACGCTTGGTTGTAGGCGATGGTGTTGGCTGCCATTCCTGGTGCGTGAC",
+     "coverage": 10
+    },
+    "C": {
+     "seq": "CGCTTGGTACTTAAGCTCTACCGGGCTTACTTACAAACCATGAAACCGTGTGGTCAGACG",
+     "coverage": 12
+    }
+   },
+   "context_channels": "203212332210313102121311112302110023103333213230020313310330311021103012020200330211302133121320221102303132200320331302103021023200302010310232022101",
+   "branch_channels": {
+    "A": "0020000223033010222320011321002102303203211131331333222121221211302320200121332233230221203223233221",
+    "C": "121332230133002131301122213301330100011032000112323223102012........................................"
+   },
+   "candidates": [
+    "A",
+    "C"
+   ],
+   "scores": {
+    "A": 13.503727912902832,
+    "C": 1.570198655128479
+   },
+   "choice": "A"
+  },
+  {
+   "name": "context_with_n",
+   "context": "TGTGGCCGAAGGGTATAGTAGCTGTATATACAAGGTAAAACATGCGGAAGNGGTTATTGCCCGATATAGTAATTCATCACAGACTTACCAGAAAATACTT",
+   "branches": {
+    "G": {
+     "seq": "GCGGAATTTCTTGGGTAGTGTGACCAGTGTGGAATGTAACACAATTGGAGCCGGGTATATACAGCGTCGTAACGTATATTTGGATCAGCTGTGCCTATAA",
+     "coverage": 8
+    },
+    "T": {
+     "seq": "TCATGCTCCCCCAAGGCCAGTGTCCCTTCGCCTTGGCCCAGGTGCTAGTTTCCGGCCCTGTGTCTTAAGGAAAAATGCGCAAAGAGGCTTATTATCTCGA",
+     "coverage": 9
+    }
+   },
+   "context_channels": "32322112002223030230213230303010022300001032122002.2233033211120303023003310310102013301102000030133..................................................",
+   "branch_channels": {
+    "G": "2122003331332223023232011023232200323001010033220211222303030102123123001230303332203102132321130300",
+    "T": "3103213111110022110232311133121133221110223213023331122111323231330022000003212100020221330330313120"
+   },
+   "candidates": [
+    "G",
+    "T"
+   ],
+   "scores": {
+    "G": -1.2968378067016602,
+    "T": 5.604382038116455
+   },
+   "choice": "T"
+  },
+  {
+   "name": "out_degree_4",
+   "context": "CCACGGCACACCAGGTGAGGGTCAACCACATTGGTATGGCAGTAGTTCACTTGGAGTGAGTGGATAGGTCCATGGAGGTCTAATAGACGGTCAGGGTTGC",
+   "branches": {
+    "A": {
+     "seq": "ACTAGTGGGGGTCGCACAAGGAAGTGTTCACTTTGGATCAGTATAGCTGCATTAAGGAGGCATCTCTTGATTCATATCAGCTCTGACCCGGGGCCGAGAG",
+     "coverage": 5
+    },
+    "C": {
+     "seq": "CCAAAGCCAATTGGCTCTGGGTGATGACTTGAGGCTTGGACAAAGATGGTGCTATGACTGCAAATGTCCAGGCCCCAATTCCGTTACGGGCGTAGAACTC",
+     "coverage": 6
+    },
+    "G": {
+     "seq": "GGTCATCTATAGCACGTGCTAAAATTTGTGGCCGGCCGAAGTGTGTAGGGCCAAAAGGTCGGGAAATGGTCACCTGACAGTCTTTAAAAGGGTAGAGCGA",
+     "coverage": 7
+    },
+    "T": {
+     "seq": "TGAAATGAAATGCCGCAATACAGGCGAATACCATATTTGCCCGACGGTTGGTACGGTCCTCGGGCCGGCCGATAACTAGGCTAGAGACGGCCCGTGGTCA",
+     "coverage": 8
+    }
+   },
+   "context_channels": "1101221010110223202223100110103322303221023023310133220232023220302231103220223130030201223102223321..................................................",
+   "branch_channels": {
+    "A": "0130232222231210100220023233101333220310230302132103300220221031313320331030310213132011122221120202",
+    "C": "1100021100332213132223203201332022133220100020322321303201321000323110221111003311233012221230200131",
+    "G": "2231031303021012321300003332322112211200232323022211000022312220003223101132010231333000022230202120",
+    "T": "3200032000321121003010221200301103033321112012233223012231131222112211203001302213020201221112322310"
+   },
+   "candidates": [
+    "A",
+    "C",
+    "G",
+    "T"
+   ],
+   "scores": {
+    "A": -3.4373395442962646,
+    "C": -8.68478012084961,
+    "G": -12.23482894897461,
+    "T": 4.676860809326172
+   },
+   "choice": "T"
+  },
+  {
+   "name": "branch_below_min_coverage",
+   "context": "TAATCATCGTGGACGGATTACTAACTCTAAAAGACTTCCAGCGCAGCCTACACATCTGGCGGAATGTGAGTCTCGGGGGCCGCTAATTGTTGCTCTCACG",
+   "branches": {
+    "A": {
+     "seq": "ATATCTACCTCAGATTGCTCACGCTCGATCGGCAAAACGCGCGACGCGATGGAGTAGGCTCAAAGCTGACACATCGACTCAACATTTTCTTCCCGGAAAA",
+     "coverage": 5
+    },
+    "C": {
+     "seq": "CCTGAGGGCAACAATTAAGACGATCCGCAATCGAACCTTTACGGGATGATCTCGGTTCATGGGTATGAGCGGCAATCATATAATTCACCTAGGCTGGTTT",
+     "coverage": 3
+    },
+    "T": {
+     "seq": "TCTTAATAGCACGTTGCATTGGTACGTAGCACCCCATTTTAAACGCCATGTCATCACAGTCGGCATGCCGTGCGACCGTAGCTGCGTCTCCTAGCGATAC",
+     "coverage": 1
+    }
+   },
+   "context_channels": "3003103123220122033013001313000020133110212102113010103132212200323202313122222112130033233213131012..................................................",
+   "branch_channels": {
+    "A": "0303130113102033213101213120312210000121212012120322023022131000213201010312013100103333133111220000",
+    "C": "1132022210010033002012031121003120011333012220320313122331032223032021221003103030033101130221322333",
+    "T": "3133003021012332103322301230210111103333000121103231031010231221032112321201123021321231311302120301"
+   },
+   "candidates": [
+    "A",
+    "C"
+   ],
+   "scores": {
+    "A": -0.1330268383026123,
+    "C": 0.24796336889266968
+   },
+   "choice": "C"
+  },
+  {
+   "name": "single_candidate_after_filter",
+   "context": "GATTCACATCATTTAATGTGGTATAAGAATTTGGTTTTCTAAAAGCGCTGGCGCATAGCCTGAGGCTTACAACCATTGAGGGGGGGTTGTCTGTTCTCTC",
+   "branches": {
+    "A": {
+     "seq": "ACGAAGTGGGTTCACCTCCATGTGAGCAACCACTTCGGTTATACGGAAGACAATGGATAGCCCTAACGAATTTCGAAGCTGGTCACAACCCGACCTGCAA",
+     "coverage": 4
+    },
+    "G": {
+     "seq": "GGTACGAGCGTGTGGGTGAGACTCTCAGGAGCGCATCTTGCTTTATTAGACATGGTATCTATCGGCGTATCTACTCACGTTGCTACCTGCGGTTCCGATT",
+     "coverage": 1
+    }
+   },
+   "context_channels": "2033101031033300323223030020033322333313000021213221210302113202213301001103320222222233231323313131..................................................",
+   "branch_channels": {
+    "A": "0120023222331011311032320210011013312233030122002010032203021113001200333120021322310100111201132100",
+    "G": "2230120212323222320201313102202121031332133303302010322303130312212303130131012332130113212233112033"
+   },
+   "candidates": [
+    "A"
+   ],
+   "scores": {},
+   "choice": null
+  }
+ ]
+}

@@ -22,6 +22,8 @@ results/tuning_smoke/
 
 # ML artefacts
 *.onnx
+# Exported model used by the assembler (see README); checkpoints stay out.
+!models/*.onnx
 *.pt
 wandb/
 

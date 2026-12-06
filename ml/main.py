@@ -5,9 +5,9 @@ Available sub-commands:
 - ``train``    - train the Siamese CNN on junction data from the Rust pipeline.
 - ``evaluate`` - evaluate a checkpoint on a CSV file or directory and write
   metrics (JSON) and per-junction predictions (CSV).
-- ``export``   - export a checkpoint to ONNX. The Rust assembler does not
-  use the exported file. With the locked torch version the export needs the
-  ``onnxscript`` package, which is not a project dependency.
+- ``export``   - export a checkpoint to ONNX as a single-branch scorer
+  with fixed window lengths (``training/export.py``). Needs the optional
+  ``export`` dependency group (``uv sync --group export``).
 
 Example::
 
@@ -134,8 +134,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p_export.add_argument("--model_path",   required=True,         help="Path to best_model.pt checkpoint")
     p_export.add_argument("--output_onnx",  default="model.onnx",  help="Output path for the .onnx file")
-    p_export.add_argument("--context_len",  type=int, default=100, help="Dummy context length for ONNX trace")
-    p_export.add_argument("--branch_len",   type=int, default=100, help="Dummy branch length for ONNX trace")
+    p_export.add_argument("--context_len",  type=int, default=None, help="Context window; default: the checkpoint's training value")
+    p_export.add_argument("--branch_len",   type=int, default=None, help="Branch window; default: the checkpoint's training value")
     # Fallback architecture args - used only when checkpoint has no model_hparams
     p_export.add_argument("--embed_dim",    type=int, default=64,  help="(fallback) CNN embedding size")
     p_export.add_argument("--hidden_dim",   type=int, default=64,  help="(fallback) MLP hidden size")

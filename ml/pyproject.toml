@@ -35,6 +35,10 @@ notebooks = [
 ]
 cpu = ["torch>=2.0"]
 cu128 = ["torch>=2.0"]
+export = [
+    "onnxruntime>=1.32.0",
+    "onnxscript>=0.7.2",
+]
 
 [tool.uv]
 package = false
@@ -83,7 +87,6 @@ exclude = [
     "models/mv1.py",
     "tests/data/test_dataset.py",
     "training/evaluate.py",
-    "training/export.py",
     "training/metrics.py",
     "training/trainer.py",
     "training/train.py",
