@@ -12,7 +12,7 @@ import torch
 from data.dataset import one_hot
 from models.mv1 import Mv1JunctionModel
 from training.export import BranchScorer, export_scorer, load_model
-from training.golden import candidates, channels
+from training.golden import candidates, channels, md5
 
 GOLDEN = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "mv1_golden.json"
 
@@ -140,3 +140,10 @@ def test_exported_scorer_matches_pytorch(tmp_path: Path, variant: dict) -> None:
         with torch.no_grad():
             expected = BranchScorer(model)(context, branch).numpy()
         assert abs(got - expected).max() < 1e-4
+
+
+def test_golden_fixture_matches_committed_model() -> None:
+    """The fixture was built from the committed ONNX file (Rust tests use both)."""
+    meta = json.loads(GOLDEN.read_text())["meta"]
+    onnx = GOLDEN.parents[2] / "models" / "mv1_group_a_farthest.onnx"
+    assert md5(onnx) == meta["onnx_md5"]

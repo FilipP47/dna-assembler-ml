@@ -500,16 +500,31 @@ mod tests {
     /// One instance of every resolver; the oracle labels against `genome`.
     fn all_resolvers(genome: &str) -> Vec<Box<dyn BranchResolver>> {
         let cfg = TrainingDataConfig::default();
-        vec![
+        #[allow(unused_mut)]
+        let mut resolvers: Vec<Box<dyn BranchResolver>> = vec![
             Box::new(CutResolver),
             Box::new(MaxCoverageResolver::new(&cfg)),
             Box::new(OracleResolver::new(genome.to_string(), &cfg)),
-        ]
+        ];
+        #[cfg(feature = "ml")]
+        {
+            let model = concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/models/mv1_group_a_farthest.onnx"
+            );
+            let model = crate::pipeline::model_resolver::ModelResolver::new(
+                std::path::Path::new(model),
+                &cfg,
+            )
+            .unwrap();
+            resolvers.push(Box::new(model));
+        }
+        resolvers
     }
 
     #[test]
     fn every_edge_is_in_exactly_one_contig_for_every_resolver() {
-        let mut joined = [false; 3];
+        let mut joined = vec![false; all_resolvers("").len()];
         for genome in [genome_with_repeats()] {
             let graph = DeBruijnGraph::build(&tiled_reads(&genome), K).unwrap();
             let mut cut_count = 0;
@@ -535,8 +550,10 @@ mod tests {
                 joined[i] |= contigs.len() < cut_count;
             }
         }
-        // Otherwise the check above would not cover a taken branch.
-        assert_eq!(joined, [false, true, true]);
+        // Otherwise the check above would not cover a taken branch: cut
+        // never joins, every other resolver (model included) does.
+        assert!(!joined[0]);
+        assert!(joined[1..].iter().all(|&j| j), "{joined:?}");
     }
 
     #[test]
@@ -553,7 +570,7 @@ mod tests {
                 .map(|c| c.sequence)
                 .collect()
         };
-        for i in 0..3 {
+        for i in 0..all_resolvers(&genome).len() {
             let first = run(i);
             for _ in 0..5 {
                 assert_eq!(run(i), first, "resolver {i}");
