@@ -49,7 +49,6 @@ pub struct TrainingDataGenerator {
     reference: String,
     writer: BufWriter<File>,
     stats: GeneratorStats,
-    graph_ptr: *const DeBruijnGraph,
     k: usize,
 }
 
@@ -88,7 +87,8 @@ impl TrainingDataGenerator {
     /// - `cfg` - feature-extraction parameters
     /// - `reference` - full reference genome string (used for ground-truth lookup)
     /// - `output_path` - CSV destination; parent directories are created if needed
-    /// - `graph` - the de Bruijn graph (borrowed for the lifetime of traversal)
+    /// - `graph` - the de Bruijn graph; only its `k` is stored, the graph itself is
+    ///   passed to every `analyze` call
     pub fn new(
         cfg: TrainingDataConfig,
         reference: String,
@@ -122,7 +122,6 @@ impl TrainingDataGenerator {
             reference,
             writer,
             stats: GeneratorStats::default(),
-            graph_ptr: graph as *const DeBruijnGraph,
             k: graph.k,
         })
     }
@@ -242,12 +241,9 @@ impl TrainingDataGenerator {
 impl crate::pipeline::analysis::JunctionAnalyzer for TrainingDataGenerator {
     fn analyze(
         &mut self,
+        graph: &DeBruijnGraph,
         ctx: &crate::pipeline::analysis::JunctionContext,
     ) -> crate::pipeline::analysis::JunctionFeatures {
-        // SAFETY: graph_ptr was set from a live reference in `new` and the graph
-        // outlives this generator - the caller holds both for the same traversal.
-        let graph = unsafe { &*self.graph_ptr };
-
         let _ = self.record_junction(
             graph,
             &ctx.node_id,
@@ -411,7 +407,9 @@ mod tests {
         let mut analyzer: Option<Box<dyn JunctionAnalyzer>> = Some(Box::new(gen));
 
         // Full traversal, so the context comes from the assembler's contig.
-        graph.traverse(&mut analyzer);
+        graph
+            .traverse(&mut analyzer, &mut crate::pipeline::resolver::CutResolver)
+            .unwrap();
         drop(analyzer); // flushes the BufWriter
 
         let rows = read_rows(&path);

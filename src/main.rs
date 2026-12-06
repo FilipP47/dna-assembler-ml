@@ -11,13 +11,14 @@
 //!                         overridable per run via --train-data-dir)
 
 use anyhow::Result;
-use clap::{Args, Parser, Subcommand};
+use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::path::{Path, PathBuf};
 
 use dna_assembler::{
-    reader_for_path, AnalysisOptions, AssemblerConfig, DeBruijnGraph, FastaReader, FastaWriter,
-    JunctionAnalyzer, MlDataCollector, RandomReadSimulator, ReadParser, ReadSimulator, ReadWriter,
-    SimpleAssembler, SimulatorConfig, TrainingDataConfig, TrainingDataGenerator,
+    reader_for_path, AnalysisOptions, AssemblerConfig, BranchResolver, CutResolver, DeBruijnGraph,
+    FastaReader, FastaWriter, JunctionAnalyzer, MaxCoverageResolver, MlDataCollector,
+    OracleResolver, RandomReadSimulator, ReadParser, ReadSimulator, ReadWriter, SimpleAssembler,
+    SimulatorConfig, TrainingDataConfig, TrainingDataGenerator,
 };
 
 /// Default directory for training CSVs, shared across all genomes unless
@@ -37,6 +38,44 @@ struct Cli {
     command: Commands,
 }
 
+/// What the assembler does at a junction (`--resolver`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum ResolverArg {
+    /// Cut the contig at every junction (classic assembler, baseline).
+    Cut,
+    /// Follow the branch with the highest coverage; cut on a tie.
+    Maxcov,
+    /// Follow the branch the reference labels as correct; needs the reference.
+    Oracle,
+}
+
+/// Build the resolver selected on the command line.
+///
+/// `reference` is the reference genome sequence; it is required by `oracle`
+/// only, and its absence is reported as an error.
+fn make_resolver(arg: ResolverArg, reference: Option<String>) -> Result<Box<dyn BranchResolver>> {
+    let cfg = TrainingDataConfig::default();
+    Ok(match arg {
+        ResolverArg::Cut => Box::new(CutResolver),
+        ResolverArg::Maxcov => Box::new(MaxCoverageResolver::new(&cfg)),
+        ResolverArg::Oracle => {
+            let Some(reference) = reference else {
+                anyhow::bail!(
+                    "--resolver oracle wymaga genomu referencyjnego: podaj --reference \
+                     (wyrocznia bierze z niego poprawna galaz w kazdym junctionie)."
+                );
+            };
+            Box::new(OracleResolver::new(reference, &cfg))
+        }
+    })
+}
+
+/// Load a reference FASTA as one sequence string.
+fn load_reference_string(path: &Path) -> Result<String> {
+    String::from_utf8(load_reference(path)?)
+        .map_err(|_| anyhow::anyhow!("Reference sequence is not valid UTF-8"))
+}
+
 /// Grouped, named arguments for `cmd_pipeline`.
 ///
 /// `Commands::Pipeline` has two `PathBuf` fields (`results_dir`,
@@ -52,6 +91,7 @@ struct PipelineArgs {
     save_reads: bool,
     gen_train_data: bool,
     train_data_dir: PathBuf,
+    resolver: ResolverArg,
 }
 
 /// Shared simulation arguments reused by `simulate` and `pipeline`.
@@ -104,6 +144,15 @@ enum Commands {
         /// Enable junction analysis and write junctions.csv
         #[arg(long)]
         analyze: bool,
+
+        /// What to do at a junction: cut, follow the max-coverage branch, or
+        /// follow the branch labeled by the reference (oracle)
+        #[arg(long, value_enum, default_value = "cut")]
+        resolver: ResolverArg,
+
+        /// Reference genome FASTA; used only by --resolver oracle
+        #[arg(long)]
+        reference: Option<PathBuf>,
     },
 
     /// Run simulate then assemble in a single step.
@@ -134,6 +183,12 @@ enum Commands {
         /// Directory for the generated training CSV (requires --gen-train-data)
         #[arg(long, default_value = TRAINING_DATA_DIR, requires = "gen_train_data")]
         train_data_dir: PathBuf,
+
+        /// What to do at a junction: cut, follow the max-coverage branch, or
+        /// follow the branch labeled by the reference (oracle); training data
+        /// can only be generated with cut
+        #[arg(long, value_enum, default_value = "cut")]
+        resolver: ResolverArg,
     },
 }
 
@@ -148,6 +203,8 @@ fn main() -> Result<()> {
             k,
             results_dir,
             analyze,
+            resolver,
+            reference,
         } => {
             let mut builder = AssemblerConfig::builder()
                 .input(input)
@@ -156,7 +213,14 @@ fn main() -> Result<()> {
             if analyze {
                 builder = builder.analysis(AnalysisOptions::all());
             }
-            cmd_assemble(builder.build()?)
+            // Only the oracle reads the reference; load it before the reads so
+            // a missing --reference fails fast.
+            let reference = match (resolver, reference) {
+                (ResolverArg::Oracle, Some(path)) => Some(load_reference_string(&path)?),
+                _ => None,
+            };
+            let mut resolver = make_resolver(resolver, reference)?;
+            cmd_assemble(builder.build()?, resolver.as_mut())
         }
 
         Commands::Pipeline {
@@ -167,6 +231,7 @@ fn main() -> Result<()> {
             save_reads,
             gen_train_data,
             train_data_dir,
+            resolver,
         } => cmd_pipeline(
             sim,
             PipelineArgs {
@@ -176,6 +241,7 @@ fn main() -> Result<()> {
                 save_reads,
                 gen_train_data,
                 train_data_dir,
+                resolver,
             },
         ),
     }
@@ -210,7 +276,7 @@ fn cmd_simulate(sim: SimArgs, output: PathBuf) -> Result<()> {
 }
 
 /// Load reads, build the de Bruijn graph, traverse it, and write contigs.
-fn cmd_assemble(cfg: AssemblerConfig) -> Result<()> {
+fn cmd_assemble(cfg: AssemblerConfig, resolver: &mut dyn BranchResolver) -> Result<()> {
     println!("Loading reads: {}", cfg.input_path.display());
     let reads = reader_for_path(&cfg.input_path)?.parse(&cfg.input_path)?;
     println!("Reads loaded: {}", reads.len());
@@ -222,7 +288,7 @@ fn cmd_assemble(cfg: AssemblerConfig) -> Result<()> {
         .analysis
         .map(|opts| Box::new(MlDataCollector::new(opts)) as Box<dyn JunctionAnalyzer>);
 
-    SimpleAssembler.run(&graph, &cfg.output_dir, &mut analyzer)?;
+    SimpleAssembler.run(&graph, &cfg.output_dir, &mut analyzer, resolver)?;
     Ok(())
 }
 
@@ -240,7 +306,16 @@ fn cmd_pipeline(sim: SimArgs, args: PipelineArgs) -> Result<()> {
         save_reads,
         gen_train_data,
         train_data_dir,
+        resolver,
     } = args;
+
+    if gen_train_data && resolver != ResolverArg::Cut {
+        anyhow::bail!(
+            "--gen-train-data dziala tylko z --resolver cut. Przy laczeniu kontigow w \
+             junctionach konteksty bylyby dluzsze niz w danych, na ktorych trenowano model, \
+             wiec CSV nie bylby z nimi zgodny."
+        );
+    }
 
     println!("=== STEP 1: Simulate ===");
     let ref_seq = load_reference(&sim.reference)?;
@@ -265,9 +340,12 @@ fn cmd_pipeline(sim: SimArgs, args: PipelineArgs) -> Result<()> {
     println!("Building de Bruijn graph (k={})…", k);
     let graph = DeBruijnGraph::build(&reads, k)?;
 
+    let ref_str = String::from_utf8(ref_seq)
+        .map_err(|_| anyhow::anyhow!("Reference sequence is not valid UTF-8"))?;
+    let oracle_ref = (resolver == ResolverArg::Oracle).then(|| ref_str.clone());
+    let mut branch_resolver = make_resolver(resolver, oracle_ref)?;
+
     let mut analyzer: Option<Box<dyn JunctionAnalyzer>> = if gen_train_data {
-        let ref_str = String::from_utf8(ref_seq)
-            .map_err(|_| anyhow::anyhow!("Reference sequence is not valid UTF-8"))?;
         let ref_stem = sim
             .reference
             .file_stem()
@@ -287,7 +365,12 @@ fn cmd_pipeline(sim: SimArgs, args: PipelineArgs) -> Result<()> {
         None
     };
 
-    SimpleAssembler.run(&graph, &results_dir, &mut analyzer)?;
+    SimpleAssembler.run(
+        &graph,
+        &results_dir,
+        &mut analyzer,
+        branch_resolver.as_mut(),
+    )?;
 
     if gen_train_data && graph.junction_count() == 0 {
         anyhow::bail!(

@@ -11,13 +11,15 @@
 //!             convergence points). For each unvisited outgoing edge, walk
 //!             forward appending the last base of each k-mer until:
 //!               - dead end   (out_degree == 0) -> end of contig
-//!               - junction   (out_degree  > 1) -> cut contig here
+//!               - junction   (out_degree  > 1) -> ask the branch resolver;
+//!                 continue along the chosen branch or cut contig here
 //!               - cycle      (edge already visited)
-//!   Splits - A junction where a contig was cut goes into a FIFO queue.
+//!   Splits - Every junction a contig reaches goes into a FIFO queue.
 //!             After pass 1 every queued junction starts one contig per
 //!             unvisited outgoing edge (in base order A, C, G, T), so each
-//!             branch is walked from its first edge. Junctions reached while
-//!             draining the queue are appended to it.
+//!             branch is walked from its first edge; a branch already taken
+//!             by the resolver is visited and skipped. Junctions reached
+//!             while draining the queue are appended to it.
 //!   Pass 2 - Pick up any edges still unvisited (pure cycles); junctions
 //!             cut there are drained the same way.
 //!
@@ -33,7 +35,17 @@ use crate::{
     core::kmer::{KmerKey, NodeId, INDEX_TO_BASE},
     infra::io::DnaRead,
     pipeline::analysis::{features::JunctionContext, traits::JunctionAnalyzer},
+    pipeline::resolver::BranchResolver,
 };
+
+/// Mutable state of one traversal, shared by the walk helpers.
+struct TraversalState<'a> {
+    visited: HashSet<KmerKey>,
+    splits: VecDeque<NodeId>,
+    contigs: Vec<Contig>,
+    analyzer: &'a mut Option<Box<dyn JunctionAnalyzer>>,
+    resolver: &'a mut dyn BranchResolver,
+}
 
 /// The de Bruijn graph: a directed multigraph where nodes are (k-1)-mers
 /// and edges are k-mers, weighted by sequencing coverage.
@@ -141,11 +153,24 @@ impl DeBruijnGraph {
     /// Extract all contigs via greedy Eulerian traversal.
     ///
     /// `analyzer` is called at every junction when `Some`; pass `None` to skip
-    /// analysis entirely (no overhead).
-    pub fn traverse(&self, analyzer: &mut Option<Box<dyn JunctionAnalyzer>>) -> Vec<Contig> {
-        let mut visited: HashSet<KmerKey> = HashSet::new();
-        let mut contigs: Vec<Contig> = Vec::new();
-        let mut splits: VecDeque<NodeId> = VecDeque::new();
+    /// analysis entirely (no overhead). `resolver` then decides whether the
+    /// contig continues along one branch or is cut; `CutResolver` gives the
+    /// classic cut-at-every-junction assembly.
+    ///
+    /// # Errors
+    /// Returns the first error reported by `resolver`.
+    pub fn traverse(
+        &self,
+        analyzer: &mut Option<Box<dyn JunctionAnalyzer>>,
+        resolver: &mut dyn BranchResolver,
+    ) -> Result<Vec<Contig>> {
+        let mut st = TraversalState {
+            visited: HashSet::new(),
+            splits: VecDeque::new(),
+            contigs: Vec::new(),
+            analyzer,
+            resolver,
+        };
 
         // Pass 1: start from sources (in_degree == 0) and convergence points
         // (in_degree > 1). A split node with in_degree == 1 is not a start;
@@ -159,90 +184,73 @@ impl DeBruijnGraph {
         start_ids.sort_unstable();
 
         for node_id in &start_ids {
-            self.extract_from_node(node_id, &mut visited, &mut splits, analyzer, &mut contigs);
+            self.extract_from_node(node_id, &mut st)?;
         }
 
-        // Branches after every junction cut in pass 1.
-        self.drain_splits(&mut visited, &mut splits, analyzer, &mut contigs);
+        // Branches after every junction reached in pass 1.
+        self.drain_splits(&mut st)?;
 
         // Pass 2: pick up any remaining edges (pure cycles).
         let mut remaining: Vec<(KmerKey, NodeId)> = self
             .edges
             .iter()
-            .filter(|(k, _)| !visited.contains(k))
+            .filter(|(k, _)| !st.visited.contains(k))
             .map(|(k, e)| (k.clone(), e.from.clone()))
             .collect();
         remaining.sort_unstable_by(|a, b| a.0.cmp(&b.0));
 
         for (edge_key, from_id) in remaining {
-            if !visited.contains(&edge_key) {
-                let id = contigs.len();
-                if let Some(c) =
-                    self.extract_contig(&from_id, edge_key, &mut visited, &mut splits, analyzer, id)
-                {
-                    contigs.push(c);
+            if !st.visited.contains(&edge_key) {
+                if let Some(c) = self.extract_contig(&from_id, edge_key, &mut st)? {
+                    st.contigs.push(c);
                 }
-                self.drain_splits(&mut visited, &mut splits, analyzer, &mut contigs);
+                self.drain_splits(&mut st)?;
             }
         }
 
-        contigs
+        Ok(st.contigs)
     }
 
     /// Start one contig from `node_id` along each unvisited outgoing edge,
     /// in base order (A, C, G, T).
-    fn extract_from_node(
-        &self,
-        node_id: &NodeId,
-        visited: &mut HashSet<KmerKey>,
-        splits: &mut VecDeque<NodeId>,
-        analyzer: &mut Option<Box<dyn JunctionAnalyzer>>,
-        contigs: &mut Vec<Contig>,
-    ) {
+    fn extract_from_node(&self, node_id: &NodeId, st: &mut TraversalState) -> Result<()> {
         let node = match self.nodes.get(node_id) {
             Some(n) => n,
-            None => return,
+            None => return Ok(()),
         };
         for edge_key in node.out_edges.iter().flatten() {
-            if !visited.contains(edge_key) {
-                let id = contigs.len();
-                if let Some(c) =
-                    self.extract_contig(node_id, edge_key.clone(), visited, splits, analyzer, id)
-                {
-                    contigs.push(c);
+            if !st.visited.contains(edge_key) {
+                if let Some(c) = self.extract_contig(node_id, edge_key.clone(), st)? {
+                    st.contigs.push(c);
                 }
             }
         }
+        Ok(())
     }
 
     /// Start contigs from queued junctions in FIFO order until the queue is
     /// empty, including junctions queued while draining.
-    fn drain_splits(
-        &self,
-        visited: &mut HashSet<KmerKey>,
-        splits: &mut VecDeque<NodeId>,
-        analyzer: &mut Option<Box<dyn JunctionAnalyzer>>,
-        contigs: &mut Vec<Contig>,
-    ) {
-        while let Some(node_id) = splits.pop_front() {
-            self.extract_from_node(&node_id, visited, splits, analyzer, contigs);
+    fn drain_splits(&self, st: &mut TraversalState) -> Result<()> {
+        while let Some(node_id) = st.splits.pop_front() {
+            self.extract_from_node(&node_id, st)?;
         }
+        Ok(())
     }
 
     /// Walk an unambiguous path starting from `start_node_id` via `first_edge`
-    /// until a dead end, a junction, or a revisited edge is reached.
+    /// until a dead end, a revisited edge, or a junction where the resolver
+    /// cuts is reached.
     ///
-    /// A junction that ends the contig is appended to `splits`.
+    /// Every junction the walk reaches is appended to `st.splits`, so its
+    /// other branches are started later. The returned contig gets id
+    /// `st.contigs.len()`.
     fn extract_contig(
         &self,
         start_node_id: &NodeId,
         first_edge: KmerKey,
-        visited: &mut HashSet<KmerKey>,
-        splits: &mut VecDeque<NodeId>,
-        analyzer: &mut Option<Box<dyn JunctionAnalyzer>>,
-        id: usize,
-    ) -> Option<Contig> {
-        let _node_len = self.k - 1;
+        st: &mut TraversalState,
+    ) -> Result<Option<Contig>> {
+        let id = st.contigs.len();
 
         let mut sequence = start_node_id.decode();
         let mut total_coverage: u64 = 0;
@@ -252,13 +260,13 @@ impl DeBruijnGraph {
 
         loop {
             // Cycle guard: stop if this edge was already visited in a previous contig.
-            if visited.contains(&current_edge) {
+            if st.visited.contains(&current_edge) {
                 break;
             }
 
-            let (to_node_id, coverage) = {
-                let edge = self.edges.get(&current_edge)?;
-                (edge.to.clone(), edge.coverage)
+            let (to_node_id, coverage) = match self.edges.get(&current_edge) {
+                Some(edge) => (edge.to.clone(), edge.coverage),
+                None => return Ok(None),
             };
 
             let last_char = INDEX_TO_BASE[current_edge.last_base_idx()];
@@ -266,7 +274,7 @@ impl DeBruijnGraph {
             total_coverage += u64::from(coverage);
             edge_count += 1;
 
-            visited.insert(current_edge);
+            st.visited.insert(current_edge);
 
             let (out_degree, in_degree, branch_coverage, next_edge) = {
                 let next_node = match self.nodes.get(&to_node_id) {
@@ -298,7 +306,7 @@ impl DeBruijnGraph {
                 },
 
                 _ => {
-                    if let Some(ref mut a) = analyzer {
+                    if let Some(ref mut a) = st.analyzer {
                         let ctx = JunctionContext::new(
                             to_node_id.clone(),
                             edge_count,
@@ -308,26 +316,37 @@ impl DeBruijnGraph {
                             sequence.clone(),
                             id,
                         );
-                        a.analyze(&ctx);
+                        a.analyze(self, &ctx);
                     }
-                    splits.push_back(to_node_id);
-                    break;
+                    st.splits.push_back(to_node_id.clone());
+                    let chosen = st
+                        .resolver
+                        .choose(self, &to_node_id, &sequence)?
+                        .and_then(|i| self.nodes.get(&to_node_id)?.out_edges.get(i)?.clone());
+                    match chosen {
+                        // An already visited choice ends the contig at the
+                        // cycle guard above.
+                        Some(key) => current_edge = key,
+                        None => break,
+                    }
                 }
             }
         }
 
         if edge_count == 0 {
-            return None;
+            return Ok(None);
         }
 
         let avg_coverage = total_coverage as f64 / edge_count as f64;
-        Some(Contig::new(id, sequence, avg_coverage, edge_count))
+        Ok(Some(Contig::new(id, sequence, avg_coverage, edge_count)))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pipeline::resolver::{CutResolver, MaxCoverageResolver, OracleResolver};
+    use crate::pipeline::training_data::TrainingDataConfig;
     use rand::{rngs::StdRng, Rng, SeedableRng};
 
     const K: usize = 21;
@@ -366,7 +385,8 @@ mod tests {
     fn assemble(reads: &[DnaRead]) -> Vec<(usize, String)> {
         let graph = DeBruijnGraph::build(reads, K).unwrap();
         graph
-            .traverse(&mut None)
+            .traverse(&mut None, &mut CutResolver)
+            .unwrap()
             .into_iter()
             .map(|c| (c.id, c.sequence))
             .collect()
@@ -406,7 +426,8 @@ mod tests {
         );
 
         let mut contigs: Vec<String> = graph
-            .traverse(&mut None)
+            .traverse(&mut None, &mut CutResolver)
+            .unwrap()
             .into_iter()
             .map(|c| c.sequence)
             .collect();
@@ -421,5 +442,86 @@ mod tests {
         ];
         expected.sort();
         assert_eq!(contigs, expected);
+    }
+
+    /// One instance of every resolver; the oracle labels against `genome`.
+    fn all_resolvers(genome: &str) -> Vec<Box<dyn BranchResolver>> {
+        let cfg = TrainingDataConfig::default();
+        vec![
+            Box::new(CutResolver),
+            Box::new(MaxCoverageResolver::new(&cfg)),
+            Box::new(OracleResolver::new(genome.to_string(), &cfg)),
+        ]
+    }
+
+    /// Like `genome_with_repeats`, but the genome starts with `AAAAA` and the
+    /// repeat with `T`, so the source sorts before the repeat's merge node and
+    /// pass 1 enters the first repeat copy from its flank (where the oracle
+    /// can resolve it).
+    fn genome_entered_from_flank() -> String {
+        let mut rng = StdRng::seed_from_u64(7);
+        let repeat = format!("T{}", random_seq(&mut rng, 59));
+        let mut genome = String::from("AAAAA");
+        for _ in 0..3 {
+            genome.push_str(&random_seq(&mut rng, 400));
+            genome.push_str(&repeat);
+        }
+        genome.push_str(&random_seq(&mut rng, 400));
+        genome
+    }
+
+    #[test]
+    fn every_edge_is_in_exactly_one_contig_for_every_resolver() {
+        // maxcov joins in the first genome, the oracle in the second.
+        let mut joined = [false; 3];
+        for genome in [genome_with_repeats(), genome_entered_from_flank()] {
+            let graph = DeBruijnGraph::build(&tiled_reads(&genome), K).unwrap();
+            let mut cut_count = 0;
+            for (i, mut resolver) in all_resolvers(&genome).into_iter().enumerate() {
+                let contigs = graph.traverse(&mut None, resolver.as_mut()).unwrap();
+                let mut seen: HashSet<KmerKey> = HashSet::new();
+                for c in &contigs {
+                    for kmer in c.sequence.as_bytes().windows(K) {
+                        // A branch taken by the resolver must not be walked
+                        // again from the split queue.
+                        assert!(
+                            seen.insert(KmerKey::encode(kmer)),
+                            "{}: edge {} taken twice",
+                            resolver.name(),
+                            String::from_utf8_lossy(kmer)
+                        );
+                    }
+                }
+                assert_eq!(seen.len(), graph.edge_count(), "{}", resolver.name());
+                if i == 0 {
+                    cut_count = contigs.len();
+                }
+                joined[i] |= contigs.len() < cut_count;
+            }
+        }
+        // Otherwise the check above would not cover a taken branch.
+        assert_eq!(joined, [false, true, true]);
+    }
+
+    #[test]
+    fn every_resolver_is_deterministic_across_graph_builds() {
+        let genome = genome_with_repeats();
+        let reads = tiled_reads(&genome);
+        let run = |i: usize| -> Vec<String> {
+            let graph = DeBruijnGraph::build(&reads, K).unwrap();
+            let mut resolver = all_resolvers(&genome).remove(i);
+            graph
+                .traverse(&mut None, resolver.as_mut())
+                .unwrap()
+                .into_iter()
+                .map(|c| c.sequence)
+                .collect()
+        };
+        for i in 0..3 {
+            let first = run(i);
+            for _ in 0..5 {
+                assert_eq!(run(i), first, "resolver {i}");
+            }
+        }
     }
 }

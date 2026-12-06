@@ -5,6 +5,8 @@
 //!   with at least 2 branches of coverage >= 2.
 //! - REQ027: `--gen-train-data` fails on a graph without junctions.
 //! - REQ019: two runs with the same inputs write identical contigs and CSV.
+//! - REQ047: `--resolver maxcov|oracle` runs and is repeatable.
+//! - REQ048: `--gen-train-data` needs `--resolver cut`; `oracle` needs a reference.
 
 use assert_cmd::cargo::cargo_bin_cmd;
 use rand::{rngs::StdRng, Rng, SeedableRng};
@@ -181,4 +183,102 @@ fn pipeline_output_is_identical_across_runs() {
         contigs(b.path()),
         "contigs.fasta differs"
     );
+}
+
+/// Run `pipeline` without training data and return contigs.fasta.
+fn pipeline_contigs(dir: &Path, resolver: &str) -> String {
+    let fasta = dir.join("synthetic.fna");
+    write_fasta(&fasta, &genome_with_repeats());
+    let results = dir.join("results");
+    cargo_bin_cmd!("dna-assembler")
+        .arg("pipeline")
+        .arg("--reference")
+        .arg(&fasta)
+        .args(["--k", "21", "--coverage", "30", "--resolver", resolver])
+        .arg("--results-dir")
+        .arg(&results)
+        .assert()
+        .success();
+    fs::read_to_string(results.join("contigs.fasta")).unwrap()
+}
+
+#[test]
+fn joining_resolvers_are_repeatable() {
+    for resolver in ["maxcov", "oracle"] {
+        let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let first = pipeline_contigs(a.path(), resolver);
+        assert!(
+            first.starts_with('>'),
+            "{resolver}: contigs.fasta is not FASTA"
+        );
+        assert_eq!(first, pipeline_contigs(b.path(), resolver), "{resolver}");
+    }
+}
+
+#[test]
+fn gen_train_data_requires_cut_resolver() {
+    let dir = tempfile::tempdir().unwrap();
+    let fasta = dir.path().join("synthetic.fna");
+    write_fasta(&fasta, &genome_with_repeats());
+
+    for resolver in ["maxcov", "oracle"] {
+        let output = cargo_bin_cmd!("dna-assembler")
+            .arg("pipeline")
+            .arg("--reference")
+            .arg(&fasta)
+            .args(["--k", "21", "--gen-train-data", "--resolver", resolver])
+            .arg("--results-dir")
+            .arg(dir.path().join("results"))
+            .arg("--train-data-dir")
+            .arg(dir.path().join("train"))
+            .assert()
+            .failure()
+            .get_output()
+            .clone();
+
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains("--resolver cut"), "stderr: {stderr}");
+        assert!(stderr.contains("konteksty"), "stderr: {stderr}");
+        assert!(!stderr.contains("panicked"), "stderr: {stderr}");
+        assert!(
+            !dir.path().join("train").exists(),
+            "CSV written despite the error"
+        );
+    }
+}
+
+#[test]
+fn oracle_without_reference_fails_cleanly() {
+    let dir = tempfile::tempdir().unwrap();
+    let reads = dir.path().join("reads.fasta");
+    write_fasta(&reads, &genome_with_repeats());
+
+    let output = cargo_bin_cmd!("dna-assembler")
+        .arg("assemble")
+        .arg("--input")
+        .arg(&reads)
+        .args(["--k", "21", "--resolver", "oracle"])
+        .arg("--results-dir")
+        .arg(dir.path().join("results"))
+        .assert()
+        .failure()
+        .get_output()
+        .clone();
+
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("--reference"), "stderr: {stderr}");
+    assert!(!stderr.contains("panicked"), "stderr: {stderr}");
+
+    // With the reference the same command succeeds.
+    cargo_bin_cmd!("dna-assembler")
+        .arg("assemble")
+        .arg("--input")
+        .arg(&reads)
+        .args(["--k", "21", "--resolver", "oracle"])
+        .arg("--reference")
+        .arg(&reads)
+        .arg("--results-dir")
+        .arg(dir.path().join("results"))
+        .assert()
+        .success();
 }

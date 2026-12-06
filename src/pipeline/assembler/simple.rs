@@ -9,22 +9,26 @@ use super::traits::Assembler;
 use crate::core::contig::{Contig, ContigStats};
 use crate::core::graph::DeBruijnGraph;
 use crate::pipeline::analysis::JunctionAnalyzer;
+use crate::pipeline::resolver::BranchResolver;
 
-/// A greedy assembler that cuts contigs at every junction (out-degree > 1).
+/// A greedy assembler; at every junction (out-degree > 1) a `BranchResolver`
+/// decides whether the contig continues along one branch or is cut.
 pub struct SimpleAssembler;
 
 impl Assembler for SimpleAssembler {
     fn name(&self) -> &'static str {
-        "SimpleAssembler (cut-at-junction)"
+        "SimpleAssembler (greedy, resolver at junctions)"
     }
 
     fn assemble(
         &self,
         graph: &DeBruijnGraph,
         analyzer: &mut Option<Box<dyn JunctionAnalyzer>>,
+        resolver: &mut dyn BranchResolver,
     ) -> Result<Vec<Contig>> {
         graph.print_stats();
-        Ok(graph.traverse(analyzer))
+        println!("Branch resolver: {}", resolver.name());
+        graph.traverse(analyzer, resolver)
     }
 }
 
@@ -36,8 +40,9 @@ impl SimpleAssembler {
         graph: &DeBruijnGraph,
         output_dir: &Path,
         analyzer: &mut Option<Box<dyn JunctionAnalyzer>>,
+        resolver: &mut dyn BranchResolver,
     ) -> Result<Vec<Contig>> {
-        let contigs = self.assemble(graph, analyzer)?;
+        let contigs = self.assemble(graph, analyzer, resolver)?;
 
         fs::create_dir_all(output_dir)
             .with_context(|| format!("Cannot create: {}", output_dir.display()))?;

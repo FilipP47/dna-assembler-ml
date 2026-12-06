@@ -9,5 +9,6 @@ pub use infra::io::{reader_for_path, FastaReader, FastaWriter, ReadParser, ReadW
 pub use pipeline::analysis::traits::JunctionAnalyzer;
 pub use pipeline::analysis::{AnalysisOptions, MlDataCollector};
 pub use pipeline::assembler::SimpleAssembler;
+pub use pipeline::resolver::{BranchResolver, CutResolver, MaxCoverageResolver, OracleResolver};
 pub use pipeline::simulator::{RandomReadSimulator, ReadSimulator};
 pub use pipeline::training_data::{GeneratorStats, TrainingDataConfig, TrainingDataGenerator};

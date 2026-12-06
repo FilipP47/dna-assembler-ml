@@ -1,0 +1,343 @@
+//! Branch resolvers: decide at a junction whether the current contig
+//! continues along one outgoing branch or is cut.
+//!
+//! The traversal calls `BranchResolver::choose` at every node with
+//! `out_degree >= 2`, after the junction analyzer. Returning `Some(base_idx)`
+//! continues the contig along `out_edges[base_idx]`; the junction still goes
+//! to the split queue, so the other branches become contigs of their own.
+//! Returning `None` cuts the contig, as the classic assembler does.
+//!
+//! Resolvers only consider branches that pass the same coverage filter as
+//! the training data (`min_branch_coverage`); with fewer than two such
+//! branches every resolver cuts.
+
+use anyhow::Result;
+
+use super::junction_features::{covered_branches, Branch};
+use super::training_data::{find_ground_truth, GroundTruth, TrainingDataConfig};
+use crate::core::graph::DeBruijnGraph;
+use crate::core::kmer::{NodeId, INDEX_TO_BASE};
+
+/// Strategy interface for choosing a branch at a junction.
+pub trait BranchResolver {
+    /// Short name for logs and CLI output.
+    fn name(&self) -> &'static str;
+
+    /// Pick the branch that continues the current contig.
+    ///
+    /// # Arguments
+    /// - `graph` - the graph being traversed
+    /// - `node_id` - the junction node (out_degree >= 2)
+    /// - `context` - the contig assembled so far; it ends with the junction's
+    ///   (k-1)-mer
+    ///
+    /// # Returns
+    /// `Some(base_idx)` (0-3 for A/C/G/T, an index into the node's
+    /// `out_edges`) to continue, `None` to cut the contig here.
+    fn choose(
+        &mut self,
+        graph: &DeBruijnGraph,
+        node_id: &NodeId,
+        context: &str,
+    ) -> Result<Option<usize>>;
+}
+
+/// Branches of `node_id` that pass the coverage filter, or `None` when fewer
+/// than two do (not a junction in the sense of the training data).
+fn candidate_branches(
+    graph: &DeBruijnGraph,
+    node_id: &NodeId,
+    min_branch_coverage: u32,
+) -> Option<Vec<Branch>> {
+    let node = graph.nodes.get(node_id)?;
+    // branch_len 0: resolvers here need coverages only, not sequences.
+    let covered = covered_branches(graph, node, min_branch_coverage, 0);
+    (covered.branches.len() >= 2).then_some(covered.branches)
+}
+
+/// Always cuts: the classic assembler, and the baseline for comparisons.
+pub struct CutResolver;
+
+impl BranchResolver for CutResolver {
+    fn name(&self) -> &'static str {
+        "cut"
+    }
+
+    fn choose(&mut self, _: &DeBruijnGraph, _: &NodeId, _: &str) -> Result<Option<usize>> {
+        Ok(None)
+    }
+}
+
+/// Follows the branch with the highest coverage; cuts on a tie for the
+/// maximum, so it never guesses.
+pub struct MaxCoverageResolver {
+    min_branch_coverage: u32,
+}
+
+impl MaxCoverageResolver {
+    /// Use the coverage filter of the training-data configuration `cfg`.
+    pub fn new(cfg: &TrainingDataConfig) -> Self {
+        Self {
+            min_branch_coverage: cfg.min_branch_coverage,
+        }
+    }
+}
+
+impl BranchResolver for MaxCoverageResolver {
+    fn name(&self) -> &'static str {
+        "maxcov"
+    }
+
+    fn choose(
+        &mut self,
+        graph: &DeBruijnGraph,
+        node_id: &NodeId,
+        _context: &str,
+    ) -> Result<Option<usize>> {
+        let Some(branches) = candidate_branches(graph, node_id, self.min_branch_coverage) else {
+            return Ok(None);
+        };
+        let max = branches.iter().map(|b| b.coverage).max().unwrap_or(0);
+        let mut best = branches.iter().filter(|b| b.coverage == max);
+        Ok(match (best.next(), best.next()) {
+            (Some(b), None) => Some(b.base_idx),
+            _ => None,
+        })
+    }
+}
+
+/// Follows the branch that the reference genome labels as correct, using the
+/// same labeling as the training data (`find_ground_truth` on the last
+/// `context_len` bases of the contig). Cuts when the label is `Ambiguous` or
+/// `NotFound`. An upper bound for any resolver that sees the same context.
+pub struct OracleResolver {
+    reference: String,
+    min_branch_coverage: u32,
+    context_len: usize,
+}
+
+impl OracleResolver {
+    /// Label junctions against `reference` with the coverage filter and
+    /// context window of the training-data configuration `cfg`.
+    pub fn new(reference: String, cfg: &TrainingDataConfig) -> Self {
+        Self {
+            reference,
+            min_branch_coverage: cfg.min_branch_coverage,
+            context_len: cfg.context_len,
+        }
+    }
+}
+
+impl BranchResolver for OracleResolver {
+    fn name(&self) -> &'static str {
+        "oracle"
+    }
+
+    fn choose(
+        &mut self,
+        graph: &DeBruijnGraph,
+        node_id: &NodeId,
+        context: &str,
+    ) -> Result<Option<usize>> {
+        let Some(branches) = candidate_branches(graph, node_id, self.min_branch_coverage) else {
+            return Ok(None);
+        };
+        let ctx = &context[context.len().saturating_sub(self.context_len)..];
+        let available: Vec<u8> = branches
+            .iter()
+            .map(|b| INDEX_TO_BASE[b.base_idx] as u8)
+            .collect();
+        Ok(match find_ground_truth(ctx, &self.reference, &available) {
+            GroundTruth::Known { base_char, .. } => {
+                INDEX_TO_BASE.iter().position(|&c| c == base_char)
+            }
+            GroundTruth::Ambiguous | GroundTruth::NotFound => None,
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::infra::io::DnaRead;
+    use rand::{rngs::StdRng, Rng, SeedableRng};
+
+    const K: usize = 21;
+
+    /// Seeded random ACGT string.
+    fn random_seq(rng: &mut StdRng, len: usize) -> String {
+        (0..len)
+            .map(|_| INDEX_TO_BASE[rng.gen_range(0..4)])
+            .collect()
+    }
+
+    /// Graph where each `(sequence, copies)` adds `copies` to every k-mer's coverage.
+    fn graph_from(reads: &[(String, usize)]) -> DeBruijnGraph {
+        let reads: Vec<DnaRead> = reads
+            .iter()
+            .flat_map(|(seq, n)| (0..*n).map(move |_| DnaRead::new("r", seq.clone())))
+            .collect();
+        DeBruijnGraph::build(&reads, K).unwrap()
+    }
+
+    /// Node id of the last (k-1) bases of `seq`.
+    fn node_of(seq: &str) -> NodeId {
+        NodeId::encode(&seq.as_bytes()[seq.len() - (K - 1)..])
+    }
+
+    /// Sorted contig sequences of a traversal with `resolver`.
+    fn contigs(graph: &DeBruijnGraph, resolver: &mut dyn BranchResolver) -> Vec<String> {
+        let mut out: Vec<String> = graph
+            .traverse(&mut None, resolver)
+            .unwrap()
+            .into_iter()
+            .map(|c| c.sequence)
+            .collect();
+        out.sort();
+        out
+    }
+
+    /// Prefix with two tails (A and C) of the given read multiplicities.
+    fn split_graph(seed: u64, copies_a: usize, copies_c: usize) -> (DeBruijnGraph, [String; 3]) {
+        let mut rng = StdRng::seed_from_u64(seed);
+        let prefix = random_seq(&mut rng, 60);
+        let tail_a = format!("A{}", random_seq(&mut rng, 39));
+        let tail_c = format!("C{}", random_seq(&mut rng, 39));
+        let graph = graph_from(&[
+            (format!("{prefix}{tail_a}"), copies_a),
+            (format!("{prefix}{tail_c}"), copies_c),
+        ]);
+        (graph, [prefix, tail_a, tail_c])
+    }
+
+    #[test]
+    fn cut_resolver_never_continues() {
+        let (graph, [prefix, ..]) = split_graph(1, 3, 2);
+        assert_eq!(
+            CutResolver
+                .choose(&graph, &node_of(&prefix), &prefix)
+                .unwrap(),
+            None
+        );
+    }
+
+    #[test]
+    fn maxcov_follows_the_branch_with_higher_coverage() {
+        let (graph, [prefix, tail_a, tail_c]) = split_graph(2, 3, 2);
+        let mut resolver = MaxCoverageResolver::new(&TrainingDataConfig::default());
+
+        let got = contigs(&graph, &mut resolver);
+
+        let node_seq = node_of(&prefix).decode();
+        let mut expected = vec![format!("{prefix}{tail_a}"), format!("{node_seq}{tail_c}")];
+        expected.sort();
+        assert_eq!(got, expected);
+    }
+
+    #[test]
+    fn maxcov_cuts_on_a_tie() {
+        let (graph, _) = split_graph(3, 2, 2);
+        let mut resolver = MaxCoverageResolver::new(&TrainingDataConfig::default());
+
+        assert_eq!(
+            contigs(&graph, &mut resolver),
+            contigs(&graph, &mut CutResolver)
+        );
+        assert_eq!(contigs(&graph, &mut resolver).len(), 3);
+    }
+
+    #[test]
+    fn maxcov_ignores_branches_below_min_coverage() {
+        // Coverage 3 vs 1: after the filter only one branch is left, so the
+        // node is not a junction for the resolver and the contig is cut.
+        let (graph, [prefix, ..]) = split_graph(4, 3, 1);
+        let mut resolver = MaxCoverageResolver::new(&TrainingDataConfig::default());
+        assert_eq!(
+            resolver.choose(&graph, &node_of(&prefix), &prefix).unwrap(),
+            None
+        );
+    }
+
+    /// Genome with a 30 bp repeat in two copies; each copy is preceded by
+    /// its own flank and followed by its own tail (A after copy 1, C after
+    /// copy 2). Returns the genome and the two copies with their flank and tail.
+    ///
+    /// The genome starts with `AAAAA` and the repeat with `T`, so the genome's
+    /// source node sorts before the repeat's merge node and pass 1 enters
+    /// the repeat from the first flank. Started at the merge node instead,
+    /// the contig's context would be the repeat alone (Ambiguous label).
+    fn two_copy_genome() -> (String, [String; 2]) {
+        let mut rng = StdRng::seed_from_u64(9);
+        let repeat = format!("T{}", random_seq(&mut rng, 29));
+        let f1 = format!("AAAAA{}A", random_seq(&mut rng, 194));
+        let f2 = format!("{}C", random_seq(&mut rng, 199));
+        let t1 = format!("A{}", random_seq(&mut rng, 199));
+        let t2 = format!("C{}", random_seq(&mut rng, 199));
+        let copy1 = format!("{f1}{repeat}{t1}");
+        let copy2 = format!("{f2}{repeat}{t2}");
+        let joined1 = format!("{}{repeat}{}", &f1[f1.len() - 50..], &t1[..50]);
+        let joined2 = format!("{}{repeat}{}", &f2[f2.len() - 50..], &t2[..50]);
+        (format!("{copy1}{copy2}"), [joined1, joined2])
+    }
+
+    /// Overlapping exact reads covering the whole genome, twice (coverage >= 2).
+    fn tiled_graph(genome: &str) -> DeBruijnGraph {
+        let reads: Vec<(String, usize)> = (0..=genome.len() - 100)
+            .step_by(10)
+            .map(|i| (genome[i..i + 100].to_string(), 2))
+            .collect();
+        graph_from(&reads)
+    }
+
+    #[test]
+    fn oracle_joins_a_repeat_with_the_correct_tail() {
+        let (genome, [joined1, joined2]) = two_copy_genome();
+        let graph = tiled_graph(&genome);
+        let mut oracle = OracleResolver::new(genome.clone(), &TrainingDataConfig::default());
+
+        let got = contigs(&graph, &mut oracle);
+
+        // Every contig is a substring of the genome: no chimera.
+        for c in &got {
+            assert!(genome.contains(c.as_str()), "chimeric contig {c}");
+        }
+        // The contig that reaches the repeat from a flank continues into the
+        // tail of the same copy.
+        assert!(
+            got.iter()
+                .any(|c| c.contains(joined1.as_str()) || c.contains(joined2.as_str())),
+            "repeat was not joined: {got:?}"
+        );
+        assert!(got.len() < contigs(&graph, &mut CutResolver).len());
+    }
+
+    #[test]
+    fn oracle_picks_the_tail_of_the_copy_in_the_context() {
+        let (genome, _) = two_copy_genome();
+        let graph = tiled_graph(&genome);
+        let mut oracle = OracleResolver::new(genome.clone(), &TrainingDataConfig::default());
+        // Copy 1 occupies genome[0..430], copy 2 genome[430..860]; the repeat
+        // is the 30 bases before each tail.
+        let ctx1 = &genome[100..230];
+        let ctx2 = &genome[530..660];
+        let split = node_of(ctx1);
+        assert_eq!(split, node_of(ctx2));
+
+        assert_eq!(oracle.choose(&graph, &split, ctx1).unwrap(), Some(0)); // A
+        assert_eq!(oracle.choose(&graph, &split, ctx2).unwrap(), Some(1)); // C
+    }
+
+    #[test]
+    fn oracle_cuts_when_the_context_is_inside_the_repeat() {
+        let (genome, _) = two_copy_genome();
+        let graph = tiled_graph(&genome);
+        let mut oracle = OracleResolver::new(genome.clone(), &TrainingDataConfig::default());
+        // Context made of the repeat only: both copies match, the label is
+        // Ambiguous, so the oracle cuts.
+        let repeat = &genome[200..230];
+        let split = node_of(repeat);
+        assert_eq!(graph.nodes[&split].out_degree, 2);
+
+        assert_eq!(oracle.choose(&graph, &split, repeat).unwrap(), None);
+    }
+}

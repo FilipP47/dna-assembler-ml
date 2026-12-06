@@ -1,6 +1,8 @@
 use anyhow::Result;
 use std::path::Path;
 
+use crate::core::graph::DeBruijnGraph;
+
 use super::{
     features::{JunctionContext, JunctionFeatures},
     options::AnalysisOptions,
@@ -29,7 +31,7 @@ impl MlDataCollector {
 }
 
 impl JunctionAnalyzer for MlDataCollector {
-    fn analyze(&mut self, ctx: &JunctionContext) -> JunctionFeatures {
+    fn analyze(&mut self, _graph: &DeBruijnGraph, ctx: &JunctionContext) -> JunctionFeatures {
         let mut feat = JunctionFeatures {
             depth_in_contig: ctx.depth_in_contig,
             out_degree: ctx.out_degree,

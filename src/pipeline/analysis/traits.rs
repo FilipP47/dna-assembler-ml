@@ -5,6 +5,7 @@
 //! A `NoOpAnalyzer` is provided for the `--no-analyze` path with zero overhead.
 
 use super::features::{JunctionContext, JunctionFeatures};
+use crate::core::graph::DeBruijnGraph;
 use anyhow::Result;
 use std::path::Path;
 
@@ -12,8 +13,10 @@ use std::path::Path;
 pub trait JunctionAnalyzer {
     /// Called by the assembler each time it reaches a branching node.
     ///
-    /// Implementations should compute features from `ctx` and store them.
-    fn analyze(&mut self, ctx: &JunctionContext) -> JunctionFeatures;
+    /// Implementations should compute features from `ctx` and store them;
+    /// `graph` is the graph being traversed, for features that need more
+    /// than `ctx` (e.g. branch sequences).
+    fn analyze(&mut self, graph: &DeBruijnGraph, ctx: &JunctionContext) -> JunctionFeatures;
 
     /// Write all collected features to `path` (e.g. CSV).
     fn export(&self, path: &Path) -> Result<()>;
@@ -28,7 +31,7 @@ pub trait JunctionAnalyzer {
 pub struct NoOpAnalyzer;
 
 impl JunctionAnalyzer for NoOpAnalyzer {
-    fn analyze(&mut self, ctx: &JunctionContext) -> JunctionFeatures {
+    fn analyze(&mut self, _graph: &DeBruijnGraph, ctx: &JunctionContext) -> JunctionFeatures {
         JunctionFeatures {
             depth_in_contig: ctx.depth_in_contig,
             out_degree: ctx.out_degree,
