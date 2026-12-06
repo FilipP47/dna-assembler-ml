@@ -15,12 +15,20 @@ Outputs (all under ``--out-dir``, outside the repository):
 - ``results.tsv`` - one row per genome, resolver and QUAST variant
 - ``summary.tsv`` - mean and median per resolver, and how many genomes the
   model beats cut and maxcov on NGA50 and on misassemblies
+- ``model_counters.tsv`` - the ``Model:`` counter line of every model run
+
+With ``--min-margins X ...`` the script runs only the model resolver, once
+per threshold (``--min-margin X``, resolver ``model@X``), on reads simulated
+again with the same seed, and writes ``results_threshold.tsv`` (with the
+decision count and the decisions cut by the threshold),
+``summary_threshold.tsv`` and ``model_counters_threshold.tsv`` instead.
 
 Needs the release binary built with ``--features ml`` (built here with cargo)
 and ``quast.py`` (``--quast``). Standard library only::
 
     python3 experiments/eval_contigs.py \\
         --quast ~/dna-assembler-results/eval-integration/quast-venv/bin/quast.py
+    python3 experiments/eval_contigs.py --quast ... --min-margins 0.72 2.17
 """
 
 from __future__ import annotations
@@ -60,6 +68,25 @@ METRICS = {
     "Misassembled contigs length": "misassembled_length",
     "# mismatches per 100 kbp": "mismatches_per_100kbp",
 }
+
+# Decision counters of the ``Model:`` line, with their column names.
+COUNTERS = {
+    r"Model: (\d+) decisions": "decisions",
+    r"min margin [^:]+: cut (\d+)": "cut_by_margin",
+}
+
+
+def base_resolver(resolver: str) -> tuple[str, str | None]:
+    """Split ``model@X`` into ``("model", "X")``; other names have no margin.
+
+    Args:
+        resolver: Resolver name as used in the output paths.
+
+    Returns:
+        The ``--resolver`` value and the ``--min-margin`` value or ``None``.
+    """
+    name, _, margin = resolver.partition("@")
+    return name, margin or None
 
 
 def run(cmd: list[str], log: Path | None = None) -> None:
@@ -115,7 +142,7 @@ def assemble_genome(acc: str, args: argparse.Namespace) -> None:
     download_genome(acc, ref)
     todo = [
         r
-        for r in RESOLVERS
+        for r in args.resolvers
         if not (args.out_dir / "runs" / acc / r / "contigs.fasta").exists()
     ]
     if not todo:
@@ -137,11 +164,14 @@ def assemble_genome(acc: str, args: argparse.Namespace) -> None:
     for resolver in todo:
         out, tmp = work / resolver, work / f"{resolver}.tmp"
         cmd = [str(args.binary), "assemble", "--input", str(reads), "--k", str(args.k)]
-        cmd += ["--resolver", resolver, "--results-dir", str(tmp)]
-        if resolver == "oracle":
+        name, margin = base_resolver(resolver)
+        cmd += ["--resolver", name, "--results-dir", str(tmp)]
+        if name == "oracle":
             cmd += ["--reference", str(ref)]
-        if resolver == "model":
+        if name == "model":
             cmd += ["--model", str(args.model)]
+        if margin is not None:
+            cmd += ["--min-margin", margin]
         tmp.mkdir(exist_ok=True)
         run(cmd, tmp / "assemble.log")
         # Rename only when finished, so an interrupted run is redone.
@@ -161,7 +191,7 @@ def quast_genome(acc: str, args: argparse.Namespace) -> None:
         args: Parsed command-line arguments.
     """
     ref = args.out_dir / "genomes" / f"{acc}.fna"
-    for resolver in RESOLVERS:
+    for resolver in args.resolvers:
         contigs = args.out_dir / "runs" / acc / resolver / "contigs.fasta"
         for variant, min_contig in (("min500", 500), ("all", args.k)):
             out = args.out_dir / "quast" / acc / resolver / variant
@@ -210,6 +240,22 @@ def read_report(path: Path) -> dict[str, str]:
     return {col: rows.get(name, "-") for name, col in METRICS.items()}
 
 
+def decision_counts(line: str) -> dict[str, str]:
+    """Read the decision counters from a ``Model:`` line.
+
+    Args:
+        line: Output of ``model_counters``.
+
+    Returns:
+        ``{column: value}``; ``-`` when a counter is missing.
+    """
+    out = {}
+    for pattern, col in COUNTERS.items():
+        match = re.search(pattern, line)
+        out[col] = match.group(1) if match else "-"
+    return out
+
+
 def model_counters(log: Path) -> str:
     """Return the model counter line from an assemble log, or ``-``.
 
@@ -242,15 +288,21 @@ def number(value: str) -> float | None:
 
 
 def collect(accs: list[str], args: argparse.Namespace) -> None:
-    """Write ``results.tsv`` and ``summary.tsv`` from the QUAST reports.
+    """Write ``results*.tsv``, ``summary*.tsv`` and ``model_counters*.tsv``.
+
+    In threshold mode (``--min-margins``) the file names end with
+    ``_threshold`` and ``results`` has the decision counters as well.
 
     Args:
         accs: Genomes to include.
         args: Parsed command-line arguments.
     """
+    threshold = args.min_margins is not None
+    suffix = "_threshold" if threshold else ""
+    counter_cols = list(COUNTERS.values()) if threshold else []
     rows = []
     for acc in accs:
-        for resolver in RESOLVERS:
+        for resolver in args.resolvers:
             for variant in ("min500", "all"):
                 report = (
                     args.out_dir / "quast" / acc / resolver / variant / "report.tsv"
@@ -259,22 +311,26 @@ def collect(accs: list[str], args: argparse.Namespace) -> None:
                     continue
                 row = {"genome": acc, "resolver": resolver, "quast_min_contig": variant}
                 row.update(read_report(report))
+                if threshold:
+                    log = args.out_dir / "runs" / acc / resolver / "assemble.log"
+                    row.update(decision_counts(model_counters(log)))
                 rows.append(row)
     fields = ["genome", "resolver", "quast_min_contig", *METRICS.values()]
-    with (args.out_dir / "results.tsv").open("w", newline="") as f:
+    fields += counter_cols
+    with (args.out_dir / f"results{suffix}.tsv").open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=fields, delimiter="\t")
         writer.writeheader()
         writer.writerows(rows)
 
     summary = []
     for variant in ("min500", "all"):
-        for resolver in RESOLVERS:
+        for resolver in args.resolvers:
             sel = [
                 r
                 for r in rows
                 if r["resolver"] == resolver and r["quast_min_contig"] == variant
             ]
-            for col in METRICS.values():
+            for col in [*METRICS.values(), *counter_cols]:
                 vals = [v for v in (number(r[col]) for r in sel) if v is not None]
                 summary.append(
                     {
@@ -291,7 +347,7 @@ def collect(accs: list[str], args: argparse.Namespace) -> None:
             for r in rows
             if r["quast_min_contig"] == variant
         }
-        for other in ("cut", "maxcov"):
+        for other in () if threshold else ("cut", "maxcov"):
             for col, better in (
                 ("nga50", lambda m, o: m > o),
                 ("misassemblies", lambda m, o: m < o),
@@ -316,17 +372,22 @@ def collect(accs: list[str], args: argparse.Namespace) -> None:
                         "median": "-",
                     }
                 )
-    with (args.out_dir / "summary.tsv").open("w", newline="") as f:
+    with (args.out_dir / f"summary{suffix}.tsv").open("w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(summary[0]), delimiter="\t")
         writer.writeheader()
         writer.writerows(summary)
 
-    with (args.out_dir / "model_counters.tsv").open("w") as f:
-        f.write("genome\tcounters\n")
+    models = [r for r in args.resolvers if base_resolver(r)[0] == "model"]
+    with (args.out_dir / f"model_counters{suffix}.tsv").open("w") as f:
+        f.write("genome\tresolver\tcounters\n" if threshold else "genome\tcounters\n")
         for acc in accs:
-            f.write(
-                f"{acc}\t{model_counters(args.out_dir / 'runs' / acc / 'model' / 'assemble.log')}\n"
-            )
+            for resolver in models:
+                line = model_counters(
+                    args.out_dir / "runs" / acc / resolver / "assemble.log"
+                )
+                f.write(
+                    f"{acc}\t{resolver}\t{line}\n" if threshold else f"{acc}\t{line}\n"
+                )
 
 
 def default_jobs() -> int:
@@ -368,7 +429,19 @@ def main() -> None:
     p.add_argument(
         "--min-free-gb", type=float, default=20.0, help="abort below this free space"
     )
+    p.add_argument(
+        "--min-margins",
+        nargs="+",
+        help="run only the model, once per --min-margin value (resolver model@X)",
+    )
     args = p.parse_args()
+    if args.min_margins is None:
+        args.resolvers = list(RESOLVERS)
+    else:
+        for m in args.min_margins:
+            if not float(m) >= 0:
+                p.error(f"--min-margins: expected numbers >= 0, got {m}")
+        args.resolvers = [f"model@{m}" for m in args.min_margins]
 
     args.out_dir.mkdir(parents=True, exist_ok=True)
     free_gb = shutil.disk_usage(args.out_dir).free / GIB
@@ -404,10 +477,11 @@ def main() -> None:
                 failed.append(acc)
                 logger.error("%s: failed: %s", acc, exc)
     collect(accs, args)
+    results = "results_threshold.tsv" if args.min_margins else "results.tsv"
     logger.info(
         "done in %.0f s; results in %s",
         time.monotonic() - start,
-        args.out_dir / "results.tsv",
+        args.out_dir / results,
     )
     if failed:
         raise SystemExit(f"failed genomes: {' '.join(failed)}")
