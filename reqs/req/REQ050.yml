@@ -1,0 +1,17 @@
+active: true
+derived: false
+header: |
+  Ciecie przed zasada spoza ACGT
+level: 1.15
+links:
+- CAT001: qtObB17RKohbi2rkociZso-Cj7X5rjuo1e8VR6TBNwk=
+normative: true
+ref: ''
+references:
+- path: src/core/graph/debruijn.rs
+  type: file
+- path: src/core/graph/node.rs
+  type: file
+reviewed: qqPcLTHqPrIw8PSKRQLnG2kRTJnP2mJVPOImmVMf7SA=
+text: |
+  DeBruijnGraph::build pomija k-mery z zasada spoza ACGT, a (k-1)-mer stojacy w odczycie tuz przed taka zasada, jesli jest wezlem grafu, oznacza flaga unknown_successor. Przejscie zawsze tnie kontig docierajacy do takiego wezla, bez wolania analizatora i resolvera (nie jest to junction w sensie REQ024), i wstawia wezel do kolejki junctionow, wiec jego znane krawedzie startuja od niego. Kontig nie przechodzi przez miejsce z nieznana kontynuacja w ogon innej kopii powtorzenia; kazda krawedz zostaje w dokladnie jednym kontigu.

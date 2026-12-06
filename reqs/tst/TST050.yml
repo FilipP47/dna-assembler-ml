@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Ciecie przed zasada spoza ACGT
+level: 1.15
+links:
+- REQ050: zrxyE1Ig_-qeEnxRprwdr6Ptizb5Oi1ls6aRfTJkjK0=
+normative: true
+ref: ''
+references:
+- path: src/core/graph/debruijn.rs
+  type: file
+reviewed: Z7Y3e9rSSwwlK-W5y41TYRaAUAZxz2XDbFop63SF0yY=
+text: |
+  src/core/graph/debruijn.rs tests::contig_does_not_cross_a_base_outside_acgt: dwie kopie 40 bp powtorzenia, w drugiej po powtorzeniu stoi N; ostatni wezel powtorzenia ma out_degree 1 i flage unknown_successor, a dla cut, maxcov i oracle kazdy kontig jest podciagiem jednej z kopii i suma krawedzi kontigow rowna sie liczbie krawedzi grafu.

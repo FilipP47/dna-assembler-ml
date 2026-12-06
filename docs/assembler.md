@@ -76,13 +76,15 @@ Przyklad z eksperymentow:
 - Wezly to (k-1)-mery, krawedzie to k-mery; oba w `HashMap`.
 - Nowy k-mer tworzy krawedz z pokryciem 1, powtorzony zwieksza `coverage` o 1.
 - Wezel ma tablice `out_edges[4]` i `in_edges[4]` indeksowane zasada A/C/G/T, wiec stopien wynosi najwyzej 4.
-- Odczyty krotsze niz k i okna z zasada spoza ACGT (np. N) sa pomijane; k < 2 to blad.
+- Odczyty krotsze niz k i okna z zasada spoza ACGT (np. N albo kod IUPAC) sa pomijane; k < 2 to blad.
+- (k-1)-mer stojacy w odczycie tuz przed zasada spoza ACGT, jesli jest wezlem grafu, dostaje flage `unknown_successor`: jedna z jego kontynuacji jest nieznana, bo jej k-mer pominieto (REQ050).
 
 ### Przejscie grafu i ciecie kontigow
 
 - `DeBruijnGraph::traverse`, wywolywane przez `SimpleAssembler`.
 - Przejscie 1 startuje najpierw ze zrodel (in-degree 0), potem oproznia kolejke junctionow (nizej), a dopiero potem startuje z punktow zbiegu (in-degree >= 2), ktorych krawedzi zaden kontig jeszcze nie przeszedl, oprozniajac kolejke po kazdym. Powtorzenie, do ktorego prowadzi jakakolwiek sciezka, jest wiec przechodzone z flanka w kontekscie, a nie zaczynane w punkcie zbiegu (REQ049). Z kazdego startu kontig idzie kazda nieodwiedzona krawedzia wychodzaca.
-- Kontig konczy sie, gdy nastepny wezel ma out-degree 0 (martwy koniec), krawedz byla juz odwiedzona (cykl) albo wezel ma out-degree >= 2 (junction) i resolver zdecyduje o cieciu.
+- Kontig konczy sie, gdy nastepny wezel ma out-degree 0 (martwy koniec), krawedz byla juz odwiedzona (cykl), wezel ma flage `unknown_successor` albo ma out-degree >= 2 (junction) i resolver zdecyduje o cieciu.
+- Wezel z `unknown_successor` zawsze tnie kontig, bez wolania analizatora i resolvera; nie jest junctionem w sensie REQ024 i nie daje wiersza CSV. Trafia do kolejki junctionow, wiec jego znane krawedzie startuja od niego. Bez tego kontig w kopii powtorzenia, po ktorej stoi kod IUPAC, przechodzilby w ogon innej kopii (REQ050).
 - Na wezle z out-degree >= 2 najpierw wywolywany jest `JunctionAnalyzer::analyze` (z grafem i sekwencja kontigu do tego miejsca), potem `BranchResolver::choose`. Wybrana galaz przedluza kontig; `None` go tnie. Z `CutResolver` (domyslny `--resolver cut`) kazdy junction tnie kontig, jak w klasycznym asemblerze.
 - Kazdy junction, do ktorego dotarl kontig, trafia do kolejki FIFO, takze gdy resolver wybral galaz. Po przejsciu 1 kazdy junction z kolejki startuje po jednym kontigu na kazda nieodwiedzona krawedz wychodzaca, w kolejnosci zasad A, C, G, T; galaz wybrana przez resolver jest juz odwiedzona i zostaje pominieta, wiec zadna krawedz nie trafia do dwoch kontigow. Junctiony napotkane przy tym trafiaja na koniec kolejki. Dzieki temu kazda niewybrana galaz jest przechodzona od pierwszej krawedzi i zaczyna sie (k-1)-merem junctionu (REQ046).
 - Przejscie 2 bierze krawedzie jeszcze nieodwiedzone, czyli czyste cykle; junctiony uciete w przejsciu 2 obsluguje ta sama kolejka.
@@ -101,7 +103,7 @@ Resolver (`src/pipeline/resolver.rs`) dostaje graf, wezel junctionu i sekwencje 
 
 Wyrocznia to gorna granica dla resolvera, ktory widzi ten sam kontekst co model. Przy `--gen-train-data` dozwolony jest tylko `cut`, bo przy laczeniu konteksty bylyby dluzsze niz w danych treningowych (REQ048).
 
-Na H. pylori (k=21, 100x, seed 42): `cut` 1071 kontigow i N50 7957 bp, `maxcov` 558 i 14 285 bp, `oracle` 549 i 16 079 bp. Kontigi, ktore nie sa podciagiem referencji (przyblizona miara chimer): `cut` 2 (784 bp), `maxcov` 87 (892 946 bp), `oracle` 3 (3 888 bp). Wyzsze N50 `maxcov` idzie wiec w parze z wieloma blednymi polaczeniami; pelna ocene (NGA50, misasemblacje) daje QUAST. Kontigi `cut` i `oracle` spoza referencji nie pochodza z decyzji resolvera, tylko z kodow IUPAC w referencji (zob. Znane ograniczenia).
+Na H. pylori (k=21, 100x, seed 42): `cut` 1082 kontigi i N50 7957 bp, `maxcov` 569 i 14 504 bp, `oracle` 561 i 16 322 bp. Kontigi, ktore nie sa podciagiem referencji (przyblizona miara chimer): `cut` 0, `maxcov` 89 (901 840 bp), `oracle` 0. Wyzsze N50 `maxcov` idzie wiec w parze z wieloma blednymi polaczeniami; pelna ocene (NGA50, misasemblacje) daje QUAST.
 
 ### N50
 
@@ -157,7 +159,7 @@ Na H. pylori (k=21, 100x, seed 42): `cut` 1071 kontigow i N50 7957 bp, `maxcov` 
 - CSV w `data/training/` i wyniki w raportach powstaly, zanim galezie za junctionem zaczely startowac od junctionu (REQ046). Wtedy galezie za junctionem z in-degree 1 obslugiwalo przejscie 2, kontig mogl zaczac sie w srodku galezi, a galaz rozpadala sie na kilka kontigow. Na H. pylori (k=21, 100x, seed 42) poprawka zmniejszyla liczbe kontigow z 4473 do 1361 i podniosla N50 z 4905 do 7911 bp; zbior junctionow i etykiet w CSV sie nie zmienil, zmienily sie konteksty i glebokosci czesci wierszy.
 - CSV w `data/training/` powstaly tez przed REQ049, gdy punkt zbiegu mogl byc startem przed zrodlem prowadzacym do flanki; kontig zaczynal sie wtedy na powtorzeniu, a jego kontekst byl samym powtorzeniem (wiersze `ambiguous` z `repeat_len == depth`). Na H. pylori (k=21, 100x, seed 42) zmiana kolejnosci startow podniosla liczbe oznaczonych wierszy z 319 do 540 przy tych samych 653 wierszach (ambiguous z 334 do 113, konteksty < 100 nt z 422 do 305); kontigow `cut` jest 1071 zamiast 1361, N50 7957 zamiast 7911 bp.
 - Punkt zbiegu, do ktorego nie prowadzi zadna sciezka ze zrodla ani z kolejki junctionow (np. powtorzenie w czystym cyklu), dalej jest startem, a kontekst jego junctionow to samo powtorzenie.
-- Kody IUPAC w referencji (np. H. pylori ma 42: K, M, N, R, S, W, Y) trafiaja do odczytow, a k-mery z nimi sa pomijane przy budowie grafu. Wezel przed takim znakiem traci krawedz, wiec w kopii powtorzenia, po ktorej stoi kod IUPAC, nie ma junctionu: kontig przechodzi bez decyzji resolvera w ogon innej kopii i jest chimera. Na H. pylori wszystkie kontigi `cut` i `oracle` spoza referencji maja zerwanie dokladnie w takim miejscu.
+- CSV w `data/training/` powstaly tez przed REQ050: dla genomow z kodami IUPAC (np. H. pylori ma 42: K, M, N, R, S, W, Y) kontig w kopii powtorzenia, po ktorej stoi taki kod, przechodzil bez decyzji w ogon innej kopii. Na H. pylori (k=21, 100x, seed 42) dawalo to 2 chimery `cut` (784 bp) i 3 `oracle` (3 888 bp); po REQ050 nie ma zadnej, a CSV ma te same 653 wiersze (oznaczone 539 zamiast 540, ambiguous 114 zamiast 113, konteksty < 100 nt 306 zamiast 305). Genomy bez takich znakow (np. B. subtilis) daja identyczne pliki.
 - Liczone jest tylko N50, bez NG50.
 - Odczyty bez bledow sekwencjonowania, stala dlugosc (REQ023).
 - Odczyty tylko z nici prostej; graf nie laczy k-meru z jego reverse complement (REQ023).
@@ -178,7 +180,7 @@ Na H. pylori (k=21, 100x, seed 42): `cut` 1071 kontigow i N50 7957 bp, `maxcov` 
 | `src/pipeline/training_data/ground_truth.rs` | Known, Ambiguous, NotFound, RC (REQ003) |
 | `src/pipeline/training_data/generator.rs` | filtr pokrycia i okna kontekstu/galezi (REQ024, REQ025) |
 | `src/pipeline/resolver.rs` | `cut` nigdy nie laczy, `maxcov` wybiera wyzsze pokrycie, tnie przy remisie i ponizej progu pokrycia, `oracle` laczy powtorzenie z ogonem tej samej kopii (takze gdy punkt zbiegu sortuje sie przed zrodlem, REQ049) i tnie dla kontekstu w samym powtorzeniu (REQ047) |
-| `src/core/graph/debruijn.rs` | determinizm przejscia (REQ019), galaz za junctionem jako jeden kontig (REQ046), punkty zbiegu po zrodlach (REQ049), kazda krawedz w dokladnie jednym kontigu i powtarzalnosc dla kazdego resolvera (REQ047) |
+| `src/core/graph/debruijn.rs` | determinizm przejscia (REQ019), galaz za junctionem jako jeden kontig (REQ046), punkty zbiegu po zrodlach (REQ049), brak przejscia przez zasade spoza ACGT do innej kopii powtorzenia (REQ050), kazda krawedz w dokladnie jednym kontigu i powtarzalnosc dla kazdego resolvera (REQ047) |
 | `src/pipeline/junction_features.rs` | sekwencja galezi (dlugosc, martwy koniec, nastepny junction), filtr pokrycia w kolejnosci zasad, `total_reads` i `cov_ratio_max`, `repeat_len` do punktu zbiegu, zrodla i limitu (REQ024, REQ025) |
 | `tests/cli_pipeline.rs` | `pipeline` end-to-end: kontigi, schemat CSV, k = 31, blad bez junctionow, identyczny wynik dwoch uruchomien (REQ001, REQ002, REQ019, REQ027); `maxcov` i `oracle` powtarzalne, bledy `--gen-train-data` z resolverem innym niz `cut` i `oracle` bez `--reference` (REQ047, REQ048) |
 
