@@ -8,7 +8,7 @@ Asembler symuluje odczyty z genomu referencyjnego, buduje z nich graf de Bruijna
 
 ## Uzycie CLI
 
-Binarka: `target/release/dna-assembler` (`cargo build --release`), definicja w `src/main.rs`.
+Binarka: `target/release/dna-assembler` (`cargo build --release`), definicja w `src/main.rs`. `--resolver model` wymaga builda z feature `ml` (`cargo build --release --features ml`), ktory dodaje silnik inferencji ONNX `tract-onnx`; domyslny build go nie zawiera (REQ053).
 
 | Komenda | Co robi | Wyjscie |
 |---|---|---|
@@ -31,8 +31,9 @@ Flagi i wartosci domyslne:
 | `--save-reads` | pipeline | wylaczona | zapisuje odczyty do `<results-dir>/reads.fasta` |
 | `--gen-train-data` | pipeline | wylaczona | generuje CSV treningowy |
 | `--train-data-dir` | pipeline | `data/training` | katalog CSV, wymaga `--gen-train-data` |
-| `--resolver` | assemble, pipeline | `cut` | co robic w junctionie: `cut`, `maxcov` albo `oracle` (zob. Resolvery galezi, REQ047); `--gen-train-data` tylko z `cut` (REQ048) |
+| `--resolver` | assemble, pipeline | `cut` | co robic w junctionie: `cut`, `maxcov`, `oracle` albo `model` (zob. Resolvery galezi, REQ047, REQ052); `--gen-train-data` tylko z `cut` (REQ048) |
 | `--reference` | assemble | brak | genom referencyjny FASTA, uzywany tylko przez `--resolver oracle`; bez niego `oracle` konczy sie bledem (REQ048) |
+| `--model` | assemble, pipeline | `models/mv1_group_a_farthest.onnx` | plik ONNX dla `--resolver model`, sciezka wzgledem katalogu roboczego; brak pliku albo build bez `ml` konczy sie bledem (REQ053) |
 
 Przyklad z eksperymentow:
 
@@ -54,6 +55,7 @@ Przyklad z eksperymentow:
 | `src/pipeline/assembler/` | trait `Assembler`, `SimpleAssembler` |
 | `src/pipeline/analysis/` | trait `JunctionAnalyzer`, `JunctionContext`, `MlDataCollector` |
 | `src/pipeline/resolver.rs` | trait `BranchResolver`, `CutResolver`, `MaxCoverageResolver`, `OracleResolver` |
+| `src/pipeline/model_resolver.rs` | tylko z feature `ml`: `ModelScorer` (wczytanie ONNX przez tract, kodowanie one-hot, ocena batcha galezi), `ModelResolver`, liczniki `ModelStats` |
 | `src/pipeline/junction_features.rs` | cechy junctionu wspolne dla generatora i resolverow: filtr pokrycia i sekwencje galezi (`covered_branches`, `extract_branch_sequence`), `total_reads` i `cov_ratio_max` (`CoverageSummary`), `upstream_repeat_len` |
 | `src/pipeline/training_data/` | `TrainingDataGenerator` (`generator.rs`), etykiety (`ground_truth.rs`) |
 | `src/infra/config/` | `SimulatorConfig`, `AssemblerConfig` (buildery) |
@@ -100,10 +102,15 @@ Resolver (`src/pipeline/resolver.rs`) dostaje graf, wezel junctionu i sekwencje 
 | `cut` | `CutResolver` | zawsze tnie; baseline i jedyny tryb dla `--gen-train-data` |
 | `maxcov` | `MaxCoverageResolver` | galaz o najwyzszym pokryciu; przy remisie na maksimum tnie |
 | `oracle` | `OracleResolver` | galaz z etykiety `find_ground_truth` dla ostatnich 100 nt kontigu, jak w danych treningowych; przy `Ambiguous` i `NotFound` tnie. Wymaga referencji. |
+| `model` | `ModelResolver` | galaz z najwyzsza ocena modelu mv1 z pliku ONNX (`--model`); przy remisie pierwsza w kolejnosci A, C, G, T. Wymaga builda z `--features ml`. |
+
+`ModelResolver` (REQ052) widzi to samo, co generator zapisuje do CSV dla danego junctionu: ostatnie `context_len` = 100 nt kontigu i galezie po filtrze pokrycia, kazda do `branch_len` = 100 nt (`covered_branches`). Kodowanie jest takie jak w `JunctionDataset`: wiersze A, C, G, T, sekwencja wyrownana do lewej, zera po prawej do dlugosci okna modelu, zasada spoza ACGT to kolumna zer. Dlugosci okien (dla obecnego modelu kontekst 150, galaz 100) resolver czyta z grafu ONNX przy wczytaniu, a model z inna dlugoscia galezi niz `branch_len` jest odrzucany. Kontekst ma wiec zawsze co najmniej 50 kolumn zer, tak jak w treningu. Wszystkie galezie junctionu sa oceniane w jednym batchu. Na koniec przejscia resolver wypisuje liczniki: liczbe decyzji i roznych junctionow (junction z in-degree >= 2 jest osiagany raz na kazda wchodzaca sciezke), srednia liczbe kandydatow, wywolania z mniej niz 2 kandydatami (ciete), decyzje rozne od `maxcov` na tych samych kandydatach, remisy `maxcov` i laczny czas inferencji. Zgodnosc z PyTorch sprawdzaja testy na zlotych wejsciach z `tests/fixtures/mv1_golden.json` (maksymalna roznica 2,2e-5, ten sam wybor we wszystkich przypadkach).
 
 Wyrocznia to gorna granica dla resolvera, ktory widzi ten sam kontekst co model. Przy `--gen-train-data` dozwolony jest tylko `cut`, bo przy laczeniu konteksty bylyby dluzsze niz w danych treningowych (REQ048).
 
 Na H. pylori (k=21, 100x, seed 42): `cut` 1082 kontigi i N50 7957 bp, `maxcov` 569 i 14 504 bp, `oracle` 561 i 16 322 bp. Kontigi, ktore nie sa podciagiem referencji (przyblizona miara chimer): `cut` 0, `maxcov` 89 (901 840 bp), `oracle` 0. Wyzsze N50 `maxcov` idzie wiec w parze z wieloma blednymi polaczeniami; pelna ocene (NGA50, misasemblacje) daje QUAST.
+
+Na genomie testowym grupy A GCF_002587005.1 (E. coli, 5,08 Mb, k=21, 100x, seed 42): `cut` 1902 kontigi i N50 13 998 bp, `model` 885 kontigow i N50 26 783 bp. Model podjal 1136 decyzji w 925 junctionach (srednio 2,06 kandydata); w 558 decyzjach wybral inna galaz niz `maxcov`, a w 24 `maxcov` mial remis. Inferencja zajela ok. 1,5 s, a caly przebieg ok. 2,5 min w obu trybach (przewaza budowa grafu); pamiec szczytowa ok. 4,1 GB w obu trybach. Poprawnosci polaczen te liczby nie mierza; to zadanie oceny QUAST.
 
 ### N50
 
@@ -165,6 +172,7 @@ Na H. pylori (k=21, 100x, seed 42): `cut` 1082 kontigi i N50 7957 bp, `maxcov` 5
 - Odczyty tylko z nici prostej; graf nie laczy k-meru z jego reverse complement (REQ023).
 - Sklejone rekordy FASTA daja sztuczne k-mery na granicach (REQ029).
 - k <= 64 (limit `DnaKey`).
+- `ModelResolver` nie ma progu pewnosci: przy >= 2 kandydatach zawsze wybiera galaz. Gdy wybrana galaz jest juz odwiedzona, kontig konczy sie jak przy cieciu.
 
 ## Mozliwe ulepszenia
 
@@ -179,9 +187,10 @@ Na H. pylori (k=21, 100x, seed 42): `cut` 1082 kontigi i N50 7957 bp, `maxcov` 5
 | `src/pipeline/simulator/random.rs` | symulator, w tym powtarzalnosc dla seeda (REQ004, REQ023) |
 | `src/pipeline/training_data/ground_truth.rs` | Known, Ambiguous, NotFound, RC (REQ003) |
 | `src/pipeline/training_data/generator.rs` | filtr pokrycia i okna kontekstu/galezi (REQ024, REQ025) |
+| `src/pipeline/model_resolver.rs` | tylko z `--features ml`: kodowanie one-hot (dopelnienie, obciecie, zasady spoza ACGT), argmax z pierwszym maksimum, kodowanie zgodne kolumna po kolumnie z `tests/fixtures/mv1_golden.json`, okna modelu zgodne z plikiem, oceny tract zgodne z PyTorch w tolerancji z pliku (1e-4) i ten sam wybor galezi (REQ052) |
 | `src/pipeline/resolver.rs` | `cut` nigdy nie laczy, `maxcov` wybiera wyzsze pokrycie, tnie przy remisie i ponizej progu pokrycia, `oracle` laczy powtorzenie z ogonem tej samej kopii (takze gdy punkt zbiegu sortuje sie przed zrodlem, REQ049) i tnie dla kontekstu w samym powtorzeniu (REQ047) |
-| `src/core/graph/debruijn.rs` | determinizm przejscia (REQ019), galaz za junctionem jako jeden kontig (REQ046), punkty zbiegu po zrodlach (REQ049), brak przejscia przez zasade spoza ACGT do innej kopii powtorzenia (REQ050), kazda krawedz w dokladnie jednym kontigu i powtarzalnosc dla kazdego resolvera (REQ047) |
+| `src/core/graph/debruijn.rs` | determinizm przejscia (REQ019), galaz za junctionem jako jeden kontig (REQ046), punkty zbiegu po zrodlach (REQ049), brak przejscia przez zasade spoza ACGT do innej kopii powtorzenia (REQ050), kazda krawedz w dokladnie jednym kontigu i powtarzalnosc dla kazdego resolvera, z `--features ml` takze `model` (REQ047, REQ052) |
 | `src/pipeline/junction_features.rs` | sekwencja galezi (dlugosc, martwy koniec, nastepny junction), filtr pokrycia w kolejnosci zasad, `total_reads` i `cov_ratio_max`, `repeat_len` do punktu zbiegu, zrodla i limitu (REQ024, REQ025) |
-| `tests/cli_pipeline.rs` | `pipeline` end-to-end: kontigi, schemat CSV, k = 31, blad bez junctionow, identyczny wynik dwoch uruchomien (REQ001, REQ002, REQ019, REQ027); `maxcov` i `oracle` powtarzalne, bledy `--gen-train-data` z resolverem innym niz `cut` i `oracle` bez `--reference` (REQ047, REQ048) |
+| `tests/cli_pipeline.rs` | `pipeline` end-to-end: kontigi, schemat CSV, k = 31, blad bez junctionow, identyczny wynik dwoch uruchomien (REQ001, REQ002, REQ019, REQ027); `maxcov` i `oracle` (z `--features ml` takze `model`) powtarzalne, bledy `--gen-train-data` z resolverem innym niz `cut` i `oracle` bez `--reference` (REQ047, REQ048); `--resolver model` bez feature `ml`, z brakujacym plikiem modelu i liczniki w logu (REQ053) |
 
 Testy jednostkowe sa w modulach `#[cfg(test)]`. Uruchomienie: `cargo test` (wszystkie) lub `cargo test --test cli_pipeline` (tylko end-to-end).

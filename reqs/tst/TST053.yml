@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  CLI resolvera modelu
+level: 1.17
+links:
+- REQ053: YL1mV93oBWZflUl0TmZpTuKLjjvekqtuLkBB2piHcXE=
+normative: true
+ref: ''
+references:
+- path: tests/cli_pipeline.rs
+  type: file
+reviewed: ahdyEOkCxbxcoP1d6PqEjCCTqybOWcfUlrGH4gmXf5Y=
+text: |
+  tests/cli_pipeline.rs::model_resolver_requires_the_ml_feature (build domyslny: assemble --resolver model konczy sie kodem != 0, stderr zawiera "--features ml", bez "panicked", katalog wynikow nie powstaje). Z --features ml: ::model_resolver_reports_a_missing_model_file (stderr zawiera "Nie znaleziono pliku modelu" i nazwe pliku, bez "panicked", katalog wynikow nie powstaje), ::model_resolver_logs_its_counters (pipeline --resolver model: stdout zawiera "Branch resolver: model", "decisions at" i "differs from maxcov"), ::joining_resolvers_are_repeatable (model daje ten sam contigs.fasta w dwoch uruchomieniach). ::pipeline_output_is_identical_across_runs dla cut przechodzi w obu buildach.

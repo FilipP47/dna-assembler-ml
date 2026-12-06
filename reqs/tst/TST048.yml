@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: tests/cli_pipeline.rs
   type: file
-reviewed: FtnBAemC3AtIoF5xsk0MDw8q3IAx_93NH1cKV36ae4Y=
+reviewed: _dn2QYIqBcvwOjGQXSwoiHJNr2stEObP5eUOlD33tLM=
 text: |
-  tests/cli_pipeline.rs::gen_train_data_requires_cut_resolver (maxcov i oracle z --gen-train-data: kod != 0, stderr zawiera "--resolver cut" i "konteksty", bez "panicked", katalog CSV nie powstaje), ::oracle_without_reference_fails_cleanly (assemble --resolver oracle bez --reference: kod != 0, stderr zawiera "--reference", bez "panicked"; z --reference ta sama komenda konczy sie sukcesem).
+  tests/cli_pipeline.rs::gen_train_data_requires_cut_resolver (maxcov, oracle i model z --gen-train-data: kod != 0, stderr zawiera "--resolver cut" i "konteksty", bez "panicked", katalog CSV nie powstaje), ::oracle_without_reference_fails_cleanly (assemble --resolver oracle bez --reference: kod != 0, stderr zawiera "--reference", bez "panicked"; z --reference ta sama komenda konczy sie sukcesem).

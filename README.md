@@ -2,7 +2,7 @@
 
 ## Stan projektu
 
-W repozytorium jest asembler w Rust (graf de Bruijna, symulator odczytow, generator danych treningowych), model MV1 w Pythonie (`ml/`) oraz wyniki ewaluacji zero-shot w [docs/reports/](docs/reports/README.md). Model nie jest jeszcze wlaczony do asemblera: domyslnie asembler tnie kontigi w kazdym junctionie (`--resolver cut`), a `--resolver maxcov` i `--resolver oracle` lacza je heurystyka pokrycia albo wyrocznia z referencji ([docs/assembler.md](docs/assembler.md)); model jest trenowany i oceniany osobno na plikach CSV. Wpiecie modelu w asembler to kolejny krok potrzebny do zakonczenia projektu.
+W repozytorium jest asembler w Rust (graf de Bruijna, symulator odczytow, generator danych treningowych), model MV1 w Pythonie (`ml/`) oraz wyniki ewaluacji zero-shot w [docs/reports/](docs/reports/README.md). Domyslnie asembler tnie kontigi w kazdym junctionie (`--resolver cut`); `--resolver maxcov` i `--resolver oracle` lacza je heurystyka pokrycia albo wyrocznia z referencji, a `--resolver model` wyborem modelu mv1 z pliku ONNX (build z `--features ml`, [docs/assembler.md](docs/assembler.md)). Model jest trenowany w Pythonie na plikach CSV i eksportowany do ONNX; ocena kontigow z modelem (QUAST) jest jeszcze do zrobienia.
 
 ## Znane ograniczenia
 
@@ -91,7 +91,15 @@ Kolumna "przed strojeniem" to konfiguracja bazowa z raportu transferu (inny kod,
 
 ## Model w repozytorium
 
-`models/mv1_group_a_farthest.onnx` to model mv1 wyeksportowany do ONNX jako ocena pojedynczej galezi (wejscia `context` 4x150 i `branch` 4x100, wyjscie `score`, dynamiczny tylko batch; [docs/ml.md](docs/ml.md), export). Asembler bedzie go uzywal do wyboru galezi w junctionie.
+`models/mv1_group_a_farthest.onnx` to model mv1 wyeksportowany do ONNX jako ocena pojedynczej galezi (wejscia `context` 4x150 i `branch` 4x100, wyjscie `score`, dynamiczny tylko batch; [docs/ml.md](docs/ml.md), export). Asembler uzywa go w `--resolver model`:
+
+```
+cargo build --release --features ml
+./target/release/dna-assembler pipeline --reference genomes/ecoli.fna --k 21 --coverage 100 \
+  --resolver model --model models/mv1_group_a_farthest.onnx --results-dir results/ecoli_model
+```
+
+Na koncu przejscia asembler wypisuje liczniki modelu (decyzje, ciecia przy < 2 kandydatach, roznice wzgledem `maxcov`).
 
 | Plik | md5 |
 |---|---|

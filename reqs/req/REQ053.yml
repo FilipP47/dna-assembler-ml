@@ -1,0 +1,17 @@
+active: true
+derived: false
+header: |
+  CLI resolvera modelu
+level: 1.17
+links:
+- CAT001: qtObB17RKohbi2rkociZso-Cj7X5rjuo1e8VR6TBNwk=
+normative: true
+ref: ''
+references:
+- path: src/main.rs
+  type: file
+- path: tests/cli_pipeline.rs
+  type: file
+reviewed: B8WUbULi_B40fgX5_KY1YjPGEV8Iw1Fg4lxtCOlFG1g=
+text: |
+  assemble i pipeline przyjmuja --resolver model i --model <plik.onnx> (domyslnie models/mv1_group_a_farthest.onnx wzgledem katalogu roboczego). Domyslny build nie zawiera silnika inferencji: --resolver model konczy sie wtedy bledem po polsku z podpowiedzia cargo build --release --features ml. Z feature ml brak pliku modelu konczy sie bledem po polsku z nazwa pliku, przed wczytaniem odczytow i bez zapisu wynikow; zaden z tych przypadkow nie konczy sie panic. Po przejsciu z --resolver model asembler wypisuje liczniki ModelResolver (REQ052). Wynik dla --resolver cut jest identyczny w buildzie domyslnym i z feature ml.
