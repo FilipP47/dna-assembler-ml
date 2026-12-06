@@ -382,3 +382,62 @@ fn model_resolver_logs_its_counters() {
     assert!(stdout.contains("decisions at"), "stdout: {stdout}");
     assert!(stdout.contains("differs from maxcov"), "stdout: {stdout}");
 }
+
+#[cfg(feature = "ml")]
+#[test]
+fn model_min_margin_cuts_low_margin_decisions() {
+    let dir = tempfile::tempdir().unwrap();
+    let fasta = dir.path().join("synthetic.fna");
+    write_fasta(&fasta, &genome_with_repeats());
+    let run = |margin: &str| {
+        let out = dir.path().join(format!("results-{margin}"));
+        let output = cargo_bin_cmd!("dna-assembler")
+            .arg("pipeline")
+            .arg("--reference")
+            .arg(&fasta)
+            .args(["--k", "21", "--coverage", "30", "--resolver", "model"])
+            .args(["--model", MODEL, "--min-margin", margin])
+            .arg("--results-dir")
+            .arg(&out)
+            .assert()
+            .success()
+            .get_output()
+            .clone();
+        let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+        let contigs = fs::read_to_string(out.join("contigs.fasta")).unwrap();
+        (stdout, contigs)
+    };
+    let (log0, contigs0) = run("0");
+    assert!(log0.contains("min margin 0: cut 0 "), "stdout: {log0}");
+    // No model score difference reaches 1e6: every decision is cut, as with cut.
+    let (log_max, contigs_max) = run("1000000");
+    let decided: usize = log_max
+        .split("Model: ")
+        .nth(1)
+        .and_then(|s| s.split(' ').next())
+        .and_then(|n| n.parse().ok())
+        .unwrap();
+    assert!(decided > 0, "stdout: {log_max}");
+    assert!(
+        log_max.contains(&format!("min margin 1000000: cut {decided} ")),
+        "stdout: {log_max}"
+    );
+    assert_eq!(contigs_max, pipeline_contigs(dir.path(), "cut"));
+    assert_ne!(contigs0, contigs_max);
+}
+
+#[test]
+fn negative_min_margin_is_rejected() {
+    let dir = tempfile::tempdir().unwrap();
+    let output = cargo_bin_cmd!("dna-assembler")
+        .args(["assemble", "--input", "reads.fasta", "--min-margin=-1"])
+        .arg("--results-dir")
+        .arg(dir.path().join("results"))
+        .assert()
+        .failure()
+        .get_output()
+        .clone();
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(stderr.contains("--min-margin"), "stderr: {stderr}");
+    assert!(!stderr.contains("panicked"), "stderr: {stderr}");
+}

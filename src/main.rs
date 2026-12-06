@@ -59,11 +59,12 @@ const DEFAULT_MODEL: &str = "models/mv1_group_a_farthest.onnx";
 ///
 /// `reference` is the reference genome sequence; it is required by `oracle`
 /// only, and its absence is reported as an error. `model` is the ONNX file
-/// of `--resolver model`.
+/// of `--resolver model` and `min_margin` its `--min-margin`.
 fn make_resolver(
     arg: ResolverArg,
     reference: Option<String>,
     model: &Path,
+    min_margin: f32,
 ) -> Result<Box<dyn BranchResolver>> {
     let cfg = TrainingDataConfig::default();
     Ok(match arg {
@@ -78,13 +79,17 @@ fn make_resolver(
             };
             Box::new(OracleResolver::new(reference, &cfg))
         }
-        ResolverArg::Model => make_model_resolver(model, &cfg)?,
+        ResolverArg::Model => make_model_resolver(model, min_margin, &cfg)?,
     })
 }
 
 /// Load the ONNX model of `--resolver model`.
 #[cfg(feature = "ml")]
-fn make_model_resolver(path: &Path, cfg: &TrainingDataConfig) -> Result<Box<dyn BranchResolver>> {
+fn make_model_resolver(
+    path: &Path,
+    min_margin: f32,
+    cfg: &TrainingDataConfig,
+) -> Result<Box<dyn BranchResolver>> {
     if !path.is_file() {
         anyhow::bail!(
             "Nie znaleziono pliku modelu {}: podaj sciezke do pliku .onnx w --model \
@@ -93,16 +98,30 @@ fn make_model_resolver(path: &Path, cfg: &TrainingDataConfig) -> Result<Box<dyn 
         );
     }
     println!("Loading model: {}", path.display());
-    Ok(Box::new(dna_assembler::ModelResolver::new(path, cfg)?))
+    Ok(Box::new(
+        dna_assembler::ModelResolver::new(path, cfg)?.with_min_margin(min_margin),
+    ))
 }
 
 /// Without the `ml` feature there is no inference engine.
 #[cfg(not(feature = "ml"))]
-fn make_model_resolver(_: &Path, _: &TrainingDataConfig) -> Result<Box<dyn BranchResolver>> {
+fn make_model_resolver(
+    _: &Path,
+    _: f32,
+    _: &TrainingDataConfig,
+) -> Result<Box<dyn BranchResolver>> {
     anyhow::bail!(
         "--resolver model wymaga binarki zbudowanej z obsluga modelu: \
          cargo build --release --features ml."
     );
+}
+
+/// Parse `--min-margin`: a finite number >= 0.
+fn parse_min_margin(s: &str) -> Result<f32, String> {
+    match s.parse::<f32>() {
+        Ok(x) if x.is_finite() && x >= 0.0 => Ok(x),
+        _ => Err(format!("oczekiwano liczby >= 0, podano '{s}'")),
+    }
 }
 
 /// Load a reference FASTA as one sequence string.
@@ -128,6 +147,7 @@ struct PipelineArgs {
     train_data_dir: PathBuf,
     resolver: ResolverArg,
     model: PathBuf,
+    min_margin: f32,
 }
 
 /// Shared simulation arguments reused by `simulate` and `pipeline`.
@@ -194,6 +214,11 @@ enum Commands {
         /// ONNX model; used only by --resolver model
         #[arg(long, default_value = DEFAULT_MODEL)]
         model: PathBuf,
+
+        /// Minimum margin between the best and the second best model score;
+        /// below it the model resolver cuts (0 = no threshold)
+        #[arg(long, default_value = "0", value_parser = parse_min_margin)]
+        min_margin: f32,
     },
 
     /// Run simulate then assemble in a single step.
@@ -234,6 +259,11 @@ enum Commands {
         /// ONNX model; used only by --resolver model
         #[arg(long, default_value = DEFAULT_MODEL)]
         model: PathBuf,
+
+        /// Minimum margin between the best and the second best model score;
+        /// below it the model resolver cuts (0 = no threshold)
+        #[arg(long, default_value = "0", value_parser = parse_min_margin)]
+        min_margin: f32,
     },
 }
 
@@ -251,6 +281,7 @@ fn main() -> Result<()> {
             resolver,
             reference,
             model,
+            min_margin,
         } => {
             let mut builder = AssemblerConfig::builder()
                 .input(input)
@@ -265,7 +296,7 @@ fn main() -> Result<()> {
                 (ResolverArg::Oracle, Some(path)) => Some(load_reference_string(&path)?),
                 _ => None,
             };
-            let mut resolver = make_resolver(resolver, reference, &model)?;
+            let mut resolver = make_resolver(resolver, reference, &model, min_margin)?;
             cmd_assemble(builder.build()?, resolver.as_mut())
         }
 
@@ -279,6 +310,7 @@ fn main() -> Result<()> {
             train_data_dir,
             resolver,
             model,
+            min_margin,
         } => cmd_pipeline(
             sim,
             PipelineArgs {
@@ -290,6 +322,7 @@ fn main() -> Result<()> {
                 train_data_dir,
                 resolver,
                 model,
+                min_margin,
             },
         ),
     }
@@ -356,6 +389,7 @@ fn cmd_pipeline(sim: SimArgs, args: PipelineArgs) -> Result<()> {
         train_data_dir,
         resolver,
         model,
+        min_margin,
     } = args;
 
     if gen_train_data && resolver != ResolverArg::Cut {
@@ -392,7 +426,7 @@ fn cmd_pipeline(sim: SimArgs, args: PipelineArgs) -> Result<()> {
     let ref_str = String::from_utf8(ref_seq)
         .map_err(|_| anyhow::anyhow!("Reference sequence is not valid UTF-8"))?;
     let oracle_ref = (resolver == ResolverArg::Oracle).then(|| ref_str.clone());
-    let mut branch_resolver = make_resolver(resolver, oracle_ref, &model)?;
+    let mut branch_resolver = make_resolver(resolver, oracle_ref, &model, min_margin)?;
 
     let mut analyzer: Option<Box<dyn JunctionAnalyzer>> = if gen_train_data {
         let ref_stem = sim

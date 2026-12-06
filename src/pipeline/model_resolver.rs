@@ -18,7 +18,9 @@
 //! `context_len` (100) bases of the contig, and the branches that pass the
 //! coverage filter with their first `branch_len` bases. It scores all
 //! candidates in one batch and follows the argmax (first base on a tie).
-//! With fewer than two candidates it cuts, like the other resolvers.
+//! With fewer than two candidates it cuts, like the other resolvers. With a
+//! minimum margin (`with_min_margin`) it also cuts when the best score leads
+//! the second best by less than that margin.
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -165,6 +167,38 @@ fn argmax(scores: &[f32]) -> Option<usize> {
     best
 }
 
+/// Best score minus the second best; `None` with fewer than two scores.
+fn margin(scores: &[f32]) -> Option<f32> {
+    let (mut first, mut second) = (f32::NEG_INFINITY, f32::NEG_INFINITY);
+    for &s in scores {
+        if s > first {
+            second = first;
+            first = s;
+        } else if s > second {
+            second = s;
+        }
+    }
+    (scores.len() >= 2).then_some(first - second)
+}
+
+/// Index to follow: the argmax, or `None` when its margin is below
+/// `min_margin`. A `min_margin` of 0 never cuts.
+fn pick(scores: &[f32], min_margin: f32) -> Option<usize> {
+    match margin(scores) {
+        Some(m) if m < min_margin => None,
+        _ => argmax(scores),
+    }
+}
+
+/// Value at quantile `q` of sorted `values` (nearest rank), `NaN` if empty.
+fn quantile(sorted: &[f32], q: f64) -> f32 {
+    if sorted.is_empty() {
+        return f32::NAN;
+    }
+    let rank = (q * (sorted.len() - 1) as f64).round() as usize;
+    sorted[rank]
+}
+
 /// Base index the max-coverage resolver would pick, `None` on a tie.
 fn maxcov_choice(branches: &[Branch]) -> Option<usize> {
     let max = branches.iter().map(|b| b.coverage).max()?;
@@ -192,8 +226,11 @@ pub struct ModelStats {
     pub candidates: usize,
     /// Decisions where max coverage is tied (maxcov would cut).
     pub maxcov_ties: usize,
-    /// Decisions where maxcov has a choice and the model picks another branch.
+    /// Decisions where maxcov has a choice and the model's argmax is another
+    /// branch (counted before the margin check).
     pub differs_from_maxcov: usize,
+    /// Decisions cut because the margin was below the minimum margin.
+    pub below_min_margin: usize,
     /// Wall time spent in encoding and inference.
     pub inference_time: Duration,
 }
@@ -203,8 +240,10 @@ pub struct ModelResolver {
     scorer: ModelScorer,
     min_branch_coverage: u32,
     context_window: usize,
+    min_margin: f32,
     stats: ModelStats,
     seen: HashSet<NodeId>,
+    margins: Vec<f32>,
 }
 
 impl ModelResolver {
@@ -227,9 +266,18 @@ impl ModelResolver {
             scorer,
             min_branch_coverage: cfg.min_branch_coverage,
             context_window: cfg.context_len,
+            min_margin: 0.0,
             stats: ModelStats::default(),
             seen: HashSet::new(),
+            margins: Vec::new(),
         })
+    }
+
+    /// Cut when the best score leads the second best by less than
+    /// `min_margin` (raw scores); 0, the default, never cuts.
+    pub fn with_min_margin(mut self, min_margin: f32) -> Self {
+        self.min_margin = min_margin;
+        self
     }
 
     /// Counters collected so far.
@@ -269,16 +317,21 @@ impl BranchResolver for ModelResolver {
         let start = Instant::now();
         let scores = self.scorer.score(ctx, &seqs)?;
         self.stats.inference_time += start.elapsed();
-        let chosen = argmax(&scores).map(|i| branches[i].base_idx);
+        let best = argmax(&scores).map(|i| branches[i].base_idx);
+        let chosen = pick(&scores, self.min_margin).map(|i| branches[i].base_idx);
+        self.margins.extend(margin(&scores));
 
         self.stats.decided += 1;
+        if chosen.is_none() {
+            self.stats.below_min_margin += 1;
+        }
         if self.seen.insert(node_id.clone()) {
             self.stats.junctions += 1;
         }
         self.stats.candidates += branches.len();
         match maxcov_choice(&branches) {
             None => self.stats.maxcov_ties += 1,
-            Some(m) if Some(m) != chosen => self.stats.differs_from_maxcov += 1,
+            Some(m) if Some(m) != best => self.stats.differs_from_maxcov += 1,
             Some(_) => {}
         }
         Ok(chosen)
@@ -291,17 +344,26 @@ impl BranchResolver for ModelResolver {
         } else {
             0.0
         };
+        let mut sorted = self.margins.clone();
+        sorted.sort_by(f32::total_cmp);
+        let q: Vec<String> = [0.1, 0.25, 0.5, 0.75, 0.9]
+            .iter()
+            .map(|&p| format!("{:.4}", quantile(&sorted, p)))
+            .collect();
         Some(format!(
             "Model: {} decisions at {} junctions (mean candidates {:.2}), \
              cut with < 2 candidates {}, differs from maxcov {} (maxcov ties {}), \
-             inference {:.2} s",
+             inference {:.2} s, min margin {}: cut {} (margin p10/p25/p50/p75/p90 {})",
             s.decided,
             s.junctions,
             mean,
             s.too_few_candidates,
             s.differs_from_maxcov,
             s.maxcov_ties,
-            s.inference_time.as_secs_f64()
+            s.inference_time.as_secs_f64(),
+            self.min_margin,
+            s.below_min_margin,
+            q.join("/")
         ))
     }
 }
@@ -332,6 +394,35 @@ mod tests {
     fn argmax_takes_the_first_maximum() {
         assert_eq!(argmax(&[0.1, 0.5, 0.5, -1.0]), Some(1));
         assert_eq!(argmax(&[]), None);
+    }
+
+    #[test]
+    fn margin_is_best_minus_second_best() {
+        assert_eq!(margin(&[0.2, 1.0, 0.5]), Some(0.5));
+        assert_eq!(margin(&[1.0, 1.0]), Some(0.0));
+        assert_eq!(margin(&[1.0]), None);
+    }
+
+    #[test]
+    fn pick_cuts_below_the_min_margin() {
+        let scores = [0.5, 1.0, 0.25];
+        // Margin 0.5: follows the argmax at or below 0.5, cuts above.
+        assert_eq!(pick(&scores, 0.0), Some(1));
+        assert_eq!(pick(&scores, 0.25), Some(1));
+        assert_eq!(pick(&scores, 0.5), Some(1));
+        assert_eq!(pick(&scores, 0.75), None);
+        // A tie has margin 0: cut by any positive threshold, kept at 0.
+        assert_eq!(pick(&[0.5, 0.5], 0.0), Some(0));
+        assert_eq!(pick(&[0.5, 0.5], 1e-6), None);
+    }
+
+    #[test]
+    fn quantile_takes_the_nearest_rank() {
+        let v = [0.0, 1.0, 2.0, 3.0, 4.0];
+        assert_eq!(quantile(&v, 0.5), 2.0);
+        assert_eq!(quantile(&v, 0.9), 4.0);
+        assert_eq!(quantile(&v, 0.1), 0.0);
+        assert!(quantile(&[], 0.5).is_nan());
     }
 
     /// Minimal JSON value and parser for the golden fixture (test-only, so
