@@ -257,7 +257,7 @@ Prawdziwe rozstrzygniecie tych przypadkow lezy nie w architekturze okna kontekst
 ## 8. Ograniczenia
 
 - Sweep dlugosci kontekstu (4.2), test z i bez pokrycia (4.1) i analiza wg dlugosci kontekstu (4.3) to pojedynczy fold 1, nie pelne 5-fold CV.
-- Zapisane wyjscia notebooka 05 pochodza ze zbioru n=3939, a aktualne dane maja n=3965; przejscie grafu jest niedeterministyczne (REQ019).
+- Zapisane wyjscia notebooka 05 pochodza ze zbioru n=3939, a aktualne dane maja n=3965; przejscie grafu jest niedeterministyczne (REQ019) (stan w chwili generowania danych; od commita fd91671 przejscie jest deterministyczne).
 - Walidacja sprzed poprawki stronniczosci pozycyjnej (sekcja 2, [transfer-a-b.md](transfer-a-b.md), sekcja 2).
 - Podzial CV jest po wierszach CSV, a 71% labeled wierszy dzieli `node_seq` z innym wierszem, wiec walidacja moze byc zawyzona (REQ022, [../data.md](../data.md), Podzialy).
 - Generator ogranicza kontekst do 100 nt, wiec `context_len` powyzej 100 to tylko padding ([transfer-a-b.md](transfer-a-b.md), 7.2).

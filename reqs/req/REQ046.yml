@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Galaz za junctionem startuje od junctionu
+level: 1.11
+links:
+- CAT001: qtObB17RKohbi2rkociZso-Cj7X5rjuo1e8VR6TBNwk=
+normative: true
+ref: ''
+references:
+- path: src/core/graph/debruijn.rs
+  type: file
+reviewed: 5Dpqdqu3WQ3je0L9XbhALQVqTvBT1MwCZv-oLLwHQN0=
+text: |
+  Junction (wezel z out_degree >= 2), na ktorym kontig zostal uciety, trafia do kolejki FIFO. Po przejsciu 1, a w przejsciu 2 po kazdym kontigu, kazdy junction z kolejki startuje po jednym kontigu na kazda nieodwiedzona krawedz wychodzaca, w kolejnosci zasad A, C, G, T. Kazda galaz jest wiec przechodzona od pierwszej krawedzi i zaczyna sie (k-1)-merem junctionu, a nie w srodku galezi. Przejscie 2 obsluguje tylko krawedzie, do ktorych nie prowadzi zaden start ani junction (czyste cykle).

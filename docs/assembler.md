@@ -77,10 +77,11 @@ Przyklad z eksperymentow:
 ### Przejscie grafu i ciecie kontigow
 
 - `DeBruijnGraph::traverse`, wywolywane przez `SimpleAssembler`.
-- Przejscie 1 startuje z wezlow z in-degree != 1 i idzie kazda nieodwiedzona krawedzia wychodzaca.
+- Przejscie 1 startuje z wezlow z in-degree != 1 (zrodla i punkty zbiegu) i idzie kazda nieodwiedzona krawedzia wychodzaca.
 - Kontig konczy sie, gdy nastepny wezel ma out-degree 0 (martwy koniec), out-degree >= 2 (junction) albo krawedz byla juz odwiedzona (cykl).
 - Na wezle z out-degree >= 2 wywolywany jest `JunctionAnalyzer::analyze` z sekwencja kontigu do tego miejsca.
-- Przejscie 2 bierze wszystkie krawedzie jeszcze nieodwiedzone.
+- Junction, na ktorym kontig zostal uciety, trafia do kolejki FIFO. Po przejsciu 1 kazdy junction z kolejki startuje po jednym kontigu na kazda nieodwiedzona krawedz wychodzaca, w kolejnosci zasad A, C, G, T; junctiony napotkane przy tym trafiaja na koniec kolejki. Dzieki temu kazda galaz jest przechodzona od pierwszej krawedzi i zaczyna sie (k-1)-merem junctionu (REQ046).
+- Przejscie 2 bierze krawedzie jeszcze nieodwiedzone, czyli czyste cykle; junctiony uciete w przejsciu 2 obsluguje ta sama kolejka.
 - Starty obu przejsc sa sortowane wedlug klucza (wezla albo k-meru), nie brane w kolejnosci `HashMap`, wiec te same odczyty daja te same kontigi w tej samej kolejnosci (REQ019).
 - Kontigi trafiaja do `contigs.fasta` (linie po 60 znakow, naglowek z `len`, `avg_cov`, `edges`).
 
@@ -135,7 +136,7 @@ Przyklad z eksperymentow:
 ## Znane ograniczenia
 
 - CSV w `data/training/` powstaly, zanim przejscie stalo sie deterministyczne (REQ019); wtedy kolejnosc, `contig_id` i zbior zapisanych junctionow zmienialy sie miedzy uruchomieniami, a liczba oznaczonych wahala sie o ok. 1%.
-- Galezie za junctionem z in-degree 1 nie sa startami w przejsciu 1, wiec obsluguje je przejscie 2 w kolejnosci kluczy k-merow; kontig moze wtedy zaczac sie w srodku galezi, a galaz rozpada sie na kilka kontigow (sprawdzone na malym przykladzie).
+- CSV w `data/training/` i wyniki w raportach powstaly, zanim galezie za junctionem zaczely startowac od junctionu (REQ046). Wtedy galezie za junctionem z in-degree 1 obslugiwalo przejscie 2, kontig mogl zaczac sie w srodku galezi, a galaz rozpadala sie na kilka kontigow. Na H. pylori (k=21, 100x, seed 42) poprawka zmniejszyla liczbe kontigow z 4473 do 1361 i podniosla N50 z 4905 do 7911 bp; zbior junctionow i etykiet w CSV sie nie zmienil, zmienily sie konteksty i glebokosci czesci wierszy.
 - Liczone jest tylko N50, bez NG50.
 - Odczyty bez bledow sekwencjonowania, stala dlugosc (REQ023).
 - Odczyty tylko z nici prostej; graf nie laczy k-meru z jego reverse complement (REQ023).

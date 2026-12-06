@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Galaz za junctionem startuje od junctionu
+level: 1.11
+links:
+- REQ046: NZ0YUNpCJ7msFuWtPPeqYqHP1AtPF4XYFM_2iCKN2V8=
+normative: true
+ref: ''
+references:
+- path: src/core/graph/debruijn.rs
+  type: file
+reviewed: QvDJ3L3zraS20AiIa-q5qZFZVSNP-D2Qr2TvfAoXS-0=
+text: |
+  src/core/graph/debruijn.rs::tests::each_branch_after_a_split_is_one_contig: dwa odczyty z ta sama 60 bp sekwencja poczatkowa i roznymi 80 bp ogonami (A i C) daja junction z in_degree 1 i out_degree 2; przejscie zwraca dokladnie trzy kontigi: sekwencje poczatkowa oraz kazdy ogon poprzedzony (k-1)-merem junctionu.

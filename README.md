@@ -7,7 +7,7 @@ W repozytorium jest asembler w Rust (graf de Bruijna, symulator odczytow, genera
 ## Znane ograniczenia
 
 - Rekordy wielorekordowego FASTA sa sklejane w jedna sekwencje bez separatora, wiec na granicach rekordow powstaja sztuczne k-mery i junctiony (REQ029, [docs/assembler.md](docs/assembler.md)).
-- Drugie przejscie grafu bierze nieodwiedzone krawedzie po kolei wedlug klucza k-meru, wiec kontig moze zaczac sie w srodku galezi, a galaz rozpasc sie na kilka kontigow ([docs/assembler.md](docs/assembler.md)).
+- CSV w `data/training/` i wyniki w raportach powstaly, zanim galezie za junctionem zaczely startowac od junctionu; wtedy galaz mogla rozpasc sie na kilka kontigow, a kontekst czesci wierszy byl krotszy ([docs/assembler.md](docs/assembler.md), REQ046).
 - Przejscie grafu jest deterministyczne (REQ019), ale CSV w `data/training/` i wyniki w raportach powstaly wczesniej, przy kolejnosci zaleznej od `HashMap`; ponowne wygenerowanie da inne pliki, a liczba oznaczonych junctionow moze sie roznic o ok. 1%.
 - Asembler liczy tylko N50, bez NG50; NG50 w raporcie pochodzi z zewnetrznej oceny (QUAST, [docs/reports/single-organism.md](docs/reports/single-organism.md)).
 - Generator zapisuje staly kontekst do 100 nt, wiec `--context_len` powyzej 100 w treningu to dopelnienie zerami ([docs/data.md](docs/data.md)).
