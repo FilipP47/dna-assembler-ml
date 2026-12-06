@@ -1,0 +1,17 @@
+active: true
+derived: false
+header: |
+  Resolvery galezi w junctionie
+level: 1.12
+links:
+- CAT001: qtObB17RKohbi2rkociZso-Cj7X5rjuo1e8VR6TBNwk=
+normative: true
+ref: ''
+references:
+- path: src/pipeline/resolver.rs
+  type: file
+- path: src/core/graph/debruijn.rs
+  type: file
+reviewed: 6AIzZ4XJcB3P24xn_NT0rKCq1Q_QCuraseSETes7zJI=
+text: |
+  W kazdym junctionie przejscie po wywolaniu analizatora pyta BranchResolver o galaz: Some(zasada) przedluza kontig ta galezia, None go tnie; junction i tak trafia do kolejki rozgalezien, a galaz wybrana przez resolver nie jest przechodzona drugi raz, wiec kazda krawedz grafu jest w dokladnie jednym kontigu. Resolvery biora pod uwage tylko galezie z pokryciem >= min_branch_coverage i tna, gdy zostaja mniej niz 2. --resolver cut (domyslny) zawsze tnie; maxcov wybiera galaz o najwyzszym pokryciu i tnie przy remisie na maksimum; oracle wybiera galaz z etykiety find_ground_truth dla ostatnich context_len = 100 nt kontigu i tnie przy Ambiguous i NotFound. Wynik kazdego resolvera jest powtarzalny dla tych samych odczytow.

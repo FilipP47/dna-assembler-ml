@@ -2,7 +2,7 @@
 
 ## Stan projektu
 
-W repozytorium jest asembler w Rust (graf de Bruijna, symulator odczytow, generator danych treningowych), model MV1 w Pythonie (`ml/`) oraz wyniki ewaluacji zero-shot w [docs/reports/](docs/reports/README.md). Model nie jest jeszcze wlaczony do asemblera: asembler nadal tnie kontigi w kazdym junctionie, a model jest trenowany i oceniany osobno na plikach CSV. Wpiecie modelu w asembler to kolejny krok potrzebny do zakonczenia projektu.
+W repozytorium jest asembler w Rust (graf de Bruijna, symulator odczytow, generator danych treningowych), model MV1 w Pythonie (`ml/`) oraz wyniki ewaluacji zero-shot w [docs/reports/](docs/reports/README.md). Model nie jest jeszcze wlaczony do asemblera: domyslnie asembler tnie kontigi w kazdym junctionie (`--resolver cut`), a `--resolver maxcov` i `--resolver oracle` lacza je heurystyka pokrycia albo wyrocznia z referencji ([docs/assembler.md](docs/assembler.md)); model jest trenowany i oceniany osobno na plikach CSV. Wpiecie modelu w asembler to kolejny krok potrzebny do zakonczenia projektu.
 
 ## Znane ograniczenia
 
@@ -18,7 +18,7 @@ W repozytorium jest asembler w Rust (graf de Bruijna, symulator odczytow, genera
 
 Kod jest udostepniony na licencji MIT ([LICENSE](LICENSE)). Genomy referencyjne pochodza z publicznych baz NCBI (RefSeq/GenBank) i nie sa w repozytorium; repozytorium zawiera tylko numery akcesji. Obowiazuja warunki NCBI: https://www.ncbi.nlm.nih.gov/home/about/policies/. Zasady udostepniania wag modelu i plikow CSV z danymi treningowymi sa do ustalenia.
 
-De novo asembler DNA na grafie de Bruijna (Rust) z niewielkim modelem PyTorch, ktory uczy sie wskazywac galaz kontynuujaca genom w junctionie (wezel, w ktorym co najmniej 2 galezie maja pokrycie >= 2, REQ024). Rust symuluje odczyty, buduje graf, tnie kontigi w wezlach z out-degree >= 2 i zapisuje po jednym wierszu treningowym na junction do `data/training/*.csv`. Python (`ml/`) czyta te CSV, trenuje model mv1 i ocenia go wzgledem baseline max-coverage.
+De novo asembler DNA na grafie de Bruijna (Rust) z niewielkim modelem PyTorch, ktory uczy sie wskazywac galaz kontynuujaca genom w junctionie (wezel, w ktorym co najmniej 2 galezie maja pokrycie >= 2, REQ024). Rust symuluje odczyty, buduje graf, domyslnie tnie kontigi w wezlach z out-degree >= 2 i zapisuje po jednym wierszu treningowym na junction do `data/training/*.csv`. Python (`ml/`) czyta te CSV, trenuje model mv1 i ocenia go wzgledem baseline max-coverage.
 
 Dokumentacja: [docs/README.md](docs/README.md).
 

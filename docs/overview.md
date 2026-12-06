@@ -10,7 +10,7 @@ Asembler na grafie de Bruijna przechodzi graf zachlannie i konczy kontig w kazdy
 
 1. Symulator losuje odczyty z genomu referencyjnego (`src/pipeline/simulator/`).
 2. Z odczytow powstaje graf de Bruijna; wezly to (k-1)-mery, krawedzie to k-mery (`src/core/graph/`).
-3. Przejscie grafu tnie kontigi w wezlach z out-degree >= 2 i zapisuje je do `contigs.fasta` (REQ001).
+3. Przejscie grafu w wezlach z out-degree >= 2 pyta resolver galezi: domyslny `--resolver cut` tnie tam kontig, `maxcov` i `oracle` moga go przedluzyc (REQ047); kontigi trafiaja do `contigs.fasta` (REQ001).
 4. Dla kazdego junctionu generator wyznacza poprawna galaz przez wyszukanie kontekstu w referencji (REQ003) i zapisuje wiersz do `data/training/<genom>_training.csv` (REQ002).
 5. Python wczytuje CSV, buduje pary (poprawna, bledna galaz) i trenuje model mv1 (`ml/`).
 6. Ewaluacja liczy junction accuracy i porownuje z baseline max-coverage, takze zero-shot na genomach spoza treningu.

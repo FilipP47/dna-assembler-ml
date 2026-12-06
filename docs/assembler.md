@@ -31,6 +31,8 @@ Flagi i wartosci domyslne:
 | `--save-reads` | pipeline | wylaczona | zapisuje odczyty do `<results-dir>/reads.fasta` |
 | `--gen-train-data` | pipeline | wylaczona | generuje CSV treningowy |
 | `--train-data-dir` | pipeline | `data/training` | katalog CSV, wymaga `--gen-train-data` |
+| `--resolver` | assemble, pipeline | `cut` | co robic w junctionie: `cut`, `maxcov` albo `oracle` (zob. Resolvery galezi, REQ047); `--gen-train-data` tylko z `cut` (REQ048) |
+| `--reference` | assemble | brak | genom referencyjny FASTA, uzywany tylko przez `--resolver oracle`; bez niego `oracle` konczy sie bledem (REQ048) |
 
 Przyklad z eksperymentow:
 
@@ -51,7 +53,8 @@ Przyklad z eksperymentow:
 | `src/pipeline/simulator/` | trait `ReadSimulator`, `RandomReadSimulator` |
 | `src/pipeline/assembler/` | trait `Assembler`, `SimpleAssembler` |
 | `src/pipeline/analysis/` | trait `JunctionAnalyzer`, `JunctionContext`, `MlDataCollector` |
-| `src/pipeline/junction_features.rs` | cechy junctionu wspolne dla generatora i przyszlych resolverow: filtr pokrycia i sekwencje galezi (`covered_branches`, `extract_branch_sequence`), `total_reads` i `cov_ratio_max` (`CoverageSummary`), `upstream_repeat_len` |
+| `src/pipeline/resolver.rs` | trait `BranchResolver`, `CutResolver`, `MaxCoverageResolver`, `OracleResolver` |
+| `src/pipeline/junction_features.rs` | cechy junctionu wspolne dla generatora i resolverow: filtr pokrycia i sekwencje galezi (`covered_branches`, `extract_branch_sequence`), `total_reads` i `cov_ratio_max` (`CoverageSummary`), `upstream_repeat_len` |
 | `src/pipeline/training_data/` | `TrainingDataGenerator` (`generator.rs`), etykiety (`ground_truth.rs`) |
 | `src/infra/config/` | `SimulatorConfig`, `AssemblerConfig` (buildery) |
 | `src/infra/io/` | `FastaReader`, `FastaWriter`, `reader_for_path` |
@@ -79,12 +82,26 @@ Przyklad z eksperymentow:
 
 - `DeBruijnGraph::traverse`, wywolywane przez `SimpleAssembler`.
 - Przejscie 1 startuje z wezlow z in-degree != 1 (zrodla i punkty zbiegu) i idzie kazda nieodwiedzona krawedzia wychodzaca.
-- Kontig konczy sie, gdy nastepny wezel ma out-degree 0 (martwy koniec), out-degree >= 2 (junction) albo krawedz byla juz odwiedzona (cykl).
-- Na wezle z out-degree >= 2 wywolywany jest `JunctionAnalyzer::analyze` z sekwencja kontigu do tego miejsca.
-- Junction, na ktorym kontig zostal uciety, trafia do kolejki FIFO. Po przejsciu 1 kazdy junction z kolejki startuje po jednym kontigu na kazda nieodwiedzona krawedz wychodzaca, w kolejnosci zasad A, C, G, T; junctiony napotkane przy tym trafiaja na koniec kolejki. Dzieki temu kazda galaz jest przechodzona od pierwszej krawedzi i zaczyna sie (k-1)-merem junctionu (REQ046).
+- Kontig konczy sie, gdy nastepny wezel ma out-degree 0 (martwy koniec), krawedz byla juz odwiedzona (cykl) albo wezel ma out-degree >= 2 (junction) i resolver zdecyduje o cieciu.
+- Na wezle z out-degree >= 2 najpierw wywolywany jest `JunctionAnalyzer::analyze` (z grafem i sekwencja kontigu do tego miejsca), potem `BranchResolver::choose`. Wybrana galaz przedluza kontig; `None` go tnie. Z `CutResolver` (domyslny `--resolver cut`) kazdy junction tnie kontig, jak w klasycznym asemblerze.
+- Kazdy junction, do ktorego dotarl kontig, trafia do kolejki FIFO, takze gdy resolver wybral galaz. Po przejsciu 1 kazdy junction z kolejki startuje po jednym kontigu na kazda nieodwiedzona krawedz wychodzaca, w kolejnosci zasad A, C, G, T; galaz wybrana przez resolver jest juz odwiedzona i zostaje pominieta, wiec zadna krawedz nie trafia do dwoch kontigow. Junctiony napotkane przy tym trafiaja na koniec kolejki. Dzieki temu kazda niewybrana galaz jest przechodzona od pierwszej krawedzi i zaczyna sie (k-1)-merem junctionu (REQ046).
 - Przejscie 2 bierze krawedzie jeszcze nieodwiedzone, czyli czyste cykle; junctiony uciete w przejsciu 2 obsluguje ta sama kolejka.
 - Starty obu przejsc sa sortowane wedlug klucza (wezla albo k-meru), nie brane w kolejnosci `HashMap`, wiec te same odczyty daja te same kontigi w tej samej kolejnosci (REQ019).
 - Kontigi trafiaja do `contigs.fasta` (linie po 60 znakow, naglowek z `len`, `avg_cov`, `edges`).
+
+### Resolvery galezi
+
+Resolver (`src/pipeline/resolver.rs`) dostaje graf, wezel junctionu i sekwencje kontigu do tego miejsca i zwraca indeks zasady wybranej galezi albo `None`. Wszystkie resolvery biora pod uwage tylko galezie z pokryciem >= `min_branch_coverage` = 2, jak generator danych; gdy po filtrze zostaja mniej niz 2 galezie, tna (REQ024, REQ047).
+
+| `--resolver` | Typ | Decyzja |
+|---|---|---|
+| `cut` | `CutResolver` | zawsze tnie; baseline i jedyny tryb dla `--gen-train-data` |
+| `maxcov` | `MaxCoverageResolver` | galaz o najwyzszym pokryciu; przy remisie na maksimum tnie |
+| `oracle` | `OracleResolver` | galaz z etykiety `find_ground_truth` dla ostatnich 100 nt kontigu, jak w danych treningowych; przy `Ambiguous` i `NotFound` tnie. Wymaga referencji. |
+
+Wyrocznia to gorna granica dla resolvera, ktory widzi ten sam kontekst co model. Przy `--gen-train-data` dozwolony jest tylko `cut`, bo przy laczeniu konteksty bylyby dluzsze niz w danych treningowych (REQ048).
+
+Na H. pylori (k=21, 100x, seed 42): `cut` 1361 kontigow i N50 7911 bp, `maxcov` 699 i 11287 bp, `oracle` 1009 i 11607 bp. Kontigi, ktore nie sa podciagiem referencji (przyblizona miara chimer): `cut` 2 (762 bp), `maxcov` 63 (633 499 bp), `oracle` 3 (26 842 bp). Wyzsze N50 `maxcov` idzie wiec w parze z wieloma blednymi polaczeniami; pelna ocene (NGA50, misasemblacje) daje QUAST.
 
 ### N50
 
@@ -138,6 +155,7 @@ Przyklad z eksperymentow:
 
 - CSV w `data/training/` powstaly, zanim przejscie stalo sie deterministyczne (REQ019); wtedy kolejnosc, `contig_id` i zbior zapisanych junctionow zmienialy sie miedzy uruchomieniami, a liczba oznaczonych wahala sie o ok. 1%.
 - CSV w `data/training/` i wyniki w raportach powstaly, zanim galezie za junctionem zaczely startowac od junctionu (REQ046). Wtedy galezie za junctionem z in-degree 1 obslugiwalo przejscie 2, kontig mogl zaczac sie w srodku galezi, a galaz rozpadala sie na kilka kontigow. Na H. pylori (k=21, 100x, seed 42) poprawka zmniejszyla liczbe kontigow z 4473 do 1361 i podniosla N50 z 4905 do 7911 bp; zbior junctionow i etykiet w CSV sie nie zmienil, zmienily sie konteksty i glebokosci czesci wierszy.
+- Punkt zbiegu (in-degree >= 2, poczatek powtorzenia) jest startem przejscia 1. Jesli w kolejnosci sortowania wypada przed startem prowadzacym do flanki, kontig zaczyna sie na powtorzeniu, jego kontekst to samo powtorzenie, a wyrocznia (i kazdy resolver patrzacy na kontekst) nie moze rozstrzygnac junctionu. Laczenie zalezy wiec od kolejnosci startow; to samo zjawisko daje wiersze `ambiguous` z `repeat_len == depth` w CSV.
 - Liczone jest tylko N50, bez NG50.
 - Odczyty bez bledow sekwencjonowania, stala dlugosc (REQ023).
 - Odczyty tylko z nici prostej; graf nie laczy k-meru z jego reverse complement (REQ023).
@@ -157,7 +175,9 @@ Przyklad z eksperymentow:
 | `src/pipeline/simulator/random.rs` | symulator, w tym powtarzalnosc dla seeda (REQ004, REQ023) |
 | `src/pipeline/training_data/ground_truth.rs` | Known, Ambiguous, NotFound, RC (REQ003) |
 | `src/pipeline/training_data/generator.rs` | filtr pokrycia i okna kontekstu/galezi (REQ024, REQ025) |
+| `src/pipeline/resolver.rs` | `cut` nigdy nie laczy, `maxcov` wybiera wyzsze pokrycie, tnie przy remisie i ponizej progu pokrycia, `oracle` laczy powtorzenie z ogonem tej samej kopii i tnie dla kontekstu w samym powtorzeniu (REQ047) |
+| `src/core/graph/debruijn.rs` | determinizm przejscia (REQ019), galaz za junctionem jako jeden kontig (REQ046), kazda krawedz w dokladnie jednym kontigu i powtarzalnosc dla kazdego resolvera (REQ047) |
 | `src/pipeline/junction_features.rs` | sekwencja galezi (dlugosc, martwy koniec, nastepny junction), filtr pokrycia w kolejnosci zasad, `total_reads` i `cov_ratio_max`, `repeat_len` do punktu zbiegu, zrodla i limitu (REQ024, REQ025) |
-| `tests/cli_pipeline.rs` | `pipeline` end-to-end: kontigi, schemat CSV, k = 31, blad bez junctionow (REQ001, REQ002, REQ027) |
+| `tests/cli_pipeline.rs` | `pipeline` end-to-end: kontigi, schemat CSV, k = 31, blad bez junctionow, identyczny wynik dwoch uruchomien (REQ001, REQ002, REQ019, REQ027); `maxcov` i `oracle` powtarzalne, bledy `--gen-train-data` z resolverem innym niz `cut` i `oracle` bez `--reference` (REQ047, REQ048) |
 
 Testy jednostkowe sa w modulach `#[cfg(test)]`. Uruchomienie: `cargo test` (wszystkie) lub `cargo test --test cli_pipeline` (tylko end-to-end).
