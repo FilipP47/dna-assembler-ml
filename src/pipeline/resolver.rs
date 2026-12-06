@@ -262,14 +262,13 @@ mod tests {
     /// its own flank and followed by its own tail (A after copy 1, C after
     /// copy 2). Returns the genome and the two copies with their flank and tail.
     ///
-    /// The genome starts with `AAAAA` and the repeat with `T`, so the genome's
-    /// source node sorts before the repeat's merge node and pass 1 enters
-    /// the repeat from the first flank. Started at the merge node instead,
-    /// the contig's context would be the repeat alone (Ambiguous label).
-    fn two_copy_genome() -> (String, [String; 2]) {
+    /// The genome starts with `start` (5 bases) and the repeat with
+    /// `repeat_first`; these fix whether the genome's source node sorts
+    /// before or after the repeat's merge node.
+    fn two_copy_genome(start: &str, repeat_first: char) -> (String, [String; 2]) {
         let mut rng = StdRng::seed_from_u64(9);
-        let repeat = format!("T{}", random_seq(&mut rng, 29));
-        let f1 = format!("AAAAA{}A", random_seq(&mut rng, 194));
+        let repeat = format!("{repeat_first}{}", random_seq(&mut rng, 29));
+        let f1 = format!("{start}{}A", random_seq(&mut rng, 194));
         let f2 = format!("{}C", random_seq(&mut rng, 199));
         let t1 = format!("A{}", random_seq(&mut rng, 199));
         let t2 = format!("C{}", random_seq(&mut rng, 199));
@@ -289,20 +288,18 @@ mod tests {
         graph_from(&reads)
     }
 
-    #[test]
-    fn oracle_joins_a_repeat_with_the_correct_tail() {
-        let (genome, [joined1, joined2]) = two_copy_genome();
+    /// The oracle joins the repeat with the tail of the copy it was entered
+    /// from, and no contig is chimeric.
+    fn assert_oracle_joins(start: &str, repeat_first: char) {
+        let (genome, [joined1, joined2]) = two_copy_genome(start, repeat_first);
         let graph = tiled_graph(&genome);
         let mut oracle = OracleResolver::new(genome.clone(), &TrainingDataConfig::default());
 
         let got = contigs(&graph, &mut oracle);
 
-        // Every contig is a substring of the genome: no chimera.
         for c in &got {
             assert!(genome.contains(c.as_str()), "chimeric contig {c}");
         }
-        // The contig that reaches the repeat from a flank continues into the
-        // tail of the same copy.
         assert!(
             got.iter()
                 .any(|c| c.contains(joined1.as_str()) || c.contains(joined2.as_str())),
@@ -312,8 +309,25 @@ mod tests {
     }
 
     #[test]
+    fn oracle_joins_a_repeat_when_the_source_sorts_first() {
+        assert_oracle_joins("AAAAA", 'T');
+    }
+
+    #[test]
+    fn oracle_joins_a_repeat_when_the_merge_node_sorts_first() {
+        // The repeat's merge node sorts before the genome's source. Pass 1
+        // must still enter the repeat from the flank, not start at the merge
+        // node with a context made of the repeat alone.
+        let (genome, _) = two_copy_genome("TTTTT", 'A');
+        let merge = NodeId::encode(&genome.as_bytes()[200..200 + K - 1]);
+        let source = NodeId::encode(&genome.as_bytes()[..K - 1]);
+        assert!(merge < source);
+        assert_oracle_joins("TTTTT", 'A');
+    }
+
+    #[test]
     fn oracle_picks_the_tail_of_the_copy_in_the_context() {
-        let (genome, _) = two_copy_genome();
+        let (genome, _) = two_copy_genome("AAAAA", 'T');
         let graph = tiled_graph(&genome);
         let mut oracle = OracleResolver::new(genome.clone(), &TrainingDataConfig::default());
         // Copy 1 occupies genome[0..430], copy 2 genome[430..860]; the repeat
@@ -329,7 +343,7 @@ mod tests {
 
     #[test]
     fn oracle_cuts_when_the_context_is_inside_the_repeat() {
-        let (genome, _) = two_copy_genome();
+        let (genome, _) = two_copy_genome("AAAAA", 'T');
         let graph = tiled_graph(&genome);
         let mut oracle = OracleResolver::new(genome.clone(), &TrainingDataConfig::default());
         // Context made of the repeat only: both copies match, the label is

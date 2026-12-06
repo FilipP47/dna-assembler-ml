@@ -7,9 +7,14 @@
 //!
 //! ## Traversal
 //! Greedy contig extraction:
-//!   Pass 1 - Start from every node where `in_degree != 1` (sources and
-//!             convergence points). For each unvisited outgoing edge, walk
-//!             forward appending the last base of each k-mer until:
+//!   Pass 1 - Start from every source (`in_degree == 0`), then drain the
+//!             split queue, then start from every convergence point
+//!             (`in_degree >= 2`) not yet walked through, draining the queue
+//!             after each. A repeat is thus entered from its flank whenever
+//!             some walk reaches it, and only started at its merge node
+//!             (context = repeat alone) when nothing does. For each
+//!             unvisited outgoing edge, walk forward appending the last base
+//!             of each k-mer until:
 //!               - dead end   (out_degree == 0) -> end of contig
 //!               - junction   (out_degree  > 1) -> ask the branch resolver;
 //!                 continue along the chosen branch or cut contig here
@@ -23,8 +28,9 @@
 //!   Pass 2 - Pick up any edges still unvisited (pure cycles); junctions
 //!             cut there are drained the same way.
 //!
-//! Start points are visited sorted by key, not in `HashMap` order, so the
-//! same reads always give the same contigs in the same order.
+//! Within each group, start points are visited sorted by key, not in
+//! `HashMap` order, so the same reads always give the same contigs in the
+//! same order.
 
 use anyhow::Result;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -172,23 +178,22 @@ impl DeBruijnGraph {
             resolver,
         };
 
-        // Pass 1: start from sources (in_degree == 0) and convergence points
-        // (in_degree > 1). A split node with in_degree == 1 is not a start;
-        // its branches come from the split queue below.
-        let mut start_ids: Vec<NodeId> = self
-            .nodes
-            .iter()
-            .filter(|(_, n)| n.in_degree != 1)
-            .map(|(id, _)| id.clone())
-            .collect();
-        start_ids.sort_unstable();
-
-        for node_id in &start_ids {
-            self.extract_from_node(node_id, &mut st)?;
+        // Pass 1a: sources (in_degree == 0), then the branches after every
+        // junction they reach. A split node with in_degree == 1 is never a
+        // start; its branches come from the split queue.
+        for node_id in self.sorted_nodes(|n| n.in_degree == 0) {
+            self.extract_from_node(&node_id, &mut st)?;
         }
-
-        // Branches after every junction reached in pass 1.
         self.drain_splits(&mut st)?;
+
+        // Pass 1b: convergence points (in_degree >= 2) whose outgoing edges no
+        // walk has taken yet, e.g. a repeat reachable only through itself.
+        // Starting them after 1a means a repeat reached from a flank is
+        // walked with that flank in its context.
+        for node_id in self.sorted_nodes(|n| n.in_degree >= 2) {
+            self.extract_from_node(&node_id, &mut st)?;
+            self.drain_splits(&mut st)?;
+        }
 
         // Pass 2: pick up any remaining edges (pure cycles).
         let mut remaining: Vec<(KmerKey, NodeId)> = self
@@ -209,6 +214,18 @@ impl DeBruijnGraph {
         }
 
         Ok(st.contigs)
+    }
+
+    /// Ids of the nodes matching `keep`, sorted by key (not `HashMap` order).
+    fn sorted_nodes(&self, keep: impl Fn(&DeBruijnNode) -> bool) -> Vec<NodeId> {
+        let mut ids: Vec<NodeId> = self
+            .nodes
+            .iter()
+            .filter(|(_, n)| keep(n))
+            .map(|(id, _)| id.clone())
+            .collect();
+        ids.sort_unstable();
+        ids
     }
 
     /// Start one contig from `node_id` along each unvisited outgoing edge,
@@ -454,27 +471,10 @@ mod tests {
         ]
     }
 
-    /// Like `genome_with_repeats`, but the genome starts with `AAAAA` and the
-    /// repeat with `T`, so the source sorts before the repeat's merge node and
-    /// pass 1 enters the first repeat copy from its flank (where the oracle
-    /// can resolve it).
-    fn genome_entered_from_flank() -> String {
-        let mut rng = StdRng::seed_from_u64(7);
-        let repeat = format!("T{}", random_seq(&mut rng, 59));
-        let mut genome = String::from("AAAAA");
-        for _ in 0..3 {
-            genome.push_str(&random_seq(&mut rng, 400));
-            genome.push_str(&repeat);
-        }
-        genome.push_str(&random_seq(&mut rng, 400));
-        genome
-    }
-
     #[test]
     fn every_edge_is_in_exactly_one_contig_for_every_resolver() {
-        // maxcov joins in the first genome, the oracle in the second.
         let mut joined = [false; 3];
-        for genome in [genome_with_repeats(), genome_entered_from_flank()] {
+        for genome in [genome_with_repeats()] {
             let graph = DeBruijnGraph::build(&tiled_reads(&genome), K).unwrap();
             let mut cut_count = 0;
             for (i, mut resolver) in all_resolvers(&genome).into_iter().enumerate() {
