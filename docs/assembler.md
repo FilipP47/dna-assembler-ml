@@ -51,6 +51,7 @@ Przyklad z eksperymentow:
 | `src/pipeline/simulator/` | trait `ReadSimulator`, `RandomReadSimulator` |
 | `src/pipeline/assembler/` | trait `Assembler`, `SimpleAssembler` |
 | `src/pipeline/analysis/` | trait `JunctionAnalyzer`, `JunctionContext`, `MlDataCollector` |
+| `src/pipeline/junction_features.rs` | cechy junctionu wspolne dla generatora i przyszlych resolverow: filtr pokrycia i sekwencje galezi (`covered_branches`, `extract_branch_sequence`), `total_reads` i `cov_ratio_max` (`CoverageSummary`), `upstream_repeat_len` |
 | `src/pipeline/training_data/` | `TrainingDataGenerator` (`generator.rs`), etykiety (`ground_truth.rs`) |
 | `src/infra/config/` | `SimulatorConfig`, `AssemblerConfig` (buildery) |
 | `src/infra/io/` | `FastaReader`, `FastaWriter`, `reader_for_path` |
@@ -115,18 +116,18 @@ Przyklad z eksperymentow:
 - `context_seq`: ostatnie do 100 nt kontigu, wlacznie z wezlem junctionu (REQ025).
 - Galaz: do 100 nt, krocej na martwym koncu lub wezle z out-degree != 1 (REQ025).
 - `cov_ratio_max` = max pokrycie / suma pokryc galezi po filtrze; `total_reads` = ta suma.
-- `repeat_len`: kroki wstecz do wezla z in-degree >= 2 lub zrodla, limit 300 (`upstream_repeat_len`).
+- `repeat_len`: kroki wstecz do wezla z in-degree >= 2 lub zrodla, limit 300 (`upstream_repeat_len` w `junction_features.rs`).
 - `junction_id` to licznik wszystkich wywolan, takze odrzuconych przez filtr, wiec ma luki.
 
 ## Decyzje projektowe
 
 | Decyzja | Powod | REQ / plik |
 |---|---|---|
-| Pokrycie galezi >= 2 | Galezie ponizej progu traktowane jako prawdopodobny szum (komentarz w kodzie). | REQ024, `generator.rs` |
+| Pokrycie galezi >= 2 | Galezie ponizej progu traktowane jako prawdopodobny szum (komentarz w kodzie). | REQ024, `junction_features.rs` |
 | Szukanie kontekstu takze jako RC | Zeby etykietowac junctiony pokryte tylko przez nic komplementarna (komentarz w kodzie). | REQ003, `ground_truth.rs` |
 | Sklejanie rekordow FASTA bez separatora | Uproszczenie; wplyw tylko na granicach rekordow w genomach wielorekordowych (np. S. cerevisiae, 17 sekwencji); odczyty przechodzace przez granice sa sztuczne; zmiana wymagalaby nowych danych. | REQ029, `main.rs` (`load_reference`) |
 | Uproszczony symulator (bez bledow, jedna nic, stala dlugosc) | Etap 1 bez modelu bledow; reszta odlozona (komentarz w kodzie). | REQ023, `random.rs` |
-| Galaz konczy sie na nastepnym junctionie | Zeby wycieta sekwencja byla jednoznaczna (komentarz w kodzie). | REQ025, `generator.rs` |
+| Galaz konczy sie na nastepnym junctionie | Zeby wycieta sekwencja byla jednoznaczna (komentarz w kodzie). | REQ025, `junction_features.rs` |
 | `DnaKey` zamiast `String` | Brak alokacji na stercie, `Option<DnaKey>` bez narzutu (komentarz w kodzie). | `encoding.rs` |
 | Tablica `[Option<KmerKey>; 4]` w wezle | Brak alokacji, dostep O(1) po zasadzie (komentarz w kodzie). | `node.rs` |
 | CSV w `data/training/` niezaleznie od `--results-dir` | Zeby CSV z wielu genomow zbieraly sie w jednym miejscu. | `main.rs` (`cmd_pipeline`) |
@@ -156,6 +157,7 @@ Przyklad z eksperymentow:
 | `src/pipeline/simulator/random.rs` | symulator, w tym powtarzalnosc dla seeda (REQ004, REQ023) |
 | `src/pipeline/training_data/ground_truth.rs` | Known, Ambiguous, NotFound, RC (REQ003) |
 | `src/pipeline/training_data/generator.rs` | filtr pokrycia i okna kontekstu/galezi (REQ024, REQ025) |
+| `src/pipeline/junction_features.rs` | sekwencja galezi (dlugosc, martwy koniec, nastepny junction), filtr pokrycia w kolejnosci zasad, `total_reads` i `cov_ratio_max`, `repeat_len` do punktu zbiegu, zrodla i limitu (REQ024, REQ025) |
 | `tests/cli_pipeline.rs` | `pipeline` end-to-end: kontigi, schemat CSV, k = 31, blad bez junctionow (REQ001, REQ002, REQ027) |
 
 Testy jednostkowe sa w modulach `#[cfg(test)]`. Uruchomienie: `cargo test` (wszystkie) lub `cargo test --test cli_pipeline` (tylko end-to-end).

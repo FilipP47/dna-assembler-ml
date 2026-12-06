@@ -17,6 +17,7 @@ use super::ground_truth::{find_ground_truth, GroundTruth};
 use crate::{
     core::graph::DeBruijnGraph,
     core::kmer::{NodeId, INDEX_TO_BASE},
+    pipeline::junction_features::{covered_branches, upstream_repeat_len, CoverageSummary},
 };
 
 /// Parameters controlling what context and branch data are captured per junction.
@@ -155,39 +156,25 @@ impl TrainingDataGenerator {
         };
 
         let node_seq = node_id.decode();
-        let k = graph.k;
+
+        let covered = covered_branches(
+            graph,
+            node,
+            self.cfg.min_branch_coverage,
+            self.cfg.branch_len,
+        );
+        self.stats.skipped_low_cov += covered.skipped_low_cov;
+        if covered.branches.len() < 2 {
+            return Ok(());
+        }
 
         let mut branch_seq: [Option<String>; 4] = [None, None, None, None];
         let mut branch_cov: [Option<u32>; 4] = [None, None, None, None];
         let mut available_branches: Vec<u8> = Vec::new();
-
-        for i in 0..4 {
-            let edge_key = match &node.out_edges[i] {
-                Some(k) => k,
-                None => continue,
-            };
-
-            let edge = match graph.edges.get(edge_key) {
-                Some(e) => e,
-                None => continue,
-            };
-
-            if edge.coverage < self.cfg.min_branch_coverage {
-                self.stats.skipped_low_cov += 1;
-                continue;
-            }
-
-            let seq = self.extract_branch_sequence(graph, edge_key, k);
-            let base_char = INDEX_TO_BASE[i] as u8;
-
-            branch_seq[i] = Some(seq);
-            branch_cov[i] = Some(edge.coverage);
-            available_branches.push(base_char);
-        }
-
-        let active_branches = branch_seq.iter().filter(|s| s.is_some()).count();
-        if active_branches < 2 {
-            return Ok(());
+        for b in &covered.branches {
+            branch_seq[b.base_idx] = Some(b.sequence.clone());
+            branch_cov[b.base_idx] = Some(b.coverage);
+            available_branches.push(INDEX_TO_BASE[b.base_idx] as u8);
         }
 
         let ctx = if context_seq.len() > self.cfg.context_len {
@@ -204,14 +191,10 @@ impl TrainingDataGenerator {
             GroundTruth::NotFound => self.stats.not_found += 1,
         }
 
-        let covs: Vec<u32> = branch_cov.iter().flatten().copied().collect();
-        let total_reads: u32 = covs.iter().sum();
-        let max_cov = covs.iter().max().copied().unwrap_or(0);
-        let cov_ratio_max = if total_reads > 0 {
-            max_cov as f64 / total_reads as f64
-        } else {
-            0.0
-        };
+        let CoverageSummary {
+            total_reads,
+            cov_ratio_max,
+        } = CoverageSummary::from_branches(&covered.branches);
 
         let branch_fields: String = (0..4)
             .flat_map(|i| {
@@ -226,7 +209,7 @@ impl TrainingDataGenerator {
 
         let (gt, gt_amb) = ground_truth.to_csv_value();
 
-        let repeat_len = self.upstream_repeat_len(graph, node_id);
+        let repeat_len = upstream_repeat_len(graph, node_id);
 
         let row = format!(
             "{},{},{},{},{},{},{},{},{},{},{:.4},{},{},{}",
@@ -247,94 +230,6 @@ impl TrainingDataGenerator {
         );
         writeln!(self.writer, "{}", row)?;
         Ok(())
-    }
-
-    /// Length (in backward steps / bases) of the repeat region preceding this junction.
-    ///
-    /// Walks backward from the junction node along the unique incoming path, counting
-    /// steps until it reaches an in-junction (a node with `in_degree >= 2`, where two
-    /// genomic copies merge into the shared repeat) or a source. That merge point is
-    /// where the unique upstream flanks diverge, so the returned count is how many bases
-    /// of shared repeat sit between the junction and the first position that could
-    /// distinguish which genomic copy the path came from.
-    ///
-    /// A visited set guards against cycles; the walk is capped so pathological loops
-    /// terminate. A value below the context window means the disambiguating flank is
-    /// captured (typical of `Known` labels); a value at/above it means the whole context
-    /// is inside the repeat (typical of `Ambiguous`).
-    fn upstream_repeat_len(&self, graph: &DeBruijnGraph, node_id: &NodeId) -> usize {
-        const CAP: usize = 300;
-        let mut current = node_id.clone();
-        let mut visited: std::collections::HashSet<NodeId> = std::collections::HashSet::new();
-        let mut steps = 0;
-
-        while steps < CAP {
-            if !visited.insert(current.clone()) {
-                break; // cycle
-            }
-            let node = match graph.nodes.get(&current) {
-                Some(n) => n,
-                None => break,
-            };
-            if node.in_degree >= 2 || node.in_degree == 0 {
-                break; // merge point (flanks diverge) or source
-            }
-            let in_edge = match node.in_edges.iter().flatten().next() {
-                Some(e) => e,
-                None => break,
-            };
-            let edge = match graph.edges.get(in_edge) {
-                Some(e) => e,
-                None => break,
-            };
-            current = edge.from.clone();
-            steps += 1;
-        }
-        steps
-    }
-
-    /// Walk along `first_edge` for up to `branch_len` steps, collecting one base per step.
-    ///
-    /// Stops early at a dead end or a junction (so the sampled sequence stays unambiguous).
-    fn extract_branch_sequence(
-        &self,
-        graph: &DeBruijnGraph,
-        first_edge: &crate::core::kmer::KmerKey,
-        _k: usize,
-    ) -> String {
-        let mut seq = String::with_capacity(self.cfg.branch_len);
-        let mut current = first_edge.clone();
-        let target_len = self.cfg.branch_len;
-
-        loop {
-            if seq.len() >= target_len {
-                break;
-            }
-
-            let edge = match graph.edges.get(&current) {
-                Some(e) => e,
-                None => break,
-            };
-
-            seq.push(INDEX_TO_BASE[current.last_base_idx()]);
-
-            let next_node = match graph.nodes.get(&edge.to) {
-                Some(n) => n,
-                None => break,
-            };
-
-            // Stop at junctions so the extracted sequence stays unambiguous.
-            if next_node.out_degree != 1 {
-                break;
-            }
-
-            current = match next_node.single_out_edge() {
-                Some(k) => k.clone(),
-                None => break,
-            };
-        }
-
-        seq
     }
 
     /// Flush the writer and return the accumulated statistics.

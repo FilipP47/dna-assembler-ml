@@ -10,6 +10,8 @@ ref: ''
 references:
 - path: src/pipeline/training_data/generator.rs
   type: file
-reviewed: dfL3G16glF73sXU_rkiF0Zx4HZz40wQu-9fqi4PsEz8=
+- path: src/pipeline/junction_features.rs
+  type: file
+reviewed: 6nRTZxOzt7S-5GmwTGnZ3H_-P_UVSMcoImDHcEQXDnY=
 text: |
   context_seq to ostatnie do 100 nt sekwencji contigu zbudowanej do junctionu, wlacznie z wezlem junctionu. Sekwencja galezi ma do 100 nt: generator idzie wzdluz galezi i konczy wczesniej na martwym koncu albo na wezle z out_degree != 1. Obie dlugosci pochodza z TrainingDataConfig::default().
