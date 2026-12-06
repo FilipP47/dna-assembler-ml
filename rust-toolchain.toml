@@ -1,0 +1,6 @@
+# Rust version used for development, CI and the results in docs/reports.
+# The Dockerfile pins the matching rust:1.91 image separately.
+[toolchain]
+channel = "1.91.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"

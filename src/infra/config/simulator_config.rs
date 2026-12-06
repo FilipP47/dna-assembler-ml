@@ -16,7 +16,7 @@ pub struct SimulatorConfig {
     pub read_length: usize,
 
     /// Target sequencing depth (X-fold coverage).
-    /// `num_reads = (genome_length × coverage) / read_length`
+    /// `num_reads = (genome_length x coverage) / read_length`
     pub coverage: usize,
 
     /// PRNG seed - fixes the random start positions for reproducibility.
@@ -56,7 +56,7 @@ impl SimulatorConfigBuilder {
         self
     }
 
-    /// Set the target sequencing coverage (default: 30×).
+    /// Set the target sequencing coverage (default: 30x).
     pub fn coverage(mut self, cov: usize) -> Self {
         self.coverage = Some(cov);
         self

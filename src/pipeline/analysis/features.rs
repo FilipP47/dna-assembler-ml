@@ -4,7 +4,7 @@
 //!                      a branching node.  Passed to `JunctionAnalyzer::analyze`.
 //!
 //! `JunctionFeatures` - the computed feature vector ready for ML export.
-//!                      Fields are `Option<…>` so the collector can populate
+//!                      Fields are `Option<...>` so the collector can populate
 //!                      only those enabled by `AnalysisOptions`.
 
 use crate::core::kmer::NodeId;
@@ -20,7 +20,7 @@ pub struct JunctionContext {
     /// Number of edges (kmers) traversed so far in the current contig.
     pub depth_in_contig: usize,
 
-    /// Number of outgoing edges from this node (always ≥ 2 at a junction).
+    /// Number of outgoing edges from this node (always >= 2 at a junction).
     pub out_degree: u8,
 
     /// Number of incoming edges into this node.
@@ -71,7 +71,8 @@ pub struct JunctionFeatures {
     /// The (k-1)-mer sequence at the junction node (decoded to String).
     pub node_sequence: Option<String>,
 
-    /// Total reads passing through this node (sum of in-edge coverage).
+    /// Sum of the coverage of the outgoing branches (`branch_coverage`),
+    /// i.e. k-mer coverage, not a count of reads.
     pub total_read_count: Option<u32>,
 
     /// Number of nodes reachable within `local_graph_depth` hops.
@@ -80,7 +81,8 @@ pub struct JunctionFeatures {
     /// Number of additional junctions within `local_graph_depth` hops.
     pub local_junction_count: Option<usize>,
 
-    /// How many bases into the current contig this junction was reached.
+    /// Number of edges (k-mers) traversed in the current contig before this
+    /// junction; counts edges, not bases.
     pub depth_in_contig: usize,
 
     /// Out-degree of the junction node.

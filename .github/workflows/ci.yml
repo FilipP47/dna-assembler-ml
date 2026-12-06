@@ -10,10 +10,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Rust 1.91 (same as Dockerfile)
+      # rust-toolchain.toml overrides `rustup default`, so install exactly the
+      # version it names and fail if the two drift apart.
+      - name: Install Rust 1.91.1 (rust-toolchain.toml)
         run: |
-          rustup toolchain install 1.91 --profile minimal --component rustfmt,clippy
-          rustup default 1.91
+          rustup toolchain install 1.91.1 --profile minimal --component rustfmt,clippy
+          rustc --version
+          grep -q "^channel = \"$(rustc --version | cut -d' ' -f2)\"" rust-toolchain.toml
       - name: cargo fmt --check
         run: cargo fmt --check
       - name: cargo clippy
@@ -55,8 +58,20 @@ jobs:
         run: uv run --no-sync ruff check . ../experiments/hpc/*.py
       - name: pytest
         run: uv run --no-sync pytest
-      # Runs once reqs/ exists (added together with the doorstop dev dependency).
       - name: doorstop --error-all
         if: hashFiles('reqs/req/*.yml') != ''
         working-directory: .
         run: uv run --project ml --no-sync doorstop --error-all
+
+  hpc-scripts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Static checks of experiments/hpc/ scripts; they need only bash, grep
+      # and find, no HPC cluster.
+      - name: experiments/hpc/check_*.sh
+        run: |
+          for script in experiments/hpc/check_*.sh; do
+            echo "== $script"
+            bash "$script"
+          done

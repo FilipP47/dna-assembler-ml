@@ -4,8 +4,8 @@
 //! For every read, slide a window of width k and insert each k-mer
 //! (windows with a base outside ACGT are skipped; the (k-1)-mer right before
 //! such a base is flagged `unknown_successor`):
-//!   • New k-mer -> create edge + update source/destination nodes.
-//!   • Seen k-mer -> increment coverage on the existing edge (no duplicates).
+//!   - New k-mer -> create edge + update source/destination nodes.
+//!   - Seen k-mer -> increment coverage on the existing edge (no duplicates).
 //!
 //! ## Traversal
 //! Greedy contig extraction:
@@ -164,7 +164,9 @@ impl DeBruijnGraph {
         self.edges.len()
     }
 
-    /// Number of nodes with out-degree > 1 (branching points).
+    /// Number of nodes with out-degree > 1 (branching points). Unlike the
+    /// junctions written to the training CSV, no branch-coverage filter is
+    /// applied here.
     pub fn junction_count(&self) -> usize {
         self.nodes.values().filter(|n| n.is_junction()).count()
     }

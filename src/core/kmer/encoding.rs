@@ -5,7 +5,7 @@
 
 use std::num::NonZeroU8;
 
-/// Map a DNA byte to its 2-bit index (0–3).
+/// Map a DNA byte to its 2-bit index (0-3).
 ///
 /// # Panics
 /// Panics on any byte that is not a valid ACGT base (case-insensitive).
@@ -47,8 +47,8 @@ fn unpack_u64(val: u64, len: usize) -> String {
 /// Compact 2-bit encoding for a DNA sequence up to 64 bases.
 ///
 /// Memory layout (24 bytes, 8-byte aligned):
-///   lo:  u64  - bases 0–31
-///   hi:  u64  - bases 32–63 (zero if len ≤ 32)
+///   lo:  u64  - bases 0-31
+///   hi:  u64  - bases 32-63 (zero if len <= 32)
 ///   len: NonZeroU8 - sequence length (enables `Option<DnaKey>` niche, zero overhead)
 ///
 /// `Option<DnaKey>` is the same size as `DnaKey` - no extra byte for discriminant.
@@ -90,7 +90,7 @@ impl DnaKey {
         DnaKey {
             lo,
             hi,
-            // SAFETY: seq.len() ≥ 1, so len ≥ 1, NonZeroU8 is valid
+            // SAFETY: seq.len() >= 1, so len >= 1, NonZeroU8 is valid
             len: NonZeroU8::new(seq.len() as u8).unwrap(),
         }
     }
@@ -133,12 +133,12 @@ impl DnaKey {
         DnaKey::encode(&s.as_bytes()[1..n])
     }
 
-    /// Index (0–3) of the last nucleotide - used to index into `node.out_edges`.
+    /// Index (0-3) of the last nucleotide - used to index into `node.out_edges`.
     pub fn last_base_idx(&self) -> usize {
         (self.lo & 0b11) as usize // last 2 bits of lo always = last base
     }
 
-    /// Index (0–3) of the first nucleotide - used to index into `node.in_edges`.
+    /// Index (0-3) of the first nucleotide - used to index into `node.in_edges`.
     pub fn first_base_idx(&self) -> usize {
         let n = self.len.get() as usize;
         if n <= 32 {

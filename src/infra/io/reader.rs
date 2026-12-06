@@ -1,7 +1,7 @@
 //! Core data type for a single DNA read and the `ReadParser` trait that all
 //! format-specific readers must implement.
 //!
-//! New formats (FASTQ, plain-text, …) are added by implementing `ReadParser`
+//! New formats (FASTQ, plain-text, ...) are added by implementing `ReadParser`
 //! without touching any other module - Open/Closed Principle.
 
 use anyhow::Result;

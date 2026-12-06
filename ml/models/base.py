@@ -1,6 +1,6 @@
 """Abstract model interface for junction-resolution models.
 
-Every model (MV1, MV2, coverage-only baseline, …) must implement this
+Every model (MV1, MV2, coverage-only baseline, ...) must implement this
 interface so that ``trainer.py`` remains architecture-agnostic.
 
 Contract:
