@@ -40,6 +40,12 @@ pub trait BranchResolver {
         node_id: &NodeId,
         context: &str,
     ) -> Result<Option<usize>>;
+
+    /// One-line summary for the log after the traversal (counters); `None`
+    /// when the resolver has nothing to report.
+    fn summary(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Branches of `node_id` that pass the coverage filter, or `None` when fewer

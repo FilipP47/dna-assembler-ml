@@ -28,7 +28,11 @@ impl Assembler for SimpleAssembler {
     ) -> Result<Vec<Contig>> {
         graph.print_stats();
         println!("Branch resolver: {}", resolver.name());
-        graph.traverse(analyzer, resolver)
+        let contigs = graph.traverse(analyzer, resolver)?;
+        if let Some(summary) = resolver.summary() {
+            println!("{summary}");
+        }
+        Ok(contigs)
     }
 }
 
