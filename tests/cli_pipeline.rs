@@ -186,6 +186,13 @@ fn pipeline_output_is_identical_across_runs() {
 }
 
 /// Run `pipeline` without training data and return contigs.fasta.
+/// ONNX model passed to `--resolver model` in the tests.
+#[cfg(feature = "ml")]
+const MODEL: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/models/mv1_group_a_farthest.onnx"
+);
+
 fn pipeline_contigs(dir: &Path, resolver: &str) -> String {
     let fasta = dir.join("synthetic.fna");
     write_fasta(&fasta, &genome_with_repeats());
@@ -195,6 +202,7 @@ fn pipeline_contigs(dir: &Path, resolver: &str) -> String {
         .arg("--reference")
         .arg(&fasta)
         .args(["--k", "21", "--coverage", "30", "--resolver", resolver])
+        .args(model_args(resolver))
         .arg("--results-dir")
         .arg(&results)
         .assert()
@@ -202,9 +210,28 @@ fn pipeline_contigs(dir: &Path, resolver: &str) -> String {
     fs::read_to_string(results.join("contigs.fasta")).unwrap()
 }
 
+/// `--model <file>` for `--resolver model`, nothing for the others.
+fn model_args(resolver: &str) -> Vec<String> {
+    #[cfg(feature = "ml")]
+    if resolver == "model" {
+        return vec!["--model".into(), MODEL.into()];
+    }
+    let _ = resolver;
+    Vec::new()
+}
+
+/// Resolvers that join contigs in this build.
+fn joining_resolvers() -> Vec<&'static str> {
+    #[allow(unused_mut)]
+    let mut out = vec!["maxcov", "oracle"];
+    #[cfg(feature = "ml")]
+    out.push("model");
+    out
+}
+
 #[test]
 fn joining_resolvers_are_repeatable() {
-    for resolver in ["maxcov", "oracle"] {
+    for resolver in joining_resolvers() {
         let (a, b) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
         let first = pipeline_contigs(a.path(), resolver);
         assert!(
@@ -221,7 +248,7 @@ fn gen_train_data_requires_cut_resolver() {
     let fasta = dir.path().join("synthetic.fna");
     write_fasta(&fasta, &genome_with_repeats());
 
-    for resolver in ["maxcov", "oracle"] {
+    for resolver in ["maxcov", "oracle", "model"] {
         let output = cargo_bin_cmd!("dna-assembler")
             .arg("pipeline")
             .arg("--reference")
@@ -281,4 +308,77 @@ fn oracle_without_reference_fails_cleanly() {
         .arg(dir.path().join("results"))
         .assert()
         .success();
+}
+
+/// Run `assemble --resolver model` with extra arguments; returns stderr.
+fn assemble_model_fails(dir: &Path, extra: &[&str]) -> String {
+    let reads = dir.join("reads.fasta");
+    write_fasta(&reads, &genome_with_repeats());
+    let output = cargo_bin_cmd!("dna-assembler")
+        .arg("assemble")
+        .arg("--input")
+        .arg(&reads)
+        .args(["--k", "21", "--resolver", "model"])
+        .args(extra)
+        .arg("--results-dir")
+        .arg(dir.join("results"))
+        .assert()
+        .failure()
+        .get_output()
+        .clone();
+    let stderr = String::from_utf8_lossy(&output.stderr).into_owned();
+    assert!(!stderr.contains("panicked"), "stderr: {stderr}");
+    assert!(
+        !dir.join("results").exists(),
+        "results written despite the error"
+    );
+    stderr
+}
+
+#[cfg(not(feature = "ml"))]
+#[test]
+fn model_resolver_requires_the_ml_feature() {
+    let dir = tempfile::tempdir().unwrap();
+    let stderr = assemble_model_fails(dir.path(), &[]);
+    assert!(stderr.contains("--features ml"), "stderr: {stderr}");
+}
+
+#[cfg(feature = "ml")]
+#[test]
+fn model_resolver_reports_a_missing_model_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let missing = dir.path().join("missing.onnx");
+    let stderr = assemble_model_fails(dir.path(), &["--model", missing.to_str().unwrap()]);
+    assert!(
+        stderr.contains("Nie znaleziono pliku modelu"),
+        "stderr: {stderr}"
+    );
+    assert!(stderr.contains("missing.onnx"), "stderr: {stderr}");
+}
+
+#[cfg(feature = "ml")]
+#[test]
+fn model_resolver_logs_its_counters() {
+    let dir = tempfile::tempdir().unwrap();
+    let fasta = dir.path().join("synthetic.fna");
+    write_fasta(&fasta, &genome_with_repeats());
+    let output = cargo_bin_cmd!("dna-assembler")
+        .arg("pipeline")
+        .arg("--reference")
+        .arg(&fasta)
+        .args(["--k", "21", "--coverage", "30", "--resolver", "model"])
+        .args(["--model", MODEL])
+        .arg("--results-dir")
+        .arg(dir.path().join("results"))
+        .assert()
+        .success()
+        .get_output()
+        .clone();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        stdout.contains("Branch resolver: model"),
+        "stdout: {stdout}"
+    );
+    assert!(stdout.contains("decisions at"), "stdout: {stdout}");
+    assert!(stdout.contains("differs from maxcov"), "stdout: {stdout}");
 }

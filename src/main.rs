@@ -47,13 +47,24 @@ enum ResolverArg {
     Maxcov,
     /// Follow the branch the reference labels as correct; needs the reference.
     Oracle,
+    /// Follow the branch the exported MV1 model scores highest (ONNX file
+    /// from --model); needs a build with `--features ml`.
+    Model,
 }
+
+/// Default ONNX model for `--resolver model`, relative to the working directory.
+const DEFAULT_MODEL: &str = "models/mv1_group_a_farthest.onnx";
 
 /// Build the resolver selected on the command line.
 ///
 /// `reference` is the reference genome sequence; it is required by `oracle`
-/// only, and its absence is reported as an error.
-fn make_resolver(arg: ResolverArg, reference: Option<String>) -> Result<Box<dyn BranchResolver>> {
+/// only, and its absence is reported as an error. `model` is the ONNX file
+/// of `--resolver model`.
+fn make_resolver(
+    arg: ResolverArg,
+    reference: Option<String>,
+    model: &Path,
+) -> Result<Box<dyn BranchResolver>> {
     let cfg = TrainingDataConfig::default();
     Ok(match arg {
         ResolverArg::Cut => Box::new(CutResolver),
@@ -67,7 +78,31 @@ fn make_resolver(arg: ResolverArg, reference: Option<String>) -> Result<Box<dyn 
             };
             Box::new(OracleResolver::new(reference, &cfg))
         }
+        ResolverArg::Model => make_model_resolver(model, &cfg)?,
     })
+}
+
+/// Load the ONNX model of `--resolver model`.
+#[cfg(feature = "ml")]
+fn make_model_resolver(path: &Path, cfg: &TrainingDataConfig) -> Result<Box<dyn BranchResolver>> {
+    if !path.is_file() {
+        anyhow::bail!(
+            "Nie znaleziono pliku modelu {}: podaj sciezke do pliku .onnx w --model \
+             (domyslnie {DEFAULT_MODEL}, wzgledem katalogu roboczego).",
+            path.display()
+        );
+    }
+    println!("Loading model: {}", path.display());
+    Ok(Box::new(dna_assembler::ModelResolver::new(path, cfg)?))
+}
+
+/// Without the `ml` feature there is no inference engine.
+#[cfg(not(feature = "ml"))]
+fn make_model_resolver(_: &Path, _: &TrainingDataConfig) -> Result<Box<dyn BranchResolver>> {
+    anyhow::bail!(
+        "--resolver model wymaga binarki zbudowanej z obsluga modelu: \
+         cargo build --release --features ml."
+    );
 }
 
 /// Load a reference FASTA as one sequence string.
@@ -92,6 +127,7 @@ struct PipelineArgs {
     gen_train_data: bool,
     train_data_dir: PathBuf,
     resolver: ResolverArg,
+    model: PathBuf,
 }
 
 /// Shared simulation arguments reused by `simulate` and `pipeline`.
@@ -145,14 +181,19 @@ enum Commands {
         #[arg(long)]
         analyze: bool,
 
-        /// What to do at a junction: cut, follow the max-coverage branch, or
-        /// follow the branch labeled by the reference (oracle)
+        /// What to do at a junction: cut, follow the max-coverage branch,
+        /// follow the branch labeled by the reference (oracle), or follow the
+        /// model's choice
         #[arg(long, value_enum, default_value = "cut")]
         resolver: ResolverArg,
 
         /// Reference genome FASTA; used only by --resolver oracle
         #[arg(long)]
         reference: Option<PathBuf>,
+
+        /// ONNX model; used only by --resolver model
+        #[arg(long, default_value = DEFAULT_MODEL)]
+        model: PathBuf,
     },
 
     /// Run simulate then assemble in a single step.
@@ -185,10 +226,14 @@ enum Commands {
         train_data_dir: PathBuf,
 
         /// What to do at a junction: cut, follow the max-coverage branch, or
-        /// follow the branch labeled by the reference (oracle); training data
-        /// can only be generated with cut
+        /// follow the branch labeled by the reference (oracle), or follow the
+        /// model's choice; training data can only be generated with cut
         #[arg(long, value_enum, default_value = "cut")]
         resolver: ResolverArg,
+
+        /// ONNX model; used only by --resolver model
+        #[arg(long, default_value = DEFAULT_MODEL)]
+        model: PathBuf,
     },
 }
 
@@ -205,6 +250,7 @@ fn main() -> Result<()> {
             analyze,
             resolver,
             reference,
+            model,
         } => {
             let mut builder = AssemblerConfig::builder()
                 .input(input)
@@ -219,7 +265,7 @@ fn main() -> Result<()> {
                 (ResolverArg::Oracle, Some(path)) => Some(load_reference_string(&path)?),
                 _ => None,
             };
-            let mut resolver = make_resolver(resolver, reference)?;
+            let mut resolver = make_resolver(resolver, reference, &model)?;
             cmd_assemble(builder.build()?, resolver.as_mut())
         }
 
@@ -232,6 +278,7 @@ fn main() -> Result<()> {
             gen_train_data,
             train_data_dir,
             resolver,
+            model,
         } => cmd_pipeline(
             sim,
             PipelineArgs {
@@ -242,6 +289,7 @@ fn main() -> Result<()> {
                 gen_train_data,
                 train_data_dir,
                 resolver,
+                model,
             },
         ),
     }
@@ -307,6 +355,7 @@ fn cmd_pipeline(sim: SimArgs, args: PipelineArgs) -> Result<()> {
         gen_train_data,
         train_data_dir,
         resolver,
+        model,
     } = args;
 
     if gen_train_data && resolver != ResolverArg::Cut {
@@ -343,7 +392,7 @@ fn cmd_pipeline(sim: SimArgs, args: PipelineArgs) -> Result<()> {
     let ref_str = String::from_utf8(ref_seq)
         .map_err(|_| anyhow::anyhow!("Reference sequence is not valid UTF-8"))?;
     let oracle_ref = (resolver == ResolverArg::Oracle).then(|| ref_str.clone());
-    let mut branch_resolver = make_resolver(resolver, oracle_ref)?;
+    let mut branch_resolver = make_resolver(resolver, oracle_ref, &model)?;
 
     let mut analyzer: Option<Box<dyn JunctionAnalyzer>> = if gen_train_data {
         let ref_stem = sim
