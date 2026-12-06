@@ -82,6 +82,17 @@ Szczegoly notebooka i skryptow cerevisiae: `ml/experiments/README.md`.
 
 `repeat_len_analysis.py` i `cov_ratio_analysis.py` czytaja `data/training/cerevisiae_k21_training.csv`, a komenda z [README.md](../README.md) tworzy `cerevisiae_training.csv`. Przed uruchomieniem trzeba zmienic nazwe pliku albo sciezke `DATA` w skrypcie.
 
+## Ewaluacja kontigow
+
+`experiments/eval_contigs.py` (tylko biblioteka standardowa) porownuje resolvery `cut`, `maxcov`, `model` i `oracle` na poziomie kontigow. Dla kazdego genomu z listy (domyslnie 10 genomow testowych grupy A farthest, `data/genomes_ecoli/output/test_farthest_10.txt`) pobiera referencje z NCBI, symuluje jeden zestaw odczytow (k=21, pokrycie 100x, seed 42, jak przy generowaniu danych grupy A), sklada go kazdym resolverem przez `assemble` (`oracle` z `--reference`, `model` z `--model models/mv1_group_a_farthest.onnx`), kasuje odczyty i uruchamia QUAST z referencja dwa razy: z domyslnym progiem QUAST (`--min-contig 500`) i dla wszystkich kontigow (`--min-contig` rowne k). Gotowe kroki sa pomijane, wiec przerwany przebieg mozna wznowic. Genomy ida rownolegle, domyslnie `min(nproc - 1, MemAvailable / 5 GiB)` zadan (jedno skladanie to ok. 4 GiB). Skrypt buduje binarke z `--features ml` i przerywa przed startem, gdy wolnego miejsca jest mniej niz `--min-free-gb` (domyslnie 20 GB).
+
+```
+python3 experiments/eval_contigs.py \
+  --quast ~/dna-assembler-results/eval-integration/quast-venv/bin/quast.py
+```
+
+QUAST nie jest zaleznoscia projektu; wystarczy osobny venv, np. `uv venv quast-venv && uv pip install --python quast-venv/bin/python quast`. Wyniki trafiaja do `--out-dir` (domyslnie `~/dna-assembler-results/eval-integration`, poza repo): `results.tsv` (genom, resolver, wariant QUAST, liczba kontigow, N50, NG50, NGA50, Total length, Genome fraction, misasemblacje, dlugosc kontigow z misasemblacjami, mismatche na 100 kbp), `summary.tsv` (srednia i mediana po genomach oraz liczba genomow, w ktorych `model` ma wyzsze NGA50 i mniej misasemblacji niz `cut` i `maxcov`) i `model_counters.tsv` (liczniki `--resolver model` z logu).
+
 ## Kontrole
 
 | Skrypt | Co robi | Wejscie | Wyjscie | Kiedy uzyc |
