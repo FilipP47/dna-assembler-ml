@@ -2,7 +2,7 @@
 
 ## Stan projektu
 
-W repozytorium jest asembler w Rust (graf de Bruijna, symulator odczytow, generator danych treningowych), model MV1 w Pythonie (`ml/`) oraz wyniki ewaluacji zero-shot w [docs/reports/](docs/reports/README.md). Domyslnie asembler tnie kontigi w kazdym junctionie (`--resolver cut`); `--resolver maxcov` i `--resolver oracle` lacza je heurystyka pokrycia albo wyrocznia z referencji, a `--resolver model` wyborem modelu mv1 z pliku ONNX (build z `--features ml`, [docs/assembler.md](docs/assembler.md)). Model jest trenowany w Pythonie na plikach CSV i eksportowany do ONNX; ocena kontigow z modelem (QUAST) jest jeszcze do zrobienia.
+W repozytorium jest asembler w Rust (graf de Bruijna, symulator odczytow, generator danych treningowych), model MV1 w Pythonie (`ml/`) oraz wyniki ewaluacji zero-shot w [docs/reports/](docs/reports/README.md). Domyslnie asembler tnie kontigi w kazdym junctionie (`--resolver cut`); `--resolver maxcov` i `--resolver oracle` lacza je heurystyka pokrycia albo wyrocznia z referencji, a `--resolver model` wyborem modelu mv1 z pliku ONNX (build z `--features ml`, [docs/assembler.md](docs/assembler.md)). Model jest trenowany w Pythonie na plikach CSV i eksportowany do ONNX; ocene kontigow z modelem (QUAST) robi `experiments/eval_contigs.py` ([docs/scripts.md](docs/scripts.md)).
 
 ## Znane ograniczenia
 
