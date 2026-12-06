@@ -93,6 +93,8 @@ python3 experiments/eval_contigs.py \
 
 QUAST nie jest zaleznoscia projektu; wystarczy osobny venv, np. `uv venv quast-venv && uv pip install --python quast-venv/bin/python quast`. Wyniki trafiaja do `--out-dir` (domyslnie `~/dna-assembler-results/eval-integration`, poza repo): `results.tsv` (genom, resolver, wariant QUAST, liczba kontigow, N50, NG50, NGA50, Total length, Genome fraction, misasemblacje, dlugosc kontigow z misasemblacjami, mismatche na 100 kbp), `summary.tsv` (srednia i mediana po genomach oraz liczba genomow, w ktorych `model` ma wyzsze NGA50 i mniej misasemblacji niz `cut` i `maxcov`) i `model_counters.tsv` (liczniki `--resolver model` z logu).
 
+Z `--min-margins X1 X2 ...` skrypt sklada tylko `--resolver model --min-margin X` dla kazdego progu (resolver `model@X`, katalogi `runs/<acc>/model@X`), na odczytach symulowanych ponownie z tym samym seedem (te same odczyty), bez powtarzania `cut`, `maxcov`, `model` i `oracle`. Wyniki: `results_threshold.tsv` (kolumny jak w `results.tsv` oraz `decisions` i `cut_by_margin` z linii `Model:`), `summary_threshold.tsv` i `model_counters_threshold.tsv`.
+
 ## Kontrole
 
 | Skrypt | Co robi | Wejscie | Wyjscie | Kiedy uzyc |
