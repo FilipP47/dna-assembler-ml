@@ -1,0 +1,15 @@
+active: true
+derived: false
+header: |
+  Punkty zbiegu startuja po zrodlach
+level: 1.14
+links:
+- CAT001: qtObB17RKohbi2rkociZso-Cj7X5rjuo1e8VR6TBNwk=
+normative: true
+ref: ''
+references:
+- path: src/core/graph/debruijn.rs
+  type: file
+reviewed: _w2GF2CJbM8aO9a5SWhVZG5IQD2x_hZlMbPB1ZUFLao=
+text: |
+  Przejscie 1 startuje najpierw ze wszystkich zrodel (in_degree == 0), potem oproznia kolejke junctionow, a dopiero potem startuje z punktow zbiegu (in_degree >= 2), oprozniajac kolejke po kazdym; punkt zbiegu, przez ktory przeszedl juz kontig, nie daje nowego kontigu. Powtorzenie osiagalne ze zrodla lub z kolejki jest wiec przechodzone z unikalna flanka w kontekscie, a nie zaczynane w punkcie zbiegu, niezaleznie od tego, jak klucze sortuja sie miedzy grupami.

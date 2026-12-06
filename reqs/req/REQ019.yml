@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: src/core/graph/debruijn.rs
   type: file
-reviewed: Yloqrrr5oFXxTBl9QvYJkd_9gb6BxAmC9JJC0UDxDw0=
+reviewed: QmvB3MIXeyEVXA4mosCt89xFZDIkAOd-5T1lRH_5EQc=
 text: |
-  Przejscie grafu nie zalezy od kolejnosci iteracji HashMap: starty przejscia 1 (wezly z in_degree != 1) i przejscia 2 (nieodwiedzone krawedzie) sa sortowane wedlug klucza. Dla tych samych odczytow i k asembler zapisuje identyczny contigs.fasta (te same kontigi, contig_id i kolejnosc) i identyczny CSV treningowy. CSV wygenerowane przed ta zmiana powstaly przy kolejnosci zaleznej od HashMap i nie sa odtwarzalne bit w bit.
+  Przejscie grafu nie zalezy od kolejnosci iteracji HashMap: starty przejscia 1 (w kazdej grupie: zrodla, punkty zbiegu, REQ049) i przejscia 2 (nieodwiedzone krawedzie) sa sortowane wedlug klucza. Dla tych samych odczytow i k asembler zapisuje identyczny contigs.fasta (te same kontigi, contig_id i kolejnosc) i identyczny CSV treningowy. CSV wygenerowane przed ta zmiana powstaly przy kolejnosci zaleznej od HashMap i nie sa odtwarzalne bit w bit.

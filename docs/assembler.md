@@ -81,12 +81,12 @@ Przyklad z eksperymentow:
 ### Przejscie grafu i ciecie kontigow
 
 - `DeBruijnGraph::traverse`, wywolywane przez `SimpleAssembler`.
-- Przejscie 1 startuje z wezlow z in-degree != 1 (zrodla i punkty zbiegu) i idzie kazda nieodwiedzona krawedzia wychodzaca.
+- Przejscie 1 startuje najpierw ze zrodel (in-degree 0), potem oproznia kolejke junctionow (nizej), a dopiero potem startuje z punktow zbiegu (in-degree >= 2), ktorych krawedzi zaden kontig jeszcze nie przeszedl, oprozniajac kolejke po kazdym. Powtorzenie, do ktorego prowadzi jakakolwiek sciezka, jest wiec przechodzone z flanka w kontekscie, a nie zaczynane w punkcie zbiegu (REQ049). Z kazdego startu kontig idzie kazda nieodwiedzona krawedzia wychodzaca.
 - Kontig konczy sie, gdy nastepny wezel ma out-degree 0 (martwy koniec), krawedz byla juz odwiedzona (cykl) albo wezel ma out-degree >= 2 (junction) i resolver zdecyduje o cieciu.
 - Na wezle z out-degree >= 2 najpierw wywolywany jest `JunctionAnalyzer::analyze` (z grafem i sekwencja kontigu do tego miejsca), potem `BranchResolver::choose`. Wybrana galaz przedluza kontig; `None` go tnie. Z `CutResolver` (domyslny `--resolver cut`) kazdy junction tnie kontig, jak w klasycznym asemblerze.
 - Kazdy junction, do ktorego dotarl kontig, trafia do kolejki FIFO, takze gdy resolver wybral galaz. Po przejsciu 1 kazdy junction z kolejki startuje po jednym kontigu na kazda nieodwiedzona krawedz wychodzaca, w kolejnosci zasad A, C, G, T; galaz wybrana przez resolver jest juz odwiedzona i zostaje pominieta, wiec zadna krawedz nie trafia do dwoch kontigow. Junctiony napotkane przy tym trafiaja na koniec kolejki. Dzieki temu kazda niewybrana galaz jest przechodzona od pierwszej krawedzi i zaczyna sie (k-1)-merem junctionu (REQ046).
 - Przejscie 2 bierze krawedzie jeszcze nieodwiedzone, czyli czyste cykle; junctiony uciete w przejsciu 2 obsluguje ta sama kolejka.
-- Starty obu przejsc sa sortowane wedlug klucza (wezla albo k-meru), nie brane w kolejnosci `HashMap`, wiec te same odczyty daja te same kontigi w tej samej kolejnosci (REQ019).
+- Starty w kazdej grupie (zrodla, punkty zbiegu, krawedzie przejscia 2) sa sortowane wedlug klucza (wezla albo k-meru), nie brane w kolejnosci `HashMap`, wiec te same odczyty daja te same kontigi w tej samej kolejnosci (REQ019).
 - Kontigi trafiaja do `contigs.fasta` (linie po 60 znakow, naglowek z `len`, `avg_cov`, `edges`).
 
 ### Resolvery galezi
@@ -101,7 +101,7 @@ Resolver (`src/pipeline/resolver.rs`) dostaje graf, wezel junctionu i sekwencje 
 
 Wyrocznia to gorna granica dla resolvera, ktory widzi ten sam kontekst co model. Przy `--gen-train-data` dozwolony jest tylko `cut`, bo przy laczeniu konteksty bylyby dluzsze niz w danych treningowych (REQ048).
 
-Na H. pylori (k=21, 100x, seed 42): `cut` 1361 kontigow i N50 7911 bp, `maxcov` 699 i 11287 bp, `oracle` 1009 i 11607 bp. Kontigi, ktore nie sa podciagiem referencji (przyblizona miara chimer): `cut` 2 (762 bp), `maxcov` 63 (633 499 bp), `oracle` 3 (26 842 bp). Wyzsze N50 `maxcov` idzie wiec w parze z wieloma blednymi polaczeniami; pelna ocene (NGA50, misasemblacje) daje QUAST.
+Na H. pylori (k=21, 100x, seed 42): `cut` 1071 kontigow i N50 7957 bp, `maxcov` 558 i 14 285 bp, `oracle` 549 i 16 079 bp. Kontigi, ktore nie sa podciagiem referencji (przyblizona miara chimer): `cut` 2 (784 bp), `maxcov` 87 (892 946 bp), `oracle` 3 (3 888 bp). Wyzsze N50 `maxcov` idzie wiec w parze z wieloma blednymi polaczeniami; pelna ocene (NGA50, misasemblacje) daje QUAST. Kontigi `cut` i `oracle` spoza referencji nie pochodza z decyzji resolvera, tylko z kodow IUPAC w referencji (zob. Znane ograniczenia).
 
 ### N50
 
@@ -155,7 +155,9 @@ Na H. pylori (k=21, 100x, seed 42): `cut` 1361 kontigow i N50 7911 bp, `maxcov` 
 
 - CSV w `data/training/` powstaly, zanim przejscie stalo sie deterministyczne (REQ019); wtedy kolejnosc, `contig_id` i zbior zapisanych junctionow zmienialy sie miedzy uruchomieniami, a liczba oznaczonych wahala sie o ok. 1%.
 - CSV w `data/training/` i wyniki w raportach powstaly, zanim galezie za junctionem zaczely startowac od junctionu (REQ046). Wtedy galezie za junctionem z in-degree 1 obslugiwalo przejscie 2, kontig mogl zaczac sie w srodku galezi, a galaz rozpadala sie na kilka kontigow. Na H. pylori (k=21, 100x, seed 42) poprawka zmniejszyla liczbe kontigow z 4473 do 1361 i podniosla N50 z 4905 do 7911 bp; zbior junctionow i etykiet w CSV sie nie zmienil, zmienily sie konteksty i glebokosci czesci wierszy.
-- Punkt zbiegu (in-degree >= 2, poczatek powtorzenia) jest startem przejscia 1. Jesli w kolejnosci sortowania wypada przed startem prowadzacym do flanki, kontig zaczyna sie na powtorzeniu, jego kontekst to samo powtorzenie, a wyrocznia (i kazdy resolver patrzacy na kontekst) nie moze rozstrzygnac junctionu. Laczenie zalezy wiec od kolejnosci startow; to samo zjawisko daje wiersze `ambiguous` z `repeat_len == depth` w CSV.
+- CSV w `data/training/` powstaly tez przed REQ049, gdy punkt zbiegu mogl byc startem przed zrodlem prowadzacym do flanki; kontig zaczynal sie wtedy na powtorzeniu, a jego kontekst byl samym powtorzeniem (wiersze `ambiguous` z `repeat_len == depth`). Na H. pylori (k=21, 100x, seed 42) zmiana kolejnosci startow podniosla liczbe oznaczonych wierszy z 319 do 540 przy tych samych 653 wierszach (ambiguous z 334 do 113, konteksty < 100 nt z 422 do 305); kontigow `cut` jest 1071 zamiast 1361, N50 7957 zamiast 7911 bp.
+- Punkt zbiegu, do ktorego nie prowadzi zadna sciezka ze zrodla ani z kolejki junctionow (np. powtorzenie w czystym cyklu), dalej jest startem, a kontekst jego junctionow to samo powtorzenie.
+- Kody IUPAC w referencji (np. H. pylori ma 42: K, M, N, R, S, W, Y) trafiaja do odczytow, a k-mery z nimi sa pomijane przy budowie grafu. Wezel przed takim znakiem traci krawedz, wiec w kopii powtorzenia, po ktorej stoi kod IUPAC, nie ma junctionu: kontig przechodzi bez decyzji resolvera w ogon innej kopii i jest chimera. Na H. pylori wszystkie kontigi `cut` i `oracle` spoza referencji maja zerwanie dokladnie w takim miejscu.
 - Liczone jest tylko N50, bez NG50.
 - Odczyty bez bledow sekwencjonowania, stala dlugosc (REQ023).
 - Odczyty tylko z nici prostej; graf nie laczy k-meru z jego reverse complement (REQ023).
@@ -175,8 +177,8 @@ Na H. pylori (k=21, 100x, seed 42): `cut` 1361 kontigow i N50 7911 bp, `maxcov` 
 | `src/pipeline/simulator/random.rs` | symulator, w tym powtarzalnosc dla seeda (REQ004, REQ023) |
 | `src/pipeline/training_data/ground_truth.rs` | Known, Ambiguous, NotFound, RC (REQ003) |
 | `src/pipeline/training_data/generator.rs` | filtr pokrycia i okna kontekstu/galezi (REQ024, REQ025) |
-| `src/pipeline/resolver.rs` | `cut` nigdy nie laczy, `maxcov` wybiera wyzsze pokrycie, tnie przy remisie i ponizej progu pokrycia, `oracle` laczy powtorzenie z ogonem tej samej kopii i tnie dla kontekstu w samym powtorzeniu (REQ047) |
-| `src/core/graph/debruijn.rs` | determinizm przejscia (REQ019), galaz za junctionem jako jeden kontig (REQ046), kazda krawedz w dokladnie jednym kontigu i powtarzalnosc dla kazdego resolvera (REQ047) |
+| `src/pipeline/resolver.rs` | `cut` nigdy nie laczy, `maxcov` wybiera wyzsze pokrycie, tnie przy remisie i ponizej progu pokrycia, `oracle` laczy powtorzenie z ogonem tej samej kopii (takze gdy punkt zbiegu sortuje sie przed zrodlem, REQ049) i tnie dla kontekstu w samym powtorzeniu (REQ047) |
+| `src/core/graph/debruijn.rs` | determinizm przejscia (REQ019), galaz za junctionem jako jeden kontig (REQ046), punkty zbiegu po zrodlach (REQ049), kazda krawedz w dokladnie jednym kontigu i powtarzalnosc dla kazdego resolvera (REQ047) |
 | `src/pipeline/junction_features.rs` | sekwencja galezi (dlugosc, martwy koniec, nastepny junction), filtr pokrycia w kolejnosci zasad, `total_reads` i `cov_ratio_max`, `repeat_len` do punktu zbiegu, zrodla i limitu (REQ024, REQ025) |
 | `tests/cli_pipeline.rs` | `pipeline` end-to-end: kontigi, schemat CSV, k = 31, blad bez junctionow, identyczny wynik dwoch uruchomien (REQ001, REQ002, REQ019, REQ027); `maxcov` i `oracle` powtarzalne, bledy `--gen-train-data` z resolverem innym niz `cut` i `oracle` bez `--reference` (REQ047, REQ048) |
 

@@ -53,7 +53,8 @@ Co trafia do CSV i do treningu:
 - Kontekst nie siega wiec przed start kontigu. Najkrotszy mozliwy to k nt ((k-1)-mer startowy i jedna krawedz), dla k=21 to 21 nt.
 - Dlugosc kontekstu jest zmienna. Krotszy kontekst ma dwie przyczyny:
   - kontig zaczyna sie po wczesniejszym skrzyzowaniu; to zamierzone, bo graf nie wie, ktoredy sie tam doszlo,
-  - w obecnych CSV takze: kontig zaczynal sie w srodku galezi przez przejscie 2; to artefakt kodu sprzed REQ046, nowe przebiegi startuja galaz od junctionu (zob. Znane ograniczenia w [assembler.md](assembler.md)).
+  - w obecnych CSV takze: kontig zaczynal sie w srodku galezi przez przejscie 2; to artefakt kodu sprzed REQ046, nowe przebiegi startuja galaz od junctionu (zob. Znane ograniczenia w [assembler.md](assembler.md)),
+  - w obecnych CSV takze: kontig zaczynal sie w punkcie zbiegu powtorzenia zamiast przejsc przez nie z flanki; to artefakt kodu sprzed REQ049, przez ktory czesc wierszy ma kontekst z samego powtorzenia i etykiete `ambiguous`.
 - Loader odrzuca konteksty krotsze niz `min_context_len` = 10 (REQ005); przy k=21 ten prog nigdy nie dziala.
 - `JunctionDataset` bierze ostatnie `context_len` baz; kodowanie one-hot i wyrownanie opisuje [model-mv1.md](model-mv1.md), Kodowanie wejscia.
 
