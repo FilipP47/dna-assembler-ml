@@ -6,21 +6,26 @@
 //!   • Seen k-mer -> increment coverage on the existing edge (no duplicates).
 //!
 //! ## Traversal
-//! Greedy contig extraction (two passes):
-//!   Pass 1 - Start from every node where `in_degree ≠ 1` (sources,
-//!             convergence points, and the split side of a junction).
-//!             For each unvisited outgoing edge, walk forward appending
-//!             the last base of each k-mer until:
+//! Greedy contig extraction:
+//!   Pass 1 - Start from every node where `in_degree != 1` (sources and
+//!             convergence points). For each unvisited outgoing edge, walk
+//!             forward appending the last base of each k-mer until:
 //!               - dead end   (out_degree == 0) -> end of contig
 //!               - junction   (out_degree  > 1) -> cut contig here
 //!               - cycle      (edge already visited)
-//!   Pass 2 - Pick up any edges still unvisited (pure cycles).
+//!   Splits - A junction where a contig was cut goes into a FIFO queue.
+//!             After pass 1 every queued junction starts one contig per
+//!             unvisited outgoing edge (in base order A, C, G, T), so each
+//!             branch is walked from its first edge. Junctions reached while
+//!             draining the queue are appended to it.
+//!   Pass 2 - Pick up any edges still unvisited (pure cycles); junctions
+//!             cut there are drained the same way.
 //!
-//! Both passes visit their start points sorted by key, not in `HashMap`
-//! order, so the same reads always give the same contigs in the same order.
+//! Start points are visited sorted by key, not in `HashMap` order, so the
+//! same reads always give the same contigs in the same order.
 
 use anyhow::Result;
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 
 use super::{edge::DeBruijnEdge, node::DeBruijnNode};
 use crate::core::contig::Contig;
@@ -140,14 +145,11 @@ impl DeBruijnGraph {
     pub fn traverse(&self, analyzer: &mut Option<Box<dyn JunctionAnalyzer>>) -> Vec<Contig> {
         let mut visited: HashSet<KmerKey> = HashSet::new();
         let mut contigs: Vec<Contig> = Vec::new();
-        let mut contig_id = 0usize;
+        let mut splits: VecDeque<NodeId> = VecDeque::new();
 
-        // Pass 1: start from all "contig start" nodes.
-        // A node starts one or more new contigs when in_degree ≠ 1.
-        // This covers:
-        //   • true sources         (in_degree == 0)
-        //   • convergence points   (in_degree  > 1)
-        //   • the source of a split after a junction is itself reached again
+        // Pass 1: start from sources (in_degree == 0) and convergence points
+        // (in_degree > 1). A split node with in_degree == 1 is not a start;
+        // its branches come from the split queue below.
         let mut start_ids: Vec<NodeId> = self
             .nodes
             .iter()
@@ -157,25 +159,11 @@ impl DeBruijnGraph {
         start_ids.sort_unstable();
 
         for node_id in &start_ids {
-            let node = match self.nodes.get(node_id) {
-                Some(n) => n,
-                None => continue,
-            };
-            for edge_key in node.out_edges.iter().flatten() {
-                if !visited.contains(edge_key) {
-                    if let Some(c) = self.extract_contig(
-                        node_id,
-                        edge_key.clone(),
-                        &mut visited,
-                        analyzer,
-                        contig_id,
-                    ) {
-                        contig_id += 1;
-                        contigs.push(c);
-                    }
-                }
-            }
+            self.extract_from_node(node_id, &mut visited, &mut splits, analyzer, &mut contigs);
         }
+
+        // Branches after every junction cut in pass 1.
+        self.drain_splits(&mut visited, &mut splits, analyzer, &mut contigs);
 
         // Pass 2: pick up any remaining edges (pure cycles).
         let mut remaining: Vec<(KmerKey, NodeId)> = self
@@ -188,25 +176,69 @@ impl DeBruijnGraph {
 
         for (edge_key, from_id) in remaining {
             if !visited.contains(&edge_key) {
+                let id = contigs.len();
                 if let Some(c) =
-                    self.extract_contig(&from_id, edge_key, &mut visited, analyzer, contig_id)
+                    self.extract_contig(&from_id, edge_key, &mut visited, &mut splits, analyzer, id)
                 {
-                    contig_id += 1;
                     contigs.push(c);
                 }
+                self.drain_splits(&mut visited, &mut splits, analyzer, &mut contigs);
             }
         }
 
         contigs
     }
 
+    /// Start one contig from `node_id` along each unvisited outgoing edge,
+    /// in base order (A, C, G, T).
+    fn extract_from_node(
+        &self,
+        node_id: &NodeId,
+        visited: &mut HashSet<KmerKey>,
+        splits: &mut VecDeque<NodeId>,
+        analyzer: &mut Option<Box<dyn JunctionAnalyzer>>,
+        contigs: &mut Vec<Contig>,
+    ) {
+        let node = match self.nodes.get(node_id) {
+            Some(n) => n,
+            None => return,
+        };
+        for edge_key in node.out_edges.iter().flatten() {
+            if !visited.contains(edge_key) {
+                let id = contigs.len();
+                if let Some(c) =
+                    self.extract_contig(node_id, edge_key.clone(), visited, splits, analyzer, id)
+                {
+                    contigs.push(c);
+                }
+            }
+        }
+    }
+
+    /// Start contigs from queued junctions in FIFO order until the queue is
+    /// empty, including junctions queued while draining.
+    fn drain_splits(
+        &self,
+        visited: &mut HashSet<KmerKey>,
+        splits: &mut VecDeque<NodeId>,
+        analyzer: &mut Option<Box<dyn JunctionAnalyzer>>,
+        contigs: &mut Vec<Contig>,
+    ) {
+        while let Some(node_id) = splits.pop_front() {
+            self.extract_from_node(&node_id, visited, splits, analyzer, contigs);
+        }
+    }
+
     /// Walk an unambiguous path starting from `start_node_id` via `first_edge`
     /// until a dead end, a junction, or a revisited edge is reached.
+    ///
+    /// A junction that ends the contig is appended to `splits`.
     fn extract_contig(
         &self,
         start_node_id: &NodeId,
         first_edge: KmerKey,
         visited: &mut HashSet<KmerKey>,
+        splits: &mut VecDeque<NodeId>,
         analyzer: &mut Option<Box<dyn JunctionAnalyzer>>,
         id: usize,
     ) -> Option<Contig> {
@@ -278,6 +310,7 @@ impl DeBruijnGraph {
                         );
                         a.analyze(&ctx);
                     }
+                    splits.push_back(to_node_id);
                     break;
                 }
             }
@@ -349,5 +382,44 @@ mod tests {
         for _ in 0..10 {
             assert_eq!(assemble(&reads), first);
         }
+    }
+
+    #[test]
+    fn each_branch_after_a_split_is_one_contig() {
+        // prefix -> split node (in_degree 1, out_degree 2) -> two unique tails.
+        let mut rng = StdRng::seed_from_u64(3);
+        let prefix = random_seq(&mut rng, 60);
+        let tail_a = format!("A{}", random_seq(&mut rng, 79));
+        let tail_c = format!("C{}", random_seq(&mut rng, 79));
+        let reads = vec![
+            DnaRead::new("a", format!("{prefix}{tail_a}")),
+            DnaRead::new("c", format!("{prefix}{tail_c}")),
+        ];
+        let graph = DeBruijnGraph::build(&reads, K).unwrap();
+        let split = NodeId::encode(&prefix.as_bytes()[prefix.len() - (K - 1)..]);
+        assert_eq!(
+            (
+                graph.nodes[&split].in_degree,
+                graph.nodes[&split].out_degree
+            ),
+            (1, 2)
+        );
+
+        let mut contigs: Vec<String> = graph
+            .traverse(&mut None)
+            .into_iter()
+            .map(|c| c.sequence)
+            .collect();
+        contigs.sort();
+
+        // Each branch starts at the split node, so it carries its (k-1)-mer.
+        let node_seq = split.decode();
+        let mut expected = vec![
+            prefix.clone(),
+            format!("{node_seq}{tail_a}"),
+            format!("{node_seq}{tail_c}"),
+        ];
+        expected.sort();
+        assert_eq!(contigs, expected);
     }
 }
