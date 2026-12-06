@@ -29,6 +29,12 @@ pub struct DeBruijnNode {
 
     /// Cached count of non-None slots in `in_edges`.
     pub in_degree: u8,
+
+    /// Some read continues this (k-1)-mer with a base outside ACGT (e.g. N
+    /// or an IUPAC code), so that continuation is missing from `out_edges`.
+    /// Traversal always cuts a contig arriving here, because the true next
+    /// base is unknown.
+    pub unknown_successor: bool,
 }
 
 impl DeBruijnNode {
@@ -39,6 +45,7 @@ impl DeBruijnNode {
             in_edges: [None, None, None, None],
             out_degree: 0,
             in_degree: 0,
+            unknown_successor: false,
         }
     }
 

@@ -1,7 +1,9 @@
 //! De Bruijn graph construction from reads and greedy Eulerian traversal.
 //!
 //! ## Building
-//! For every read, slide a window of width k and insert each k-mer:
+//! For every read, slide a window of width k and insert each k-mer
+//! (windows with a base outside ACGT are skipped; the (k-1)-mer right before
+//! such a base is flagged `unknown_successor`):
 //!   • New k-mer -> create edge + update source/destination nodes.
 //!   • Seen k-mer -> increment coverage on the existing edge (no duplicates).
 //!
@@ -19,6 +21,8 @@
 //!               - junction   (out_degree  > 1) -> ask the branch resolver;
 //!                 continue along the chosen branch or cut contig here
 //!               - cycle      (edge already visited)
+//!               - unknown    (node flagged `unknown_successor`) -> always
+//!                 cut, without the analyzer or resolver
 //!   Splits - Every junction a contig reaches goes into a FIFO queue.
 //!             After pass 1 every queued junction starts one contig per
 //!             unvisited outgoing edge (in base order A, C, G, T), so each
@@ -70,7 +74,10 @@ impl DeBruijnGraph {
     /// Build the de Bruijn graph from a slice of DNA reads.
     ///
     /// Reads shorter than `k` are silently skipped.
-    /// K-mer windows containing non-ACGT bases (e.g. 'N') are silently skipped.
+    /// K-mer windows containing non-ACGT bases (e.g. 'N') are skipped; the
+    /// (k-1)-mer directly before such a base is flagged `unknown_successor`
+    /// when it is a node of the graph, so traversal cuts there instead of
+    /// following another copy of that (k-1)-mer.
     pub fn build(reads: &[DnaRead], k: usize) -> Result<Self> {
         anyhow::ensure!(k >= 2, "k must be at least 2");
 
@@ -80,6 +87,9 @@ impl DeBruijnGraph {
             k,
         };
 
+        let is_acgt = |b: &u8| matches!(b, b'A' | b'a' | b'C' | b'c' | b'G' | b'g' | b'T' | b't');
+        let mut unknown_successor: HashSet<NodeId> = HashSet::new();
+
         for read in reads {
             let seq = read.sequence.as_bytes();
             if seq.len() < k {
@@ -88,13 +98,25 @@ impl DeBruijnGraph {
 
             for i in 0..=(seq.len() - k) {
                 let window = &seq[i..i + k];
-                if window
-                    .iter()
-                    .any(|&b| !matches!(b, b'A' | b'a' | b'C' | b'c' | b'G' | b'g' | b'T' | b't'))
-                {
+                if !window.iter().all(is_acgt) {
                     continue;
                 }
                 graph.insert_kmer(window);
+            }
+
+            for j in (k - 1)..seq.len() {
+                let before = &seq[j - (k - 1)..j];
+                if !is_acgt(&seq[j]) && before.iter().all(is_acgt) {
+                    unknown_successor.insert(NodeId::encode(before));
+                }
+            }
+        }
+
+        // Applied after all reads, so a node created by a later read is
+        // flagged too; a (k-1)-mer that is not a node gets no entry.
+        for id in &unknown_successor {
+            if let Some(node) = graph.nodes.get_mut(id) {
+                node.unknown_successor = true;
             }
         }
 
@@ -293,7 +315,7 @@ impl DeBruijnGraph {
 
             st.visited.insert(current_edge);
 
-            let (out_degree, in_degree, branch_coverage, next_edge) = {
+            let (out_degree, in_degree, branch_coverage, next_edge, unknown) = {
                 let next_node = match self.nodes.get(&to_node_id) {
                     Some(n) => n,
                     None => break,
@@ -311,8 +333,22 @@ impl DeBruijnGraph {
                     None
                 };
 
-                (next_node.out_degree, next_node.in_degree, branch_cov, next)
+                (
+                    next_node.out_degree,
+                    next_node.in_degree,
+                    branch_cov,
+                    next,
+                    next_node.unknown_successor,
+                )
             };
+
+            // A read continues this node with a base outside ACGT: the true
+            // next base is unknown, so cut. Queue the node so its known
+            // branches start from it, not mid-path in pass 2.
+            if unknown {
+                st.splits.push_back(to_node_id);
+                break;
+            }
 
             match out_degree {
                 0 => break,
@@ -522,6 +558,53 @@ mod tests {
             for _ in 0..5 {
                 assert_eq!(run(i), first, "resolver {i}");
             }
+        }
+    }
+
+    #[test]
+    fn contig_does_not_cross_a_base_outside_acgt() {
+        // Two copies of a 40 bp repeat. In copy 2 the repeat is followed by
+        // N, so the k-mer after the repeat is skipped and the repeat's last
+        // node keeps only copy 1's continuation. Copy 2's source sorts first,
+        // so its contig reaches the repeat before copy 1's.
+        let mut rng = StdRng::seed_from_u64(11);
+        let repeat = random_seq(&mut rng, 40);
+        let copy1 = format!(
+            "TTTTT{}A{repeat}{}",
+            random_seq(&mut rng, 54),
+            random_seq(&mut rng, 60)
+        );
+        let copy2 = format!(
+            "AAAAA{}C{repeat}N{}",
+            random_seq(&mut rng, 54),
+            random_seq(&mut rng, 60)
+        );
+        let reads: Vec<DnaRead> = [&copy1, &copy2]
+            .iter()
+            .flat_map(|s| {
+                [
+                    DnaRead::new("r", s.to_string()),
+                    DnaRead::new("r", s.to_string()),
+                ]
+            })
+            .collect();
+        let graph = DeBruijnGraph::build(&reads, K).unwrap();
+        let repeat_end = &graph.nodes[&NodeId::encode(&repeat.as_bytes()[40 - (K - 1)..])];
+        assert_eq!(repeat_end.out_degree, 1);
+        assert!(repeat_end.unknown_successor);
+
+        for mut resolver in all_resolvers(&copy1) {
+            let contigs = graph.traverse(&mut None, resolver.as_mut()).unwrap();
+            for c in &contigs {
+                assert!(
+                    copy1.contains(&c.sequence) || copy2.contains(&c.sequence),
+                    "{}: contig crosses the N into the other copy: {}",
+                    resolver.name(),
+                    c.sequence
+                );
+            }
+            let kmers: usize = contigs.iter().map(|c| c.edge_count).sum();
+            assert_eq!(kmers, graph.edge_count(), "{}", resolver.name());
         }
     }
 }
