@@ -21,7 +21,8 @@ Python wczytuje CSV z asemblera (`data/training/*.csv`), buduje pary (poprawna, 
 | `training/metrics.py` | `MetricsTracker`, `EpochMetrics`, `TrainingHistory` |
 | `training/evaluate.py` | `evaluate_model`: ewaluacja checkpointu na CSV |
 | `training/predictions.py` | predykcje per junction i baseline do `*_predictions.csv` |
-| `training/export.py` | `export_to_onnx` |
+| `training/export.py` | `export_to_onnx`, `BranchScorer`: eksport do ONNX jako ocena pojedynczej galezi (REQ051) |
+| `training/golden.py` | zlote wejscia: porownanie ONNX Runtime z PyTorch, `tests/fixtures/mv1_golden.json` (REQ051) |
 | `training/provenance.py` | commit, `git_dirty` i config przebiegu (REQ031) |
 | `training/device.py` | `resolve_device`: cuda, mps lub cpu (REQ013) |
 | `analysis/error_analysis.py` | rozbicie trafnosci modelu i baseline (REQ036) |
@@ -85,16 +86,20 @@ Architektura pochodzi z `model_hparams` checkpointu. Checkpoint bez zapisanych o
 
 ### export
 
-Eksportuje checkpoint do ONNX (`torch.onnx.export`, opset 17). Rust nie korzysta z tego pliku.
+Eksportuje checkpoint do ONNX (`torch.onnx.export` z `dynamo=True`, opset 18) jako ocene pojedynczej galezi: `score = model(context, branch, branch, cov_feat)[0]`. Poza `cov_mode="pair"` scorer traktuje kazda galaz osobno, wiec to ta sama ocena co w `score_branches` (`training/predictions.py`); asembler ocenia wszystkie galezie junctionu w jednym batchu i bierze argmax. Model jest w trybie eval (BatchNorm ze statystykami z treningu, bez dropoutu).
+
+Wejscia: `context` (B, 4, `context_len`), `branch` (B, 4, `branch_len`) oraz `cov_feat` (B, `cov_feat_dim`) tylko dla modelu z pokryciem; wyjscie `score` (B,). Dlugosci sa stale i pochodza z `config` checkpointu (dla `--joint` z `model_hparams`), dynamiczny jest tylko batch. Global average pooling usrednia tez kolumny dopelnienia, wiec wywolujacy musi zawsze podac dokladnie te dlugosci: ostatnie `context_len` zasad kontekstu wyrownane do lewej z zerami po prawej (dla `--joint` do prawej) i pierwsze `branch_len` zasad galezi z zerami po prawej. Zasada spoza ACGT to kolumna zer.
 
 | Flaga | Domyslnie | Opis |
 |---|---|---|
 | `--model_path` | wymagana | checkpoint `.pt` |
 | `--output_onnx` | `model.onnx` | plik wyjsciowy |
-| `--context_len`, `--branch_len` | 100, 100 | dlugosci wejsc do sledzenia; os dlugosci jest dynamiczna (bez `--joint`) |
+| `--context_len`, `--branch_len` | z `config` checkpointu | jawna wartosc musi byc rowna treningowej, jak w `evaluate` |
 | `--embed_dim`, `--hidden_dim`, `--cov_feat_dim` | 64, 64, 6 | tylko dla checkpointu bez `model_hparams` |
 
-Przy torch 2.14 z `uv.lock` eksport wymaga pakietu `onnxscript`, ktorego nie ma w zaleznosciach, i konczy sie `ModuleNotFoundError`.
+Eksport wymaga opcjonalnej grupy zaleznosci `export` (`onnxscript`, `onnxruntime`): `uv sync --group export`. Domyslne `uv sync` i CI jej nie instaluja; test eksportu w `tests/training/test_export.py` jest wtedy pomijany.
+
+`training/golden.py` (`uv run --no-sync python3 -m training.golden ...`) bierze pierwsze wiersze CSV dla out-degree 2, 3 i 4 oraz przypadki brzegowe (kontekst 21 nt, kontekst dluzszy niz okno, N w kontekscie, galaz 1 nt, galaz z pokryciem ponizej 2, jeden kandydat po filtrze), koduje je jak `JunctionDataset`, ocenia kandydatow PyTorch i ONNX Runtime i konczy sie bledem przy roznicy > 1e-4 albo innym argmax. Wynik (wejscia, oczekiwane kodowanie kolumna po kolumnie, oceny, wybor) zapisuje do JSON, z ktorego korzystaja testy wnioskowania w Ruscie. Model w repo i md5 opisuje README, sekcja "Model w repozytorium".
 
 ### error_analysis (osobny skrypt)
 

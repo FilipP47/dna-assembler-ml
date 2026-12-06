@@ -1,0 +1,19 @@
+active: true
+derived: false
+header: |
+  Eksport ONNX jako ocena pojedynczej galezi
+level: 2.17
+links:
+- CAT002: GP2WXQ6va74slXH3u360EI5bKW5xlyPSUzhNjvVKQmw=
+normative: true
+ref: ''
+references:
+- path: ml/training/export.py
+  type: file
+- path: ml/training/golden.py
+  type: file
+- path: tests/fixtures/mv1_golden.json
+  type: file
+reviewed: sWiajj8O8ZfWPBosjShxVSP5a19kAKjFRGRNP1N0Khc=
+text: |
+  main.py export zapisuje model w trybie eval jako graf ONNX (opset 18) z wejsciami context (B, 4, context_len) i branch (B, 4, branch_len), a dla modelu z pokryciem takze cov_feat, i wyjsciem score (B,) rownym model(context, branch, branch, cov_feat)[0]. Dlugosci pochodza z config checkpointu (dla --joint z model_hparams) i sa stale; dynamiczny jest tylko batch. Model z cov_mode pair jest odrzucany. training/golden.py na stalym zestawie przypadkow porownuje oceny ONNX Runtime i PyTorch (roznica <= 1e-4, ten sam argmax) i zapisuje wejscia, oczekiwane kodowanie i oceny do tests/fixtures/mv1_golden.json. Eksport wymaga opcjonalnej grupy zaleznosci export; domyslne srodowisko jej nie instaluje.

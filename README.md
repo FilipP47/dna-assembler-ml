@@ -89,6 +89,30 @@ Baseline: srednia po organizmach (baseline puli dla B farthest to 56,02%, patrz 
 
 Kolumna "przed strojeniem" to konfiguracja bazowa z raportu transferu (inny kod, harmonogram i starsza wersja modelu), wiec nie jest to porownanie 1:1. W grupie B nie wykryto transferu. Na jednym organizmie (S. cerevisiae) model nie bije baseline (ok. 58%). Szczegoly: [docs/reports/README.md](docs/reports/README.md) (przeglad), [docs/reports/transfer-a-b.md](docs/reports/transfer-a-b.md), [docs/reports/model-tuning.md](docs/reports/model-tuning.md). Jeden organizm: [docs/reports/single-organism.md](docs/reports/single-organism.md).
 
+## Model w repozytorium
+
+`models/mv1_group_a_farthest.onnx` to model mv1 wyeksportowany do ONNX jako ocena pojedynczej galezi (wejscia `context` 4x150 i `branch` 4x100, wyjscie `score`, dynamiczny tylko batch; [docs/ml.md](docs/ml.md), export). Asembler bedzie go uzywal do wyboru galezi w junctionie.
+
+| Plik | md5 |
+|---|---|
+| checkpoint zrodlowy `mv1_siamese_cnn_h32_no_rc_s42_best.pt` (poza repo) | `87fc2b517ca5649a904ee9f65ac9b8ab` |
+| `models/mv1_group_a_farthest.onnx` | `2832e265ae8df506b542af22fe3740e3` |
+
+Checkpoint to wariant no_rc z ziarnem 42 (przebieg `h32_no_rc_s42`, zestaw `h32_variants` w `experiments/hpc/tuning_sets.tsv`, commit `fbb99b2`): trening na grupie A, podzial farthest, 150 epok, harmonogram cosine z 3 epokami rozgrzewki, 4 bloki z polaczeniami residual, bez pokrycia (`--no_cov`), `context_len` 150, `branch_len` 100, augmentacja bez wariantow RC (`--augment --no_rc`). Najlepsza epoka 134, val junction accuracy 84,2%. Zero-shot na `group_a/farthest_test` (10 genomow, 6345 junctionow) ten przebieg ma 80,27%, a srednia wariantu no_rc z trzech ziaren to 80,39% +/- 0,33 pp ([docs/reports/model-tuning.md](docs/reports/model-tuning.md), sekcja 9). Plik `.pt` nie jest w repo.
+
+Zgodnosc ONNX z PyTorch sprawdza `ml/training/golden.py` na 37 stalych przypadkach (88 ocen galezi): maksymalna roznica 3,2e-5, ten sam wybor galezi. Wejscia i oczekiwane oceny sa w `tests/fixtures/mv1_golden.json`. Odtworzenie (grupa zaleznosci `export`):
+
+```
+cd ml
+uv sync --group export
+uv run --no-sync python3 main.py export --model_path <checkpoint.pt> --output_onnx ../models/mv1_group_a_farthest.onnx
+uv run --no-sync python3 -m training.golden --model_path <checkpoint.pt> \
+  --onnx ../models/mv1_group_a_farthest.onnx --csv ../data/training/ecoli_training.csv \
+  --output_json ../tests/fixtures/mv1_golden.json
+```
+
+Eksport i plik JSON sa powtarzalne bit w bit dla tego samego checkpointu i `uv.lock`.
+
 ## Wymagania
 
 Wymagania sa w Doorstopie w `reqs/`: `CAT` (kategorie), `REQ` (wymagania) i `TST` (testy). Komendy z katalogu glownego repo:
