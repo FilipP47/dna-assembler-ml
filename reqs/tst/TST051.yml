@@ -4,12 +4,12 @@ header: |
   Eksport ONNX jako ocena pojedynczej galezi
 level: 2.17
 links:
-- REQ051: QZSK5Jido3_Svlp-I5C9szPtSpDkOkpIVhbu9OssAVI=
+- REQ051: b14O7bnr0BJ7uaPmJgQLj1n1NUd50iA1m47yibv5_6Q=
 normative: true
 ref: ''
 references:
 - path: ml/tests/training/test_export.py
   type: file
-reviewed: ko7DCokjwefkiVd9x7n2sW-rE5H4TytmQ3Hc-78x4Ps=
+reviewed: m17HuV6T73_iXfTxOsm2Om0v5eu3JSQ8aXwoh7RoK1Q=
 text: |
-  ml/tests/training/test_export.py::test_branch_scorer_matches_first_model_score, ::test_branch_scorer_rejects_pair_coverage, ::test_load_model_takes_windows_from_config, ::test_load_model_rejects_window_that_differs_from_training, ::test_channels_and_candidates, ::test_golden_fixture_matches_dataset_encoding (kodowanie, kandydaci i wybor w tests/fixtures/mv1_golden.json zgodne z JunctionDataset), ::test_exported_scorer_matches_pytorch (eksport malego modelu w wariancie bazowym i z 4 blokami residual, stale dlugosci, ONNX Runtime vs PyTorch < 1e-4 dla batch 1 i 3; pomijany bez grupy export).
+  ml/tests/training/test_export.py::test_branch_scorer_matches_first_model_score, ::test_branch_scorer_rejects_pair_coverage, ::test_load_model_takes_windows_from_config, ::test_load_model_rejects_window_that_differs_from_training, ::test_channels_and_candidates, ::test_golden_fixture_matches_dataset_encoding (kodowanie, kandydaci i wybor w tests/fixtures/mv1_golden.json zgodne z JunctionDataset), ::test_exported_scorer_matches_pytorch (eksport malego modelu w wariancie bazowym i z 4 blokami residual, stale dlugosci, ONNX Runtime vs PyTorch < 1e-4 dla batch 1 i 3; pomijany bez grupy export), ::test_exported_scorer_has_no_debug_metadata (eksportowany plik bez /home/, stack_trace, pkg.torch i .py; ponowne czyszczenie nie zmienia pliku; pomijany bez grupy export), ::test_committed_model_has_no_debug_metadata (models/mv1_group_a_farthest.onnx bez /home/ i stack_trace; z grupa export ponowne czyszczenie nie zmienia pliku).

@@ -21,7 +21,7 @@ Python wczytuje CSV z asemblera (`data/training/*.csv`), buduje pary (poprawna, 
 | `training/metrics.py` | `MetricsTracker`, `EpochMetrics`, `TrainingHistory` |
 | `training/evaluate.py` | `evaluate_model`: ewaluacja checkpointu na CSV |
 | `training/predictions.py` | predykcje per junction i baseline do `*_predictions.csv` |
-| `training/export.py` | `export_to_onnx`, `BranchScorer`: eksport do ONNX jako ocena pojedynczej galezi (REQ051) |
+| `training/export.py` | `export_to_onnx`, `BranchScorer`, `strip_debug_metadata`: eksport do ONNX jako ocena pojedynczej galezi (REQ051) |
 | `training/golden.py` | zlote wejscia: porownanie ONNX Runtime z PyTorch, `tests/fixtures/mv1_golden.json` (REQ051) |
 | `training/provenance.py` | commit, `git_dirty` i config przebiegu (REQ031) |
 | `training/device.py` | `resolve_device`: cuda, mps lub cpu (REQ013) |
@@ -86,7 +86,7 @@ Architektura pochodzi z `model_hparams` checkpointu. Checkpoint bez zapisanych o
 
 ### export
 
-Eksportuje checkpoint do ONNX (`torch.onnx.export` z `dynamo=True`, opset 18) jako ocene pojedynczej galezi: `score = model(context, branch, branch, cov_feat)[0]`. Poza `cov_mode="pair"` scorer traktuje kazda galaz osobno, wiec to ta sama ocena co w `score_branches` (`training/predictions.py`); asembler ocenia wszystkie galezie junctionu w jednym batchu i bierze argmax. Model jest w trybie eval (BatchNorm ze statystykami z treningu, bez dropoutu).
+Eksportuje checkpoint do ONNX (`torch.onnx.export` z `dynamo=True`, opset 18) jako ocene pojedynczej galezi: `score = model(context, branch, branch, cov_feat)[0]`. Poza `cov_mode="pair"` scorer traktuje kazda galaz osobno, wiec to ta sama ocena co w `score_branches` (`training/predictions.py`); asembler ocenia wszystkie galezie junctionu w jednym batchu i bierze argmax. Model jest w trybie eval (BatchNorm ze statystykami z treningu, bez dropoutu). Po eksporcie `strip_debug_metadata` usuwa z pliku metadane debug eksportera (`pkg.torch.onnx.stack_trace` ze sciezkami lokalnymi, nazwy modulow i wezlow FX); graf i wagi zostaja bez zmian, wiec ten sam checkpoint daje ten sam plik na kazdej maszynie.
 
 Wejscia: `context` (B, 4, `context_len`), `branch` (B, 4, `branch_len`) oraz `cov_feat` (B, `cov_feat_dim`) tylko dla modelu z pokryciem; wyjscie `score` (B,). Dlugosci sa stale i pochodza z `config` checkpointu (dla `--joint` z `model_hparams`), dynamiczny jest tylko batch. Global average pooling usrednia tez kolumny dopelnienia, wiec wywolujacy musi zawsze podac dokladnie te dlugosci: ostatnie `context_len` zasad kontekstu wyrownane do lewej z zerami po prawej (dla `--joint` do prawej) i pierwsze `branch_len` zasad galezi z zerami po prawej. Zasada spoza ACGT to kolumna zer.
 

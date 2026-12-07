@@ -11,7 +11,12 @@ import torch
 
 from data.dataset import one_hot
 from models.mv1 import Mv1JunctionModel
-from training.export import BranchScorer, export_scorer, load_model
+from training.export import (
+    BranchScorer,
+    export_scorer,
+    load_model,
+    strip_debug_metadata,
+)
 from training.golden import candidates, channels, md5
 
 GOLDEN = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "mv1_golden.json"
@@ -140,6 +145,34 @@ def test_exported_scorer_matches_pytorch(tmp_path: Path, variant: dict) -> None:
         with torch.no_grad():
             expected = BranchScorer(model)(context, branch).numpy()
         assert abs(got - expected).max() < 1e-4
+
+
+def test_exported_scorer_has_no_debug_metadata(tmp_path: Path) -> None:
+    """No stack traces or local paths in the file; stripping again is a no-op."""
+    pytest.importorskip("onnxscript")
+    torch.manual_seed(0)
+    out = tmp_path / "scorer.onnx"
+
+    export_scorer(Mv1JunctionModel(**_HPARAMS).eval(), 30, 20, out)
+
+    data = out.read_bytes()
+    for needle in (b"/home/", b"stack_trace", b"pkg.torch", b".py"):
+        assert needle not in data, needle
+    strip_debug_metadata(out)
+    assert out.read_bytes() == data
+
+
+def test_committed_model_has_no_debug_metadata(tmp_path: Path) -> None:
+    """The committed model is already stripped: stripping it changes nothing."""
+    onnx_path = GOLDEN.parents[2] / "models" / "mv1_group_a_farthest.onnx"
+    data = onnx_path.read_bytes()
+    assert b"/home/" not in data
+    assert b"stack_trace" not in data
+    pytest.importorskip("onnx")
+    copy = tmp_path / "model.onnx"
+    copy.write_bytes(data)
+    strip_debug_metadata(copy)
+    assert copy.read_bytes() == data
 
 
 def test_golden_fixture_matches_committed_model() -> None:

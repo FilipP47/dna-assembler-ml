@@ -19,6 +19,11 @@ Inputs: ``context`` ``(B, 4, context_len)``, ``branch`` ``(B, 4, branch_len)``
 and, only when the model uses coverage, ``cov_feat`` ``(B, cov_feat_dim)``.
 Output: ``score`` ``(B,)``.
 
+After the export :func:`strip_debug_metadata` removes the exporter's debug
+metadata (stack traces with local paths, module names), so the file holds
+only the graph and the weights and the same checkpoint gives the same file
+on any machine.
+
 Called from ``main.py`` via ``export_to_onnx(args)``. Needs the optional
 ``export`` dependency group (``uv sync --group export``).
 """
@@ -176,6 +181,51 @@ def export_scorer(
             dynamo=True,
             external_data=False,
         )
+    strip_debug_metadata(out_path)
+
+
+def strip_debug_metadata(path: Path) -> None:
+    """Remove debug metadata from the ONNX file at ``path`` in place.
+
+    Clears ``metadata_props`` and ``doc_string`` of the graph, its nodes,
+    inputs, outputs, value infos and initializers (``pkg.torch.onnx.*``
+    stack traces, FX node names, name scopes); subgraphs too. The graph,
+    the weights and the model-level metadata stay.
+
+    Args:
+        path: ONNX file to rewrite.
+    """
+    import onnx
+
+    def strip_graph(graph: onnx.GraphProto) -> None:
+        del graph.metadata_props[:]
+        graph.doc_string = ""
+        for proto in (
+            *graph.input,
+            *graph.output,
+            *graph.value_info,
+            *graph.initializer,
+        ):
+            del proto.metadata_props[:]
+            proto.doc_string = ""
+        for node in graph.node:
+            del node.metadata_props[:]
+            node.doc_string = ""
+            for attr in node.attribute:
+                if attr.HasField("g"):
+                    strip_graph(attr.g)
+                for sub in attr.graphs:
+                    strip_graph(sub)
+
+    model = onnx.load(str(path))
+    strip_graph(model.graph)
+    for func in model.functions:
+        del func.metadata_props[:]
+        func.doc_string = ""
+        for node in func.node:
+            del node.metadata_props[:]
+            node.doc_string = ""
+    onnx.save(model, str(path))
 
 
 def export_to_onnx(args: Any) -> None:

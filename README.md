@@ -104,7 +104,7 @@ Na koncu przejscia asembler wypisuje liczniki modelu (decyzje, ciecia przy < 2 k
 | Plik | md5 |
 |---|---|
 | checkpoint zrodlowy `mv1_siamese_cnn_h32_no_rc_s42_best.pt` (poza repo) | `87fc2b517ca5649a904ee9f65ac9b8ab` |
-| `models/mv1_group_a_farthest.onnx` | `2832e265ae8df506b542af22fe3740e3` |
+| `models/mv1_group_a_farthest.onnx` | `db6abcc26dd2b53d457916fe8774e438` |
 
 Checkpoint to wariant no_rc z ziarnem 42 (przebieg `h32_no_rc_s42`, zestaw `h32_variants` w `experiments/hpc/tuning_sets.tsv`, commit `fbb99b2`): trening na grupie A, podzial farthest, 150 epok, harmonogram cosine z 3 epokami rozgrzewki, 4 bloki z polaczeniami residual, bez pokrycia (`--no_cov`), `context_len` 150, `branch_len` 100, augmentacja bez wariantow RC (`--augment --no_rc`). Najlepsza epoka 134, val junction accuracy 84,2%. Zero-shot na `group_a/farthest_test` (10 genomow, 6345 junctionow) ten przebieg ma 80,27%, a srednia wariantu no_rc z trzech ziaren to 80,39% +/- 0,33 pp ([docs/reports/model-tuning.md](docs/reports/model-tuning.md), sekcja 9). Plik `.pt` nie jest w repo.
 

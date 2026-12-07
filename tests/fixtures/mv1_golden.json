@@ -1,7 +1,7 @@
 {
  "meta": {
   "checkpoint_md5": "87fc2b517ca5649a904ee9f65ac9b8ab",
-  "onnx_md5": "2832e265ae8df506b542af22fe3740e3",
+  "onnx_md5": "db6abcc26dd2b53d457916fe8774e438",
   "model_hparams": {
    "context_embed_dim": 64,
    "branch_embed_dim": 64,
