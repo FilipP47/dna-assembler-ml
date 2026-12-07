@@ -29,4 +29,4 @@ Dane i licencja: [README](../README.md), sekcja "Dane i licencja". Model ONNX i 
 | Zrozumiec model | glossary.md, data.md, ml.md, model-mv1.md |
 | Odtworzyc eksperymenty | overview.md, reproduction.md, scripts.md, [experiments/hpc/README.md](../experiments/hpc/README.md) |
 | Zobaczyc wyniki | overview.md, [reports/README.md](reports/README.md) |
-| Uzyc modelu w asemblerze | [README](../README.md) (sekcja "Szybki start"), ml.md (sekcje "Model w repozytorium" i "export"), assembler.md (sekcja "Resolvery gałęzi"), scripts.md (sekcja "Ewaluacja kontigow") |
+| Uzyc modelu w asemblerze | [README](../README.md) (sekcja "Szybki start"), ml.md (sekcje "Model w repozytorium" i "export"), assembler.md (sekcja "Resolvery gałęzi"), scripts.md (sekcja "Ewaluacja kontigów") |
