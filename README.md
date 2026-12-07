@@ -7,7 +7,7 @@ Dokumentacja: [spis](docs/README.md), [asembler](docs/assembler.md), [ML](docs/m
 ## Zależności
 
 - Rust 1.91.1 (`rust-toolchain.toml`); rustup używa tej wersji w katalogu repozytorium (`rustup toolchain install 1.91.1`, jeśli jej brak).
-- Tylko dla `ml/`: Python >= 3.11 (`ml/pyproject.toml`; `ml/.python-version`: 3.11.14) i uv (CI i Docker: 0.11.2).
+- Tylko dla `ml/`: Python ≥ 3.11 (`ml/pyproject.toml`; `ml/.python-version`: 3.11.14) i uv (CI i Docker: 0.11.2).
 
 ## Szybki start
 
@@ -17,7 +17,7 @@ Dokumentacja: [spis](docs/README.md), [asembler](docs/assembler.md), [ML](docs/m
 cargo build --release
 ```
 
-2. Genom E. coli K-12 MG1655 (NC_000913.3) w `genomes/ecoli.fna`:
+2. Pobranie genomu E. coli K-12 MG1655 (NC_000913.3) do `genomes/ecoli.fna`:
 
 ```
 mkdir -p genomes
@@ -30,7 +30,9 @@ curl -s -o genomes/ecoli.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efet
 ./target/release/dna-assembler pipeline -r genomes/ecoli.fna
 ```
 
-4. Asemblacja z modelem, jako przykład użycia, a nie ocena; build z feature `ml`, kontigi trafiają do `results/model/contigs.fasta`:
+Na laptopie z Intel Core i5-1235U ten krok trwał ok. 70 s i zajął ok. 3,5 GB RAM; to przybliżenie, nie gwarancja.
+
+4. Asemblacja z modelem (przykład użycia, nie ocena jakości); wymaga builda z feature `ml`, kontigi trafiają do `results/model/contigs.fasta`:
 
 ```
 cargo build --release --features ml
@@ -38,14 +40,17 @@ cargo build --release --features ml
   --resolver model --model models/mv1_group_a_farthest.onnx
 ```
 
+Na tym samym laptopie asemblacja z modelem trwała również ok. 70 s i zajęła ok. 3,5 GB RAM.
+
 Pozostałe genomy: [docs/data.md](docs/data.md). Liczniki modelu w logu i próg `--min-margin`: [docs/assembler.md](docs/assembler.md), sekcja "Resolvery galezi". Dane treningowe, trening i ewaluacja: [docs/ml.md](docs/ml.md), sekcja "Uruchomienie".
 
 ## Wyniki
 
 ### Junction accuracy zero-shot
 
-Junction accuracy to odsetek oznaczonych junctionów, w których model ocenia gałąź zgodną z genomem referencyjnym wyżej niż każdą inną (wszystkie pary poprawne); baseline max-coverage wybiera gałąź o największym pokryciu ([docs/glossary.md](docs/glossary.md)).
-Trening na 90 genomach grupy, test na 10 innych genomach tej grupy; średnia z 3 ziaren treningu.
+Junction accuracy to odsetek junctionów z ustaloną poprawną gałęzią, w których model daje tej gałęzi najwyższą ocenę; baseline max-coverage wybiera gałąź o największym pokryciu ([docs/glossary.md](docs/glossary.md)). Zero-shot oznacza ocenę na genomach nieobecnych w treningu: w podziale farthest genomy testowe mają największą minimalną odległość Mash do pozostałych genomów puli 100, w random są wybrane losowo ([docs/data.md](docs/data.md), sekcja "Grupy A i B").
+
+Każdy z 4 zbiorów w tabeli (grupa A i B, podział farthest i random) ma osobny trening na swoich 90 genomach i test na 10 innych genomach tej samej grupy. Wynik to średnia z 3 ziaren treningu. Dokładność modelu jest liczona na wszystkich junctionach 10 genomów testowych razem, a baseline jako średnia z 10 wyników per genom; liczony na wszystkich junctionach razem daje dla B farthest 56,02% ([docs/data.md](docs/data.md), sekcja "Metryki").
 
 | Zbiór | Przed strojeniem | Po strojeniu | Baseline max-coverage |
 |---|---|---|---|
@@ -54,10 +59,10 @@ Trening na 90 genomach grupy, test na 10 innych genomach tej grupy; średnia z 3
 | Grupa B (Enterobacteriaceae), farthest | 54,9% | 53,9% | 55,4% |
 | Grupa B (Enterobacteriaceae), random | 53,6% | 64,5% | 55,0% |
 
-- "Po strojeniu" to konfiguracja no_rc: harmonogram cosine przez 150 epok z 3 epokami rozgrzewki, 4 bloki konwolucyjne z połączeniami resztkowymi, okno kontekstu 150 nt, dopełniane zerami (generator zapisuje do 100 nt), bez cech pokrycia i z augmentacją bez wariantów RC. "Przed strojeniem" to konfiguracja bazowa z raportu transferu (50 epok, harmonogram plateau, 3 bloki, pełna augmentacja, starszy kod), więc porównanie nie jest 1:1.
-- Grupa B random po strojeniu: ziarna dają 62,41 / 69,23 / 61,96% (odchylenie standardowe no_rc 4,08 pp); z tej średniej nie wyciągamy wniosków. W grupie B nie wykryto transferu.
-- Dokładność modelu to odsetek poprawnych junctionów liczony na wszystkich junctionach 10 genomów razem. Baseline to średnia z 10 wyników per genom; liczony na wszystkich junctionach razem daje dla B farthest 56,02% ([docs/data.md](docs/data.md), sekcja "Metryki").
-- Na jednym genomie (S. cerevisiae, 5-krotna walidacja krzyżowa) model ma 57,5% +/- 0,9 pp wobec 57,7% baseline ([docs/reports/single-organism.md](docs/reports/single-organism.md)). Przebieg badań: [docs/reports/README.md](docs/reports/README.md).
+- "Po strojeniu" to konfiguracja no_rc: harmonogram cosine przez 150 epok z 3 epokami rozgrzewki, 4 bloki konwolucyjne z połączeniami resztkowymi, okno kontekstu 150 nt, dopełniane zerami (generator zapisuje do 100 nt), bez cech pokrycia i z augmentacją, ale bez wariantów RC (reverse complement). "Przed strojeniem" to konfiguracja bazowa z raportu transferu (50 epok, harmonogram plateau, 3 bloki, pełna augmentacja, starszy kod), więc porównanie nie jest 1:1.
+- Grupa B random po strojeniu: ziarna dają 62,41 / 69,23 / 61,96% (odchylenie standardowe no_rc 4,08 pp); z tej średniej nie wyciągamy wniosków.
+- W grupie B nie wykryto transferu.
+- Na jednym genomie (S. cerevisiae, 5-krotna walidacja krzyżowa) model ma 57,5% ± 0,9 pp wobec 57,7% baseline ([docs/reports/single-organism.md](docs/reports/single-organism.md)). Przebieg badań: [docs/reports/README.md](docs/reports/README.md).
 
 ### Ocena kontigów (QUAST)
 
@@ -80,7 +85,7 @@ NGA50 modelu bez progu jest wyższe niż `cut` i `maxcov` w 10 z 10 genomów. Mi
 
 ## Model w repozytorium
 
-`models/mv1_group_a_farthest.onnx` to model mv1 po strojeniu (konfiguracja no_rc, ziarno 42, trening na grupie A farthest), wyeksportowany jako ocena jednej gałęzi: wejścia `context` (4x150) i `branch` (4x100), wyjście `score`. Zero-shot na 10 genomach testowych A farthest ten przebieg ma 80,27%, a średnia konfiguracji no_rc z 3 ziaren to 80,39% +/- 0,33 pp.
+`models/mv1_group_a_farthest.onnx` to model mv1 po strojeniu (konfiguracja no_rc, ziarno 42, trening na grupie A farthest), wyeksportowany jako ocena jednej gałęzi: wejścia `context` (4x150) i `branch` (4x100), wyjście `score`. Zero-shot na 10 genomach testowych A farthest ten przebieg ma 80,27%, a średnia konfiguracji no_rc z 3 ziaren to 80,39% ± 0,33 pp.
 
 | Plik | md5 |
 |---|---|
@@ -92,7 +97,8 @@ Hiperparametry, eksport, zgodność z PyTorch i odtworzenie: [docs/ml.md](docs/m
 ## Znane ograniczenia
 
 Dane i trening:
-- CSV w `data/training/`, wyniki raportów i model w `models/` powstały starszym przejściem po grafie: kolejność zależała od `HashMap`, gałąź za junctionem mogła rozpaść się na kilka kontigów, a część kontekstów była krótsza. Model jest używany bez ponownego treningu. Ponowne wygenerowanie CSV obecnym kodem daje inne pliki i inną liczbę oznaczonych wierszy (H. pylori: 319 przed zmianą kolejności startów przejścia, 540 po niej; [docs/assembler.md](docs/assembler.md), sekcja "Znane ograniczenia").
+- CSV w `data/training/`, wyniki raportów i model w `models/` powstały starszym przejściem po grafie: wynik zależał od kolejności w `HashMap`, gałąź za junctionem mogła rozpaść się na kilka kontigów, a część kontekstów była krótsza. Model jest używany bez ponownego treningu.
+- Ponowne wygenerowanie CSV obecnym kodem daje inne pliki i inną liczbę wierszy z etykietą (H. pylori: 319 przed zmianą kolejności startów przejścia, 540 po niej; [docs/assembler.md](docs/assembler.md), sekcja "Znane ograniczenia").
 - Generator zapisuje kontekst do 100 nt, więc `--context_len` powyżej 100 w treningu to dopełnienie zerami ([docs/data.md](docs/data.md)).
 
 Ocena:
@@ -101,12 +107,14 @@ Ocena:
 
 Asembler:
 - Symulator jest uproszczony: odczyty o stałej długości, bez błędów, tylko z nici prostej ([docs/overview.md](docs/overview.md)).
-- Rekordy wielorekordowego FASTA są sklejane w jedną sekwencję bez separatora, więc na granicach rekordów powstają sztuczne k-mery i junctiony.
+- Rekordy wielorekordowego pliku FASTA są sklejane w jedną sekwencję bez separatora, więc na granicach rekordów powstają sztuczne k-mery i junctiony.
 - Asembler liczy tylko N50; NG50 i NGA50 pochodzą z QUAST.
 
 ## Dane i licencja
 
-Genomy referencyjne pochodzą z publicznych baz NCBI (RefSeq/GenBank) i nie są w repozytorium; repozytorium zawiera tylko numery akcesji. Obowiązują warunki NCBI: https://www.ncbi.nlm.nih.gov/home/about/policies/. Kod i wagi modelu są na licencji MIT ([LICENSE](LICENSE)). CSV treningowe nie są w repozytorium (`data/training` jest w `.gitignore`): CSV użyte w raportach leżą w archiwum poza repozytorium, a nowe generuje asembler ([docs/ml.md](docs/ml.md), sekcja "Uruchomienie"). Dane treningowe zawierają cechy wyliczone z genomów NCBI RefSeq.
+- Genomy: pochodzą z NCBI RefSeq/GenBank i nie są w repozytorium; repozytorium zawiera tylko numery akcesji. Obowiązują [warunki NCBI](https://www.ncbi.nlm.nih.gov/home/about/policies/).
+- Dane treningowe: CSV nie są w repozytorium (`data/training` jest w `.gitignore`). Asembler generuje je z genomów ([docs/ml.md](docs/ml.md), sekcja "Uruchomienie"); pliki użyte w raportach nie są publikowane. CSV zawierają cechy wyliczone z genomów NCBI RefSeq.
+- Licencja: kod i wagi modelu są na licencji MIT ([LICENSE](LICENSE)).
 
 ## Cytowanie
 
