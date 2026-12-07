@@ -128,6 +128,7 @@ Tylko w treningu, przy `--augment` (REQ007). Walidacja i test mają tylko parę 
 - Wejście ścieżki: ostatnie `--joint_ctx_len` nt kontekstu (do prawej) + pierwsze `--joint_branch_len` nt gałęzi, 4 kanały one-hot i 5. kanał segmentu (0 kontekst, 1 gałąź). Pierwsza zasada gałęzi zawsze na indeksie `joint_ctx_len`.
 - Osadzenie: `[GAP, global max, średnia z okna [granica-8, granica+8)]`, gdzie granica to granica kontekst-gałąź, czyli 3 x 64.
 - RC sklejonej ścieżki nie jest jej poprawnym widokiem, stąd brak wariantów RC.
+- Eksport ONNX i asembler obsługują tylko modele bez `--joint`: asembler koduje kontekst tylko z wyrównaniem do lewej, więc `main.py export` odrzuca model `--joint` (REQ051).
 
 ## Konfiguracja ctrl
 

@@ -8,12 +8,13 @@ assembler can score all branches of a junction in one batch and take the
 argmax.
 
 The length axes are fixed to the checkpoint's training windows
-(``context_len``, ``branch_len`` from its ``config``, or the joint windows
-from ``model_hparams``); only the batch axis is dynamic. Global average
-pooling also averages the zero padding, so a caller must always pass
-exactly these lengths: the last ``context_len`` context bases left-aligned
-and zero-padded on the right (right-aligned for a joint model), and the
-first ``branch_len`` branch bases zero-padded on the right.
+(``context_len``, ``branch_len`` from its ``config``); only the batch axis
+is dynamic. Global average pooling also averages the zero padding, so a
+caller must always pass exactly these lengths: the last ``context_len``
+context bases left-aligned and zero-padded on the right, and the first
+``branch_len`` branch bases zero-padded on the right. A ``--joint`` model
+(right-aligned context) is refused, because the assembler only encodes the
+context left-aligned.
 
 Inputs: ``context`` ``(B, 4, context_len)``, ``branch`` ``(B, 4, branch_len)``
 and, only when the model uses coverage, ``cov_feat`` ``(B, cov_feat_dim)``.
@@ -44,6 +45,12 @@ logger = logging.getLogger(__name__)
 
 OPSET_VERSION = 18
 """ONNX opset of the exported graph."""
+
+JOINT_NOT_SUPPORTED = (
+    "model --joint nie jest obslugiwany przez asembler: "
+    "kodowanie kontekstu w Rust jest tylko lewostronne"
+)
+"""Error for a ``--joint`` model, whose context is right-aligned."""
 
 
 class BranchScorer(nn.Module):
@@ -148,7 +155,14 @@ def export_scorer(
         context_len: Context window (axis 2 of ``context``).
         branch_len: Branch window (axis 2 of ``branch``).
         out_path: Destination ``.onnx`` file; parent directories are created.
+
+    Raises:
+        ValueError: If the model is a ``--joint`` model: the assembler
+            (``src/pipeline/model_resolver.rs``) only encodes the context
+            left-aligned, while a joint model expects it right-aligned.
     """
+    if model.hparams()["joint"]:
+        raise ValueError(JOINT_NOT_SUPPORTED)
     scorer = BranchScorer(model).eval()
     batch = torch.export.Dim("batch", min=1)
     # Batch 2 so the exporter does not specialise the batch axis to 1.

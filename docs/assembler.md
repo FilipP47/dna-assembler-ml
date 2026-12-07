@@ -224,6 +224,7 @@ Pozostałe ograniczenia:
 - Liczone jest tylko N50, bez NG50.
 - k ≤ 64 (limit `DnaKey`).
 - `ModelResolver` bez `--min-margin` przy ≥ 2 kandydatach zawsze wybiera gałąź; próg jest jeden dla całego przebiegu (bez kalibracji ocen).
+- `ModelResolver` koduje kontekst tylko z wyrównaniem do lewej, więc obsługuje tylko modele bez `--joint`; `main.py export` odrzuca model `--joint` (REQ051).
 - Rekordy FASTA są sklejane bez separatora, więc na granicach rekordów powstają sztuczne k-mery (REQ029). Dotyczy genomów wielorekordowych (np. S. cerevisiae, 17 sekwencji). Możliwe rozwiązanie: osobne sekwencje albo separator; zmiana wymagałaby nowych danych treningowych.
 - Uproszczenia symulatora (bez błędów, jedna nić, stała długość odczytu, REQ023): [overview.md](overview.md), sekcja "Założenia symulacji".
 

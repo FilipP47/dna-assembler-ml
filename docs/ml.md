@@ -114,9 +114,9 @@ Architektura pochodzi z `model_hparams` checkpointu. Checkpoint bez zapisanych o
 ### export
 
 - Co eksportuje: checkpoint jako ocenę pojedynczej gałęzi, `score = model(context, branch, branch, cov_feat)[0]`, przez `torch.onnx.export` z `dynamo=True`, opset 18. Model jest w trybie eval (BatchNorm ze statystykami z treningu, bez dropoutu). Poza `cov_mode="pair"` scorer traktuje każdą gałąź osobno, więc to ta sama ocena co w `score_branches` (`training/predictions.py`); asembler ocenia wszystkie gałęzie junctionu w jednej partii (batch) i bierze argmax.
-- Wejścia i wyjście: `context` (B, 4, `context_len`), `branch` (B, 4, `branch_len`) oraz `cov_feat` (B, `cov_feat_dim`) tylko dla modelu z pokryciem; wyjście `score` (B,). Długości są stałe i pochodzą z `config` checkpointu (dla `--joint` z `model_hparams`); dynamiczny jest tylko rozmiar partii B.
+- Wejścia i wyjście: `context` (B, 4, `context_len`), `branch` (B, 4, `branch_len`) oraz `cov_feat` (B, `cov_feat_dim`) tylko dla modelu z pokryciem; wyjście `score` (B,). Długości są stałe i pochodzą z `config` checkpointu; dynamiczny jest tylko rozmiar partii B. Model `--joint` jest odrzucany przed zapisem pliku (`ValueError`).
 - Dopełnianie wejść: global average pooling uśrednia też kolumny dopełnienia, więc wywołujący musi zawsze podać dokładnie te długości.
-  - Kontekst: ostatnie `context_len` zasad, wyrównane do lewej, zera po prawej; dla `--joint` wyrównane do prawej, zera po lewej.
+  - Kontekst: ostatnie `context_len` zasad, wyrównane do lewej, zera po prawej.
   - Gałąź: pierwsze `branch_len` zasad, zera po prawej.
   - Zasada spoza ACGT to kolumna zer.
 - Powtarzalność: po eksporcie `strip_debug_metadata` usuwa z pliku metadane debug eksportera (`pkg.torch.onnx.stack_trace` ze ścieżkami lokalnymi, nazwy modułów i węzłów FX). Graf i wagi zostają bez zmian, więc ten sam checkpoint daje ten sam plik na każdej maszynie.

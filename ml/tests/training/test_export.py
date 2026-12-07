@@ -67,6 +67,18 @@ def test_branch_scorer_rejects_pair_coverage() -> None:
         BranchScorer(model)
 
 
+def test_export_rejects_joint_model(tmp_path: Path) -> None:
+    """A --joint model is refused before anything is written."""
+    model = Mv1JunctionModel(
+        **_HPARAMS, joint=True, joint_ctx_len=16, joint_branch_len=16
+    ).eval()
+    out = tmp_path / "joint.onnx"
+
+    with pytest.raises(ValueError, match="--joint nie jest obslugiwany"):
+        export_scorer(model, 16, 16, out)
+    assert not out.exists()
+
+
 def test_load_model_takes_windows_from_config(tmp_path: Path) -> None:
     torch.manual_seed(0)
     ckpt = tmp_path / "model.pt"
