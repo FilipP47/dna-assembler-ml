@@ -12,6 +12,6 @@ references:
   type: file
 - path: src/pipeline/assembler/simple.rs
   type: file
-reviewed: 6cszZgfj9zO20v195oFcdVShWv-rcMIgjAVDNO-RDqk=
+reviewed: nc0ti2X7qprYhCfmzY615C3ZvguYNft2btQnQ7nsxUU=
 text: |
-  Dla genomu referencyjnego (FASTA) i zadanego --k podkomenda `pipeline` symuluje odczyty, buduje graf de Bruijna i zapisuje `<results-dir>/contigs.fasta`. Domyslne k w CLI to 31, eksperymenty uzywaja k=21.
+  Dla genomu referencyjnego (FASTA) i zadanego --kmer-length (krotko -k, ukryty alias --k) podkomenda `pipeline` symuluje odczyty, buduje graf de Bruijna i zapisuje `<results-dir>/contigs.fasta`. Domyslne k w CLI to 31, eksperymenty uzywaja k=21.

@@ -4,12 +4,12 @@ header: |
   Test integracyjny potoku
 level: 1.1
 links:
-- REQ001: RYmxDb-T49bRYXg_1SZPuarf7mz03hme_WrPB-ZuqUw=
+- REQ001: 9YDxz3ZW6CL3C2QZLwlf_5NOvR9C_dAXJycLACdCeHA=
 normative: true
 ref: ''
 references:
 - path: tests/cli_pipeline.rs
   type: file
-reviewed: yaDKHkaIr1-WA9JbuJh0rTpM8uVNM1srcMJxWPubRzw=
+reviewed: 7GcKpXnFK2cAdQc0HGHHyvL39r5GfNTmlbbNg1G5m_I=
 text: |
-  tests/cli_pipeline.rs::pipeline_writes_contigs_and_training_csv_schema (pipeline na syntetycznym genomie 4 kb z powtorzeniem zapisuje niepusty <results-dir>/contigs.fasta z samymi ACGT), ::pipeline_default_k_is_31 (bez --k w CSV jest k=31 i node_seq ma 30 nt).
+  tests/cli_pipeline.rs::pipeline_writes_contigs_and_training_csv_schema (pipeline na syntetycznym genomie 4 kb z powtorzeniem zapisuje niepusty <results-dir>/contigs.fasta z samymi ACGT), ::pipeline_default_k_is_31 (bez --kmer-length w CSV jest k=31 i node_seq ma 30 nt), ::kmer_length_spellings_give_identical_contigs (--kmer-length 21, --k 21 i -k 21 daja identyczny contigs.fasta), ::help_shows_kmer_length_and_hides_k_alias (--help podkomend pipeline i assemble pokazuje -k, --kmer-length i nie pokazuje --k).

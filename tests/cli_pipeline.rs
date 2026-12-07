@@ -1,6 +1,7 @@
 //! End-to-end tests of the `pipeline` subcommand on small synthetic genomes.
 //!
-//! - REQ001: `pipeline` writes `<results-dir>/contigs.fasta`; CLI default k is 31.
+//! - REQ001: `pipeline` writes `<results-dir>/contigs.fasta`; CLI default k is 31;
+//!   `--kmer-length`, `-k` and the hidden alias `--k` set the same k.
 //! - REQ002: the training CSV has the 21-column schema, one row per junction
 //!   with at least 2 branches of coverage >= 2.
 //! - REQ027: `--gen-train-data` fails on a graph without junctions.
@@ -78,7 +79,7 @@ fn run_pipeline(dir: &Path, k: Option<&str>) -> Vec<Vec<String>> {
         .arg("--train-data-dir")
         .arg(&train);
     if let Some(k) = k {
-        cmd.args(["--k", k]);
+        cmd.args(["--kmer-length", k]);
     }
     cmd.assert().success();
 
@@ -144,6 +145,49 @@ fn pipeline_default_k_is_31() {
 }
 
 #[test]
+fn kmer_length_spellings_give_identical_contigs() {
+    let dir = tempfile::tempdir().unwrap();
+    let fasta = dir.path().join("synthetic.fna");
+    write_fasta(&fasta, &genome_with_repeats());
+
+    let contigs: Vec<Vec<u8>> = ["--kmer-length", "--k", "-k"]
+        .iter()
+        .enumerate()
+        .map(|(i, flag)| {
+            let results = dir.path().join(format!("results{i}"));
+            cargo_bin_cmd!("dna-assembler")
+                .arg("pipeline")
+                .arg("--reference")
+                .arg(&fasta)
+                .args([*flag, "21", "--coverage", "30"])
+                .arg("--results-dir")
+                .arg(&results)
+                .assert()
+                .success();
+            fs::read(results.join("contigs.fasta")).unwrap()
+        })
+        .collect();
+
+    assert!(!contigs[0].is_empty());
+    assert_eq!(contigs[0], contigs[1], "--k differs from --kmer-length");
+    assert_eq!(contigs[0], contigs[2], "-k differs from --kmer-length");
+}
+
+#[test]
+fn help_shows_kmer_length_and_hides_k_alias() {
+    for sub in ["pipeline", "assemble"] {
+        let out = cargo_bin_cmd!("dna-assembler")
+            .args([sub, "--help"])
+            .output()
+            .unwrap();
+        let help = String::from_utf8(out.stdout).unwrap();
+        assert!(help.contains("-k, --kmer-length <K>"), "{sub}: {help}");
+        assert!(!help.contains("--k "), "{sub}: --k alias is visible");
+        assert!(!help.contains("--k,"), "{sub}: --k alias is visible");
+    }
+}
+
+#[test]
 fn gen_train_data_fails_without_junctions() {
     let dir = tempfile::tempdir().unwrap();
     let fasta = dir.path().join("unique.fna");
@@ -154,7 +198,13 @@ fn gen_train_data_fails_without_junctions() {
         .arg("pipeline")
         .arg("--reference")
         .arg(&fasta)
-        .args(["--k", "21", "--coverage", "30", "--gen-train-data"])
+        .args([
+            "--kmer-length",
+            "21",
+            "--coverage",
+            "30",
+            "--gen-train-data",
+        ])
         .arg("--results-dir")
         .arg(dir.path().join("results"))
         .arg("--train-data-dir")
@@ -201,7 +251,14 @@ fn pipeline_contigs(dir: &Path, resolver: &str) -> String {
         .arg("pipeline")
         .arg("--reference")
         .arg(&fasta)
-        .args(["--k", "21", "--coverage", "30", "--resolver", resolver])
+        .args([
+            "--kmer-length",
+            "21",
+            "--coverage",
+            "30",
+            "--resolver",
+            resolver,
+        ])
         .args(model_args(resolver))
         .arg("--results-dir")
         .arg(&results)
@@ -253,7 +310,13 @@ fn gen_train_data_requires_cut_resolver() {
             .arg("pipeline")
             .arg("--reference")
             .arg(&fasta)
-            .args(["--k", "21", "--gen-train-data", "--resolver", resolver])
+            .args([
+                "--kmer-length",
+                "21",
+                "--gen-train-data",
+                "--resolver",
+                resolver,
+            ])
             .arg("--results-dir")
             .arg(dir.path().join("results"))
             .arg("--train-data-dir")
@@ -284,7 +347,7 @@ fn oracle_without_reference_fails_cleanly() {
         .arg("assemble")
         .arg("--input")
         .arg(&reads)
-        .args(["--k", "21", "--resolver", "oracle"])
+        .args(["--kmer-length", "21", "--resolver", "oracle"])
         .arg("--results-dir")
         .arg(dir.path().join("results"))
         .assert()
@@ -301,7 +364,7 @@ fn oracle_without_reference_fails_cleanly() {
         .arg("assemble")
         .arg("--input")
         .arg(&reads)
-        .args(["--k", "21", "--resolver", "oracle"])
+        .args(["--kmer-length", "21", "--resolver", "oracle"])
         .arg("--reference")
         .arg(&reads)
         .arg("--results-dir")
@@ -318,7 +381,7 @@ fn assemble_model_fails(dir: &Path, extra: &[&str]) -> String {
         .arg("assemble")
         .arg("--input")
         .arg(&reads)
-        .args(["--k", "21", "--resolver", "model"])
+        .args(["--kmer-length", "21", "--resolver", "model"])
         .args(extra)
         .arg("--results-dir")
         .arg(dir.join("results"))
@@ -366,7 +429,14 @@ fn model_resolver_logs_its_counters() {
         .arg("pipeline")
         .arg("--reference")
         .arg(&fasta)
-        .args(["--k", "21", "--coverage", "30", "--resolver", "model"])
+        .args([
+            "--kmer-length",
+            "21",
+            "--coverage",
+            "30",
+            "--resolver",
+            "model",
+        ])
         .args(["--model", MODEL])
         .arg("--results-dir")
         .arg(dir.path().join("results"))
@@ -395,7 +465,14 @@ fn model_min_margin_cuts_low_margin_decisions() {
             .arg("pipeline")
             .arg("--reference")
             .arg(&fasta)
-            .args(["--k", "21", "--coverage", "30", "--resolver", "model"])
+            .args([
+                "--kmer-length",
+                "21",
+                "--coverage",
+                "30",
+                "--resolver",
+                "model",
+            ])
             .args(["--model", MODEL, "--min-margin", margin])
             .arg("--results-dir")
             .arg(&out)

@@ -190,7 +190,8 @@ enum Commands {
         input: PathBuf,
 
         /// k-mer length (nodes are (k-1)-mers)
-        #[arg(short, long, default_value = "31")]
+        // `--k` is a hidden alias kept for older commands and scripts.
+        #[arg(short = 'k', long = "kmer-length", alias = "k", default_value = "31")]
         k: usize,
 
         /// Directory for assembly results (contigs.fasta, junctions.csv)
@@ -226,8 +227,9 @@ enum Commands {
         #[command(flatten)]
         sim: SimArgs,
 
-        /// k-mer length
-        #[arg(short, long, default_value = "31")]
+        /// k-mer length (nodes are (k-1)-mers)
+        // `--k` is a hidden alias kept for older commands and scripts.
+        #[arg(short = 'k', long = "kmer-length", alias = "k", default_value = "31")]
         k: usize,
 
         /// Directory for assembly results (contigs.fasta, optional reads.fasta)
