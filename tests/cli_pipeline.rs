@@ -469,6 +469,42 @@ fn model_resolver_logs_its_counters() {
 
 #[cfg(feature = "ml")]
 #[test]
+fn model_min_margin_zero_equals_no_threshold() {
+    let dir = tempfile::tempdir().unwrap();
+    let fasta = dir.path().join("synthetic.fna");
+    write_fasta(&fasta, &genome_with_repeats());
+    let run = |name: &str, extra: &[&str]| {
+        let out = dir.path().join(name);
+        cargo_bin_cmd!("dna-assembler")
+            .arg("pipeline")
+            .arg("--reference")
+            .arg(&fasta)
+            .args([
+                "--kmer-length",
+                "21",
+                "--coverage",
+                "30",
+                "--resolver",
+                "model",
+            ])
+            .args(["--model", MODEL])
+            .args(extra)
+            .arg("--results-dir")
+            .arg(&out)
+            .assert()
+            .success();
+        fs::read(out.join("contigs.fasta")).unwrap()
+    };
+
+    let default = run("default", &[]);
+    let zero = run("zero", &["--min-margin", "0"]);
+
+    assert!(!default.is_empty());
+    assert_eq!(default, zero);
+}
+
+#[cfg(feature = "ml")]
+#[test]
 fn model_min_margin_cuts_low_margin_decisions() {
     let dir = tempfile::tempdir().unwrap();
     let fasta = dir.path().join("synthetic.fna");
