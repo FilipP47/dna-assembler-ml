@@ -75,9 +75,9 @@ Grupa A farthest, 10 genomów testowych, k=21, pokrycie 100x, ziarno odczytów 4
 | `model@11.34` | 580 | 15 510 | 14 507 | 95,48 | 10,0 | 79,5% |
 | `oracle` | 472 | 20 691 | 19 630 | 96,33 | 2,3 | - |
 
-Resolvery: `cut` tnie kontig w każdym junctionie; `maxcov` wybiera gałąź o największym pokryciu; `oracle` wybiera gałąź zgodną z referencją (górna granica); `model` wybiera gałąź z najwyższą oceną modelu mv1; `model@X` to `model` z progiem marginesu X (`--min-margin X`; domyślnie 0, bez progu). "Decyzje ucięte progiem" to średnia z odsetków liczonych per genom. N50, NGA50, GF i misasemblacje definiuje [docs/glossary.md](docs/glossary.md).
+Resolvery: `cut` tnie kontig w każdym junctionie; `maxcov` wybiera gałąź o największym pokryciu; `oracle` wybiera gałąź poprawną według referencji dla tego samego kontekstu, który widzi model (odniesienie dla poprawności połączeń, nie ograniczenie górne dla N50 ani NGA50); `model` wybiera gałąź z najwyższą oceną modelu mv1; `model@X` to `model` z progiem marginesu X (`--min-margin X`; domyślnie 0, bez progu). "Decyzje ucięte progiem" to średnia z odsetków liczonych per genom. N50, NGA50, GF i misasemblacje definiuje [docs/glossary.md](docs/glossary.md).
 
-NGA50 modelu bez progu jest wyższe niż `cut` i `maxcov` w 10 z 10 genomów. Misasemblacji model ma mniej niż `maxcov` w 10 z 10 genomów, ale więcej niż `cut` i `oracle`. Progi X to kwantyle 10, 25, 50 i 75% marginesów decyzji jednego genomu (GCF_002587005.1), te same dla wszystkich genomów; to analiza czułości, a nie strojenie progu. N50 modelu może być zawyżone przez błędne połączenia, dlatego porównanie opiera się na NGA50 i misasemblacjach.
+NGA50 modelu bez progu jest wyższe niż `cut` i `maxcov` w 10 z 10 genomów, a w 2 genomach także wyższe niż `oracle`: GCF_041316455.1 16 009 wobec 15 889 i GCF_001886895.1 19 199 wobec 18 357. Misasemblacji model ma mniej niż `maxcov` w 10 z 10 genomów, ale więcej niż `cut` i `oracle`. Progi X to kwantyle 10, 25, 50 i 75% marginesów decyzji jednego genomu (GCF_002587005.1), te same dla wszystkich genomów; to analiza czułości, a nie strojenie progu. N50 modelu może być zawyżone przez błędne połączenia, dlatego porównanie opiera się na NGA50 i misasemblacjach.
 
 ## Model w repozytorium
 
