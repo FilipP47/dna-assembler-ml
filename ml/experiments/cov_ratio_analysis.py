@@ -14,6 +14,7 @@ Uses a pure-sequence model (use_cov=False) to isolate sequence signal.
 from __future__ import annotations
 
 import random
+import argparse
 import sys
 import tempfile
 from pathlib import Path
@@ -32,8 +33,9 @@ from training.trainer import Trainer  # noqa: E402
 
 DATA = (
     Path(__file__).resolve().parent.parent.parent
-    / "data/training/cerevisiae_k21_training.csv"
+    / "data/training/cerevisiae_training.csv"
 )
+"""Default input: the CSV written by the cerevisiae command in docs/ml.md."""
 OUT_CSV = Path(__file__).resolve().parent / "oof_predictions.csv"
 BASES = ["A", "C", "G", "T"]
 N_SPLITS, SEED = 5, 42
@@ -298,8 +300,18 @@ def print_agreement_and_router(all_rows: list[dict]) -> None:
         print(f"    {name:>12}: {w:+.3f}")
 
 
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse the command line (``--data``)."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--data", type=Path, default=DATA, help=f"Training CSV (default: {DATA})"
+    )
+    return parser.parse_args(argv)
+
+
 def main() -> None:
-    labeled, stats = load_training_csv(DATA, only_labeled=True)
+    args = parse_args()
+    labeled, stats = load_training_csv(args.data, only_labeled=True)
     print(f"Labeled: {labeled.height}, k={stats.k_value}", flush=True)
     print(
         f"Out-of-fold, {N_SPLITS}-fold, ctx={CTX}, use_cov={USE_COV}, seed={SEED}",

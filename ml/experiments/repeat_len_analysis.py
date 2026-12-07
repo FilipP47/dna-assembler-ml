@@ -1,6 +1,6 @@
 """Repeat-length distribution: does labeled == short repeat, ambiguous == long repeat?
 
-Loads the full cerevisiae k=21 CSV (labeled + ambiguous) and compares the distribution
+Loads the full cerevisiae k=21 CSV (``--data``; labeled + ambiguous) and compares the distribution
 of `repeat_len` (backward distance from the junction to the upstream in-junction, i.e. how
 many bases of shared repeat precede the branch point) between the two groups. The hypothesis
 from the report: `Known` labels have their disambiguating flank inside the 100 bp context
@@ -9,6 +9,7 @@ window (short repeats), while `Ambiguous` junctions sit inside repeats longer th
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -21,8 +22,9 @@ from data.loader import load_training_csv  # noqa: E402
 
 DATA = (
     Path(__file__).resolve().parent.parent.parent
-    / "data/training/cerevisiae_k21_training.csv"
+    / "data/training/cerevisiae_training.csv"
 )
+"""Default input: the CSV written by the cerevisiae command in docs/ml.md."""
 
 
 def summarize(name: str, vals: np.ndarray) -> None:
@@ -37,8 +39,18 @@ def summarize(name: str, vals: np.ndarray) -> None:
     )
 
 
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse the command line (``--data``)."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--data", type=Path, default=DATA, help=f"Training CSV (default: {DATA})"
+    )
+    return parser.parse_args(argv)
+
+
 def main() -> None:
-    df, stats = load_training_csv(DATA, only_labeled=False)
+    args = parse_args()
+    df, stats = load_training_csv(args.data, only_labeled=False)
     print(f"Rows (po filtrze dlugosci): {df.height}, k={stats.k_value}")
     if "repeat_len" not in df.columns:
         print("BRAK kolumny repeat_len - zregeneruj dane nowym binarnym.")

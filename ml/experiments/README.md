@@ -36,10 +36,10 @@ w `docs/reports/single-organism.md`.
 
 ## Skrypty analityczne
 
-Oba skrypty czytaja `data/training/cerevisiae_k21_training.csv` (sciezka
-wpisana na sztywno). Generator zapisuje ten sam przebieg jako
-`cerevisiae_training.csv`, wiec trzeba go skopiowac pod ta nazwe. Uruchomienie
-z katalogu `ml/`: `uv run python3 experiments/<skrypt>.py`.
+Oba skrypty czytają CSV podany w `--data`, domyślnie
+`data/training/cerevisiae_training.csv` (plik z polecenia w `docs/ml.md`,
+sekcja "Uruchomienie"). Uruchomienie z katalogu `ml/`:
+`uv run python3 experiments/<skrypt>.py [--data <plik.csv>]`.
 
 - `repeat_len_analysis.py` porownuje rozklad `repeat_len` dla skrzyzowan
   labeled i ambiguous. Jest zrodlem tabeli `repeat_len` w sekcji "Natura
