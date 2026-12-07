@@ -4,12 +4,12 @@ header: |
   Galaz za junctionem startuje od junctionu
 level: 1.11
 links:
-- CAT001: qtObB17RKohbi2rkociZso-Cj7X5rjuo1e8VR6TBNwk=
+- CAT001: joyM8WyCDHhr9p67wfKyB6brtkacd1LBVhp9-4XG2Pk=
 normative: true
 ref: ''
 references:
 - path: src/core/graph/debruijn.rs
   type: file
-reviewed: 5Dpqdqu3WQ3je0L9XbhALQVqTvBT1MwCZv-oLLwHQN0=
+reviewed: Nvgo91F3soKarJmh8b8dv7qEj3jagKgcssVv-f6En6w=
 text: |
-  Junction (wezel z out_degree >= 2), na ktorym kontig zostal uciety, trafia do kolejki FIFO. Po przejsciu 1, a w przejsciu 2 po kazdym kontigu, kazdy junction z kolejki startuje po jednym kontigu na kazda nieodwiedzona krawedz wychodzaca, w kolejnosci zasad A, C, G, T. Kazda galaz jest wiec przechodzona od pierwszej krawedzi i zaczyna sie (k-1)-merem junctionu, a nie w srodku galezi. Przejscie 2 obsluguje tylko krawedzie, do ktorych nie prowadzi zaden start ani junction (czyste cykle).
+  Kazdy junction (wezel z out_degree >= 2), do ktorego dotarl kontig, trafia do kolejki FIFO, takze gdy resolver wybral galaz i kontig idzie dalej (REQ047). Kolejka jest oprozniana po startach ze zrodel, po kazdym starcie z punktu zbiegu (REQ049) i w przejsciu 2 po kazdym kontigu. Kazdy junction z kolejki startuje po jednym kontigu na kazda nieodwiedzona krawedz wychodzaca, w kolejnosci zasad A, C, G, T; galaz wybrana przez resolver jest juz odwiedzona i zostaje pominieta. Kazda pozostala galaz jest przechodzona od pierwszej krawedzi i zaczyna sie (k-1)-merem junctionu, a nie w srodku galezi. Przejscie 2 obsluguje tylko krawedzie, do ktorych nie prowadzi zaden start ani junction (czyste cykle).
