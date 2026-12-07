@@ -5,8 +5,11 @@ authors:
   - family-names: Pietrewicz
     given-names: Filip
 license: MIT
+version: 0.2.0
+date-released: "2026-12-07"
 repository-code: "https://github.com/FilipP47/dna-assembler-ml"
 abstract: >-
   A de novo DNA assembler built on a de Bruijn graph (Rust), together with
   MV1, a CNN model (Python) that selects the correct branch at graph
-  junctions from local sequence context.
+  junctions from local sequence context. The exported model is integrated
+  into the assembler as a branch resolver (ONNX inference with tract).

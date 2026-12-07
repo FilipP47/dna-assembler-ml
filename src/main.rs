@@ -29,7 +29,7 @@ const TRAINING_DATA_DIR: &str = "data/training";
 #[derive(Parser)]
 #[command(
     name    = "dna-assembler",
-    version = "0.1.0",
+    version = "0.2.0",
     about   = "De Bruijn graph DNA assembler - baseline for ML-guided assembly",
     long_about = None,
 )]
