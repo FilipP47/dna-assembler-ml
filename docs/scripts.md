@@ -80,7 +80,7 @@ Oba wymagaja numpy: `uv run --no-sync --project ../../ml python3 <skrypt>`.
 
 Szczegoly notebooka i skryptow cerevisiae: `ml/experiments/README.md`.
 
-`repeat_len_analysis.py` i `cov_ratio_analysis.py` czytaja `data/training/cerevisiae_k21_training.csv`, a komenda z [README.md](../README.md) tworzy `cerevisiae_training.csv`. Przed uruchomieniem trzeba zmienic nazwe pliku albo sciezke `DATA` w skrypcie.
+`repeat_len_analysis.py` i `cov_ratio_analysis.py` czytaja `data/training/cerevisiae_k21_training.csv`, a komenda z [ml.md](ml.md), sekcja "Uruchomienie", tworzy `cerevisiae_training.csv`. Przed uruchomieniem trzeba zmienic nazwe pliku albo sciezke `DATA` w skrypcie.
 
 ## Ewaluacja kontigow
 
