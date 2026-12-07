@@ -30,7 +30,10 @@ pub struct JunctionContext {
     /// the edge at `out_edges[i]`, or `None` if that slot is empty.
     pub branch_coverage: [Option<u32>; 4],
 
+    /// Contig sequence up to and including the junction node.
     pub context_seq: String,
+
+    /// `Contig::id` of the contig that reached the junction.
     pub contig_id: usize,
 }
 

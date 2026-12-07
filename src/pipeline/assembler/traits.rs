@@ -1,3 +1,5 @@
+//! The `Assembler` trait: turns a de Bruijn graph into contigs.
+
 use crate::core::contig::Contig;
 use crate::core::graph::DeBruijnGraph;
 use crate::pipeline::analysis::JunctionAnalyzer;

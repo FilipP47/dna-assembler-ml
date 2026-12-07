@@ -35,7 +35,7 @@ Klasyczny asembler na grafie de Bruijna przechodzi graf zachlannie i konczy kont
 | `experiments/hpc/` | Bash, Python | SLURM/Docker, podzialy genomow A/B, agregacja wynikow |
 | `experiments/eval_contigs.py` | Python | ocena kontigow kazdego resolvera programem QUAST |
 
-Asembler w Rust jest glownym komponentem: produkuje kontigi i dane. Czesc ML w `ml/` ma wiecej kodu: ok. 10 600 linii Pythona wobec ok. 5200 linii Rust z testami, ok. 4700 wobec ok. 3500 bez testow (`wc -l` plikow `.py` w `ml/` oraz `.rs` w `src/` i `tests/`; bez testow to bez `ml/tests/` i bez modulow `#[cfg(test)]`). Jezyki wymieniaja dane przez pliki: CSV treningowe (Rust do Pythona), model ONNX w `models/` (Python do Rusta) i zlote wejscia `tests/fixtures/mv1_golden.json` (Python do testow Rusta).
+Asembler w Rust jest glownym komponentem: produkuje kontigi i dane. Czesc ML w `ml/` ma wiecej kodu: ok. 10 600 linii Pythona wobec ok. 5300 linii Rust z testami, ok. 4700 wobec ok. 3600 bez testow (`wc -l` plikow `.py` w `ml/` oraz `.rs` w `src/` i `tests/`; bez testow to bez `ml/tests/` i bez modulow `#[cfg(test)]`). Jezyki wymieniaja dane przez pliki: CSV treningowe (Rust do Pythona), model ONNX w `models/` (Python do Rusta) i zlote wejscia `tests/fixtures/mv1_golden.json` (Python do testow Rusta).
 
 ## Zalozenia symulacji
 

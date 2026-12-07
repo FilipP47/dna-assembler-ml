@@ -1,3 +1,5 @@
+//! The `ReadSimulator` trait implemented by read simulators.
+
 use crate::infra::io::DnaRead;
 use anyhow::Result;
 

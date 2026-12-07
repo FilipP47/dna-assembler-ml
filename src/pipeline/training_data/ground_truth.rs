@@ -17,7 +17,12 @@
 #[derive(Debug, Clone, PartialEq)]
 pub enum GroundTruth {
     /// A unique correct branch was identified.
-    Known { base: u8, base_char: char },
+    Known {
+        /// ASCII byte of the branch base (`b'A'`, `b'C'`, `b'G'` or `b'T'`).
+        base: u8,
+        /// The same base as a `char`.
+        base_char: char,
+    },
     /// The context appears in multiple places with different continuations.
     Ambiguous,
     /// The context was not found in the reference genome.

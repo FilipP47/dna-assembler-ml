@@ -19,6 +19,7 @@ pub fn base_to_index(b: u8) -> usize {
     }
 }
 
+/// Base for each 2-bit index; the inverse of `base_to_index`.
 pub const INDEX_TO_BASE: [char; 4] = ['A', 'C', 'G', 'T'];
 
 fn encode_base(b: u8) -> u64 {
@@ -54,6 +55,20 @@ fn unpack_u64(val: u64, len: usize) -> String {
 /// `Option<DnaKey>` is the same size as `DnaKey` - no extra byte for discriminant.
 ///
 /// `Ord` gives graph traversal a fixed order independent of `HashMap` iteration.
+///
+/// ```
+/// use dna_assembler::core::kmer::encoding::DnaKey;
+///
+/// let edge = DnaKey::encode(b"ACGT");
+/// assert_eq!(edge.decode(), "ACGT");
+/// assert_eq!(edge.len(), 4);
+/// // An edge (k-mer) joins its first and last (k-1)-mers.
+/// assert_eq!(edge.prefix_node().decode(), "ACG");
+/// assert_eq!(edge.suffix_node().decode(), "CGT");
+/// // T = 0b11 = 3.
+/// assert_eq!(edge.last_base_idx(), 3);
+/// assert_eq!(std::mem::size_of::<Option<DnaKey>>(), 24);
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct DnaKey {
     lo: u64,

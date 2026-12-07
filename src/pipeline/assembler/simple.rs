@@ -1,3 +1,6 @@
+//! `SimpleAssembler`: contigs from `DeBruijnGraph::traverse`, written to
+//! `contigs.fasta` (60 bases per line), with optional `junctions.csv`.
+
 use anyhow::{Context, Result};
 use std::{
     fs,

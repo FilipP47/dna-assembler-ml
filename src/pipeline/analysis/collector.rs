@@ -1,3 +1,7 @@
+//! `MlDataCollector`: a `JunctionAnalyzer` that keeps one
+//! `JunctionFeatures` record per junction and exports them to CSV
+//! (`junctions.csv` with `--analyze`).
+
 use anyhow::Result;
 use std::path::Path;
 

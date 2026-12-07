@@ -1,10 +1,18 @@
+//! Assembled contigs and their summary statistics (count, lengths, N50,
+//! mean coverage).
+
 /// A single assembled contig produced by graph traversal.
 #[derive(Debug, Clone)]
 pub struct Contig {
+    /// 0-based index in traversal order; written as `contig_<id>` in FASTA.
     pub id: usize,
+    /// Bases of the contig: the start (k-1)-mer plus one base per edge.
     pub sequence: String,
+    /// Length of `sequence` in bases.
     pub length: usize,
+    /// Mean coverage of the edges (k-mers) the contig walked.
     pub avg_coverage: f64,
+    /// Number of edges (k-mers) the contig walked.
     pub edge_count: usize,
 }
 
@@ -36,13 +44,35 @@ impl Contig {
 }
 
 /// Summary statistics over a collection of contigs.
+///
+/// ```
+/// use dna_assembler::core::contig::{Contig, ContigStats};
+///
+/// let contigs: Vec<Contig> = [50, 30, 20]
+///     .iter()
+///     .enumerate()
+///     .map(|(i, &len)| Contig::new(i, "A".repeat(len), 10.0, len - 20))
+///     .collect();
+/// let stats = ContigStats::compute(&contigs);
+/// // Lengths sorted descending: 50 alone reaches half of 100 bp.
+/// assert_eq!(stats.n50, 50);
+/// assert_eq!((stats.count, stats.total_length), (3, 100));
+/// assert_eq!((stats.min_length, stats.max_length), (20, 50));
+/// ```
 #[derive(Debug)]
 pub struct ContigStats {
+    /// Number of contigs.
     pub count: usize,
+    /// Sum of contig lengths in bases.
     pub total_length: usize,
+    /// Length of the shortest contig (0 for no contigs).
     pub min_length: usize,
+    /// Length of the longest contig (0 for no contigs).
     pub max_length: usize,
+    /// Length of the contig at which the running sum of lengths, sorted
+    /// descending, first reaches `total_length / 2` (integer division).
     pub n50: usize,
+    /// Unweighted mean of `Contig::avg_coverage` over all contigs.
     pub mean_coverage: f64,
 }
 

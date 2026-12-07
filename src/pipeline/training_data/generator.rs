@@ -55,10 +55,15 @@ pub struct TrainingDataGenerator {
 /// Counters accumulated while generating training data.
 #[derive(Debug, Default)]
 pub struct GeneratorStats {
+    /// Calls to `analyze`, including junctions dropped by the coverage filter.
     pub total_junctions: usize,
+    /// Written rows labeled `Known`.
     pub labeled: usize,
+    /// Written rows labeled `Ambiguous`.
     pub ambiguous: usize,
+    /// Written rows labeled `NotFound`.
     pub not_found: usize,
+    /// Branches below `min_branch_coverage`, summed over all junctions.
     pub skipped_low_cov: usize,
 }
 
