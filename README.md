@@ -20,7 +20,7 @@ W repozytorium jest asembler w Rust (graf de Bruijna, symulator odczytow, genera
 
 ## Dane i licencja
 
-Kod jest udostepniony na licencji MIT ([LICENSE](LICENSE)). Genomy referencyjne pochodza z publicznych baz NCBI (RefSeq/GenBank) i nie sa w repozytorium; repozytorium zawiera tylko numery akcesji. Obowiazuja warunki NCBI: https://www.ncbi.nlm.nih.gov/home/about/policies/. Zasady udostepniania wag modelu i plikow CSV z danymi treningowymi sa do ustalenia.
+Kod jest udostepniony na licencji MIT ([LICENSE](LICENSE)). Genomy referencyjne pochodza z publicznych baz NCBI (RefSeq/GenBank) i nie sa w repozytorium; repozytorium zawiera tylko numery akcesji. Obowiazuja warunki NCBI: https://www.ncbi.nlm.nih.gov/home/about/policies/. Kod i wagi modelu: licencja MIT. Dane treningowe zawieraja cechy wyliczone z genomow NCBI RefSeq.
 
 De novo asembler DNA na grafie de Bruijna (Rust) z niewielkim modelem PyTorch, ktory uczy sie wskazywac galaz kontynuujaca genom w junctionie (wezel, w ktorym co najmniej 2 galezie maja pokrycie >= 2, REQ024). Rust symuluje odczyty, buduje graf, domyslnie tnie kontigi w wezlach z out-degree >= 2 i zapisuje po jednym wierszu treningowym na junction do `data/training/*.csv`. Python (`ml/`) czyta te CSV, trenuje model mv1 i ocenia go wzgledem baseline max-coverage.
 
@@ -148,14 +148,12 @@ Skrypty z `experiments/hpc/` uruchamia sie z tego katalogu (zob. [experiments/hp
 
 | Wynik | Skrypt / komenda | Commit |
 |---|---|---|
-| Jeden organizm, S. cerevisiae (ok. 58%, [single-organism.md](docs/reports/single-organism.md)) | dane: komenda `pipeline` z "Szybki start"; analiza: `ml/experiments/05_cerevisiae_model_analysis.ipynb`, `repeat_len_analysis.py`, `cov_ratio_analysis.py` | do ustalenia |
-| Transfer A/B przed strojeniem, wrzesien 2026 ([transfer-a-b.md](docs/reports/transfer-a-b.md), 4.1 i 4.3) | `submit_all.sh` (generacja, `train_full_array.sh`, `evaluate_zero_shot.sh`, `repeat_variant_array.sh`, `evaluate_repeats.sh`); zestawienie: `collect_results.py`, `collect_repeats.py`, `baseline_max_coverage.py` | do ustalenia |
+| Jeden organizm, S. cerevisiae (ok. 58%, [single-organism.md](docs/reports/single-organism.md)) | dane: komenda `pipeline` z "Szybki start"; analiza: `ml/experiments/05_cerevisiae_model_analysis.ipynb`, `repeat_len_analysis.py`, `cov_ratio_analysis.py` | stan przed f2483ea (dokladny commit nieznany) |
+| Transfer A/B przed strojeniem, wrzesien 2026 ([transfer-a-b.md](docs/reports/transfer-a-b.md), 4.1 i 4.3) | `submit_all.sh` (generacja, `train_full_array.sh`, `evaluate_zero_shot.sh`, `repeat_variant_array.sh`, `evaluate_repeats.sh`); zestawienie: `collect_results.py`, `collect_repeats.py`, `baseline_max_coverage.py` | stan repo przy dodaniu raportu (83df68b, 2026-09-07) |
 | Odtworzenie A farthest, seed 42, i determinizm (joby 99076 i 108011, ten sam checkpoint; transfer-a-b.md, 7.8) | `train_full_array.sh`, `evaluate_zero_shot.sh`, `compare_reproduction.py --variant group_a_farthest` | fc41b9a |
 | Strojenie, etapy 1-3 na A farthest ([model-tuning.md](docs/reports/model-tuning.md), 4 i 8) | `sbatch --export=ALL,TUNE_SET=glasser --array=1-27%2 tune_array.sh`; `aggregate_tuning.py`, `verify_tuning.py` | 4e63f03 |
 | Strojenie, warianty na A farthest, w tym no_rc 80,4% (model-tuning.md, 9) | `sbatch --export=ALL,TUNE_SET=h32_variants --nodelist=h32 --array=1-21 tune_array.sh`; `aggregate_tuning.py`, `verify_tuning.py`, `bootstrap_ci.py` | fbb99b2 |
 | Potwierdzenia na A random, B farthest i B random (model-tuning.md, 10) | `sbatch --export=ALL,TUNE_SET=h32_confirm --nodelist=h32 --array=1-27 tune_array.sh`; `aggregate_tuning.py --base-of ctrl`, `verify_tuning.py`, `bootstrap_ci.py` | abc0fab |
-
-"Do ustalenia": przebiegi nie zapisywaly hasha commitu, a raporty go nie podaja.
 
 ## Wymagania
 
