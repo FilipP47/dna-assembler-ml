@@ -58,7 +58,7 @@ Pojęcia używane w kodzie, REQ i raportach, z odsyłaczem do źródła. Identyf
 | cov_ratio_max | Pokrycie najsilniejszej gałęzi podzielone przez sumę pokryć gałęzi junctionu. | `junction_features.rs` (`CoverageSummary`), REQ002 |
 | baseline max-coverage | Wybór gałęzi o najwyższym pokryciu; przy remisie pierwsza w kolejności A, C, G, T. Resolver `maxcov` przy remisie tnie. | REQ011, `experiments/hpc/baseline_max_coverage.py`, `src/pipeline/resolver.rs` |
 | pair_acc | Odsetek poprawnie sklasyfikowanych par. | REQ020, `ml/training/metrics.py` |
-| junction_acc | Odsetek junctionów, w których wszystkie pary są poprawne; główna metryka. Gdy model ocenia każdą gałąź niezależnie (każdy tryb poza `--cov_mode pair`) i nie ma remisów ocen, to samo co: poprawna gałąź ma najwyższą ocenę. | REQ020, `ml/training/metrics.py` |
+| junction accuracy (`junction_acc`) | Odsetek junctionów, w których wszystkie pary są poprawne; główna metryka. Gdy model ocenia każdą gałąź niezależnie (każdy tryb poza `--cov_mode pair`) i nie ma remisów ocen, to samo co: poprawna gałąź ma najwyższą ocenę. | REQ020, `ml/training/metrics.py` |
 | wejścia wzorcowe (golden) | Stałe przypadki junctionów z kodowaniem wejść modelu i ocenami PyTorch, zapisane przez `training/golden.py` w `tests/fixtures/mv1_golden.json`; testy porównują z nimi oceny tract (Rust) i ONNX Runtime (Python). | REQ051, `ml/training/golden.py` |
 
 ## Eksperymenty
