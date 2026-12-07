@@ -1,31 +1,27 @@
 # Raporty
 
-Raporty wynikow w kolejnosci powstawania. Architekture modelu opisuje [../model-mv1.md](../model-mv1.md), pojecia [../glossary.md](../glossary.md).
+Raporty wyników w kolejności powstawania. Tabela junction accuracy zero-shot po wszystkich etapach jest w [README](../../README.md), sekcja "Junction accuracy zero-shot". Architekturę modelu opisuje [../model-mv1.md](../model-mv1.md).
 
-## 1. Pojedyncze organizmy
+## 1. Jeden organizm
 
-Pierwsze eksperymenty trenowaly i walidowaly model na jednym genomie (S. cerevisiae, k=21, pokrycie 100x). Model nie bije baseline max-coverage, ktory daje ok. 58%. Trudne junctiony to krotkie powtorzenia z podobnie pokrytymi galeziami, na ktorych max-coverage jest rzutem moneta.
+Pierwsze eksperymenty trenowały i walidowały model na jednym genomie (S. cerevisiae, k=21, pokrycie 100x, 5-krotna walidacja krzyżowa). Junction accuracy (`junction_acc`, [../glossary.md](../glossary.md)) modelu wynosi 57,5% ± 0,9 pp, a baseline max-coverage 57,7%, więc model nie przewyższa baseline. 56% junctionów z etykietą ma `cov_ratio_max < 0,55`; w tym przedziale model ma 50,7%, a baseline 49,3%. Te junctiony to krótkie powtórzenia z podobnie pokrytymi gałęziami.
 
 Raport: [single-organism.md](single-organism.md).
 
-## 2. Dobor danych i transfer
+## 2. Dobór danych i transfer
 
-Drugi etap sprawdza transfer na genomy spoza treningu. Pule po 100 genomow zbudowano po usunieciu prawie identycznych genomow (dedup Mash): grupa A to szczepy E. coli, grupa B to 10 rodzajow Enterobacteriaceae. Kazda pula ma dwa podzialy 90/10, farthest i random. W grupie A model daje zero-shot ok. 72% wobec ok. 56% baseline, a w grupie B transferu miedzy rodzajami nie ma.
+Drugi etap sprawdza transfer na genomy spoza treningu. Pule po 100 genomów zbudowano po usunięciu prawie identycznych genomów (odległość Mash): grupa A to szczepy E. coli, grupa B to 10 rodzajów Enterobacteriaceae. Każda pula ma dwa podziały 90/10, farthest i random. W grupie A model daje zero-shot ([../glossary.md](../glossary.md)) 71,71% wobec 56,33% baseline (farthest). W grupie B model nie przewyższa baseline: 54,90% wobec 55,44% (farthest) i 53,58% wobec 54,98% (random).
 
 Raport: [transfer-a-b.md](transfer-a-b.md).
 
 ## 3. Strojenie modelu
 
-Trzeci etap stroi mv1 na A farthest: harmonogram cosine, 4 bloki konwolucyjne z polaczeniami resztkowymi i usuniecie wariantow RC z augmentacji. Wybrane konfiguracje potwierdzono na A random, B farthest i B random. Grupa A rosnie do 80-85%, w grupie B nadal nie wykryto transferu.
+Trzeci etap stroi mv1 na A farthest: harmonogram cosine, 4 bloki konwolucyjne z połączeniami resztkowymi i usunięcie wariantów RC z augmentacji (konfiguracja no_rc). Wybrane konfiguracje potwierdzono na A random, B farthest i B random. Na zbiorze testowym no_rc daje 80,39% ± 0,33 pp na A farthest i 85,26% ± 0,68 pp na A random (3 ziarna). W grupie B nadal nie wykryto transferu.
 
 Raport: [model-tuning.md](model-tuning.md).
 
-## 4. Ocena kontigow
+## 4. Ocena kontigów
 
-Czwarty etap uzywa modelu po strojeniu w asemblerze (`--resolver model`) i ocenia kontigi programem QUAST na 10 genomach testowych grupy A farthest. Model ma wyzsze NGA50 niz `cut` i `maxcov` w 10 z 10 genomow i mniej misasemblacji niz `maxcov`, ale wiecej niz `cut` i `oracle`.
+Czwarty etap używa modelu po strojeniu w asemblerze (`--resolver model`) i ocenia kontigi programem QUAST na 10 genomach testowych grupy A farthest. NGA50 modelu jest wyższe niż `cut` i `maxcov` w 10 z 10 genomów. Misasemblacji model ma mniej niż `maxcov` w 10 z 10 genomów (średnio 68,0 wobec 109,4), ale więcej niż `cut` i `oracle` w 10 z 10 genomów.
 
-Wyniki: [README](../../README.md), sekcja "Ocena kontigow (QUAST)". Skrypt: [../scripts.md](../scripts.md), sekcja "Ewaluacja kontigow".
-
-## Stan wynikow
-
-Tabela junction accuracy zero-shot po wszystkich etapach jest w [README](../../README.md), sekcja "Wyniki".
+Wyniki: [README](../../README.md), sekcja "Ocena kontigów (QUAST)". Skrypt: [../scripts.md](../scripts.md), sekcja "Ewaluacja kontigów".
