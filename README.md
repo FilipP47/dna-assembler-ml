@@ -121,6 +121,23 @@ uv run --no-sync python3 -m training.golden --model_path <checkpoint.pt> \
 
 Eksport i plik JSON sa powtarzalne bit w bit dla tego samego checkpointu i `uv.lock`.
 
+## Ocena kontigow (QUAST)
+
+Grupa A farthest, 10 genomow testowych, k=21, pokrycie 100x, seed 42, QUAST z `--min-contig 500`; srednie po genomach. Skrypt: `experiments/eval_contigs.py` ([docs/scripts.md](docs/scripts.md)); `model@X` to `--resolver model --min-margin X`.
+
+| Resolver | Kontigi | N50 | NGA50 | GF % | Misasemblacje | Decyzje uciete progiem |
+|---|---|---|---|---|---|---|
+| `cut` | 686 | 12 768 | 12 114 | 95,26 | 1,8 | - |
+| `maxcov` | 485 | 19 031 | 14 470 | 96,40 | 109,4 | - |
+| `model` | 417 | 22 188 | 18 093 | 96,53 | 68,0 | 0% |
+| `model@0.72` | 479 | 20 494 | 17 477 | 96,31 | 49,6 | 10,9% |
+| `model@2.17` | 507 | 18 759 | 16 329 | 95,99 | 38,0 | 27,7% |
+| `model@5.63` | 532 | 17 162 | 15 686 | 95,66 | 22,4 | 54,2% |
+| `model@11.34` | 580 | 15 510 | 14 507 | 95,48 | 10,0 | 79,5% |
+| `oracle` | 472 | 20 691 | 19 630 | 96,33 | 2,3 | - |
+
+NGA50 modelu bez progu jest wyzsze niz `cut` i `maxcov` w 10 z 10 genomow. Misasemblacji model ma mniej niz `maxcov` (10 z 10 genomow), ale nadal duzo: srednio 68,0 wobec 1,8 dla `cut` i 2,3 dla `oracle`. Prog `--min-margin` zmniejsza liczbe misasemblacji kosztem NGA50. Progi to kwantyle 10, 25, 50 i 75% marginesow decyzji jednego genomu (GCF_002587005.1), te same dla wszystkich genomow; to analiza czulosci, a nie strojenie progu. N50 modelu moze byc zawyzone przez bledne polaczenia, dlatego porownanie opiera sie na NGA50 i misasemblacjach.
+
 ## Odtworzenie wynikow
 
 Skrypty z `experiments/hpc/` uruchamia sie z tego katalogu (zob. [experiments/hpc/README.md](experiments/hpc/README.md)); surowe wyniki i archiwa opisuje tam sekcja "Mapa wynikow". Commit to stan kodu, z ktorego uruchomiono przebiegi.
