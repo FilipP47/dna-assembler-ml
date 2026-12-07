@@ -163,7 +163,14 @@ def assemble_genome(acc: str, args: argparse.Namespace) -> None:
     run(sim, work / "simulate.log")
     for resolver in todo:
         out, tmp = work / resolver, work / f"{resolver}.tmp"
-        cmd = [str(args.binary), "assemble", "--input", str(reads), "--k", str(args.k)]
+        cmd = [
+            str(args.binary),
+            "assemble",
+            "--input",
+            str(reads),
+            "--kmer-length",
+            str(args.k),
+        ]
         name, margin = base_resolver(resolver)
         cmd += ["--resolver", name, "--results-dir", str(tmp)]
         if name == "oracle":
@@ -422,7 +429,7 @@ def main() -> None:
     )
     p.add_argument("--binary", type=Path, default=BINARY)
     p.add_argument("--model", type=Path, default=MODEL)
-    p.add_argument("--k", type=int, default=21)
+    p.add_argument("-k", "--kmer-length", dest="k", type=int, default=21)
     p.add_argument("--coverage", type=int, default=100)
     p.add_argument("--seed", type=int, default=42)
     p.add_argument("--jobs", type=int, default=default_jobs())
