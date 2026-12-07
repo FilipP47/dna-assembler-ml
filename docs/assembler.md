@@ -20,14 +20,15 @@ Flagi i wartości domyślne:
 
 | Flaga | Komendy | Domyślnie | Opis |
 |---|---|---|---|
-| `-r, --reference` | simulate, pipeline, assemble | wymagana w simulate i pipeline; w assemble brak | genom referencyjny FASTA; w `assemble` tylko długa nazwa i tylko dla `--resolver oracle`, bez niej `oracle` kończy się błędem (REQ048) |
-| `--read-length` | simulate, pipeline | 150 | długość odczytu (bp) |
-| `--coverage` | simulate, pipeline | 30 | docelowe pokrycie |
+| `-r, --reference` | simulate, pipeline, assemble | wymagana w simulate i pipeline; w assemble brak | genom referencyjny FASTA; w `assemble` używany tylko przez `--resolver oracle`, bez niego `oracle` kończy się błędem (REQ048) |
+| `--read-length` | simulate, pipeline | 150 | długość odczytu w bp |
+| `--coverage` | simulate, pipeline | 30 | docelowe pokrycie jako krotność (30 = 30x) |
 | `--seed` | simulate, pipeline | 42 | ziarno generatora liczb pseudolosowych (REQ004) |
+| `-o, --output` | simulate | `reads.fasta` | plik FASTA z odczytami |
 | `-i, --input` | assemble | wymagana | plik z odczytami |
 | `-k, --kmer-length` | assemble, pipeline | 31 | długość k-meru (eksperymenty: 21, REQ001); `--k`: ukryty alias `--kmer-length` |
-| `--results-dir` | assemble, pipeline | `results` | katalog wyników; w `assemble` także `-r` |
-| `--analyze` | assemble, pipeline | wyłączona | zbiera cechy junctionów do `junctions.csv` |
+| `--results-dir` | assemble, pipeline | `results` | katalog wyników |
+| `--analyze` | assemble, pipeline | wyłączona | zapisuje cechy junctionów do `<results-dir>/junctions.csv` |
 | `--save-reads` | pipeline | wyłączona | zapisuje odczyty do `<results-dir>/reads.fasta` |
 | `--gen-train-data` | pipeline | wyłączona | generuje CSV treningowy |
 | `--train-data-dir` | pipeline | `data/training` | katalog CSV, wymaga `--gen-train-data` |
