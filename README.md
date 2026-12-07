@@ -2,7 +2,7 @@
 
 ## Stan projektu
 
-W repozytorium jest asembler w Rust (graf de Bruijna, symulator odczytow, generator danych treningowych), model MV1 w Pythonie (`ml/`) oraz wyniki ewaluacji zero-shot w [docs/reports/](docs/reports/README.md). Domyslnie asembler tnie kontigi w kazdym junctionie (`--resolver cut`); `--resolver maxcov` i `--resolver oracle` lacza je heurystyka pokrycia albo wyrocznia z referencji, a `--resolver model` wyborem modelu mv1 z pliku ONNX (build z `--features ml`, [docs/assembler.md](docs/assembler.md)). Model jest trenowany w Pythonie na plikach CSV i eksportowany do ONNX; ocene kontigow z modelem (QUAST) robi `experiments/eval_contigs.py` ([docs/scripts.md](docs/scripts.md)).
+W repozytorium jest asembler w Rust (graf de Bruijna, symulator odczytow, generator danych treningowych), model MV1 w Pythonie (`ml/`) oraz wyniki ewaluacji zero-shot w [docs/reports/](docs/reports/README.md). Domyslnie asembler tnie kontigi w kazdym junctionie (`--resolver cut`); `--resolver maxcov` i `--resolver oracle` lacza je heurystyka pokrycia albo wyrocznia z referencji, a `--resolver model` wyborem modelu mv1 z pliku ONNX (build z `--features ml`, [docs/assembler.md](docs/assembler.md)). Model jest trenowany w Pythonie na plikach CSV i eksportowany do ONNX (`models/mv1_group_a_farthest.onnx`); asembler uruchamia go przez `tract-onnx` w buildzie z feature `ml`, opcjonalnie z progiem pewnosci `--min-margin` (domyslnie 0, bez progu). Ocene kontigow z modelem (QUAST) robi `experiments/eval_contigs.py` ([docs/scripts.md](docs/scripts.md)); wyniki dla grupy A sa w sekcji "Ocena kontigow (QUAST)".
 
 ## Znane ograniczenia
 
@@ -13,6 +13,10 @@ W repozytorium jest asembler w Rust (graf de Bruijna, symulator odczytow, genera
 - Generator zapisuje staly kontekst do 100 nt, wiec `--context_len` powyzej 100 w treningu to dopelnienie zerami ([docs/data.md](docs/data.md)).
 - Symulator jest uproszczony: odczyty o stalej dlugosci, bez bledow, tylko z nici prostej (REQ023, [docs/overview.md](docs/overview.md)).
 - Augmentacja RC odwraca kontekst i galaz osobno, wiec nie jest widokiem junctionu z nici przeciwnej; wyniki po strojeniu uzywaja konfiguracji bez niej (no_rc, [docs/model-mv1.md](docs/model-mv1.md)).
+- Model w `models/` trenowano na CSV wygenerowanych starszym przejsciem po grafie (przed REQ046, REQ049 i REQ050); asembler uzywa go bez ponownego treningu.
+- Ocena kontigow obejmuje 10 genomow testowych grupy A farthest, jedno ziarno odczytow (seed 42) i jeden model (jedno ziarno treningu); grupy B nie oceniano na poziomie kontigow.
+- Asembler nie ma domyslnego progu pewnosci modelu (`--min-margin 0`); progi w ocenie kontigow to analiza czulosci, nie strojenie.
+- W ocenie kontigow plazmidy sa czescia referencji, wiec NG50, NGA50 i GF sa liczone wzgledem chromosomu i plazmidow.
 
 ## Dane i licencja
 
