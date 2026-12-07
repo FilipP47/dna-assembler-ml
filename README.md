@@ -1,6 +1,6 @@
 # dna-assembler-ml
 
-De novo asembler DNA na grafie de Bruijna (Rust), wspomagany modelem uczenia maszynowego (CNN, ONNX), który rozstrzyga rozgałęzienia grafu.
+De novo asembler DNA na grafie de Bruijna, wspomagany modelem uczenia maszynowego, który rozstrzyga rozgałęzienia grafu.
 
 Dokumentacja: [spis](docs/README.md), [asembler](docs/assembler.md), [ML](docs/ml.md), [dane](docs/data.md), [raporty](docs/reports/README.md).
 
@@ -30,8 +30,6 @@ curl -s -o genomes/ecoli.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efet
 ./target/release/dna-assembler pipeline -r genomes/ecoli.fna
 ```
 
-Na laptopie z Intel Core i5-1235U ten krok trwał ok. 70 s i zajął ok. 3,5 GB RAM; to przybliżenie, nie gwarancja.
-
 4. Asemblacja z modelem (przykład użycia, nie ocena jakości); wymaga builda z feature `ml`, kontigi trafiają do `results/model/contigs.fasta`:
 
 ```
@@ -39,8 +37,6 @@ cargo build --release --features ml
 ./target/release/dna-assembler pipeline -r genomes/ecoli.fna --results-dir results/model \
   --resolver model --model models/mv1_group_a_farthest.onnx
 ```
-
-Na tym samym laptopie asemblacja z modelem trwała również ok. 70 s i zajęła ok. 3,5 GB RAM.
 
 Pozostałe genomy: [docs/data.md](docs/data.md). Liczniki modelu w logu i próg `--min-margin`: [docs/assembler.md](docs/assembler.md), sekcja "Resolvery galezi". Dane treningowe, trening i ewaluacja: [docs/ml.md](docs/ml.md), sekcja "Uruchomienie".
 
@@ -98,7 +94,7 @@ Hiperparametry, eksport, zgodność z PyTorch i odtworzenie: [docs/ml.md](docs/m
 
 Dane i trening:
 - CSV w `data/training/`, wyniki raportów i model w `models/` powstały starszym przejściem po grafie: wynik zależał od kolejności w `HashMap`, gałąź za junctionem mogła rozpaść się na kilka kontigów, a część kontekstów była krótsza. Model jest używany bez ponownego treningu.
-- Ponowne wygenerowanie CSV obecnym kodem daje inne pliki i inną liczbę wierszy z etykietą (H. pylori: 319 przed zmianą kolejności startów przejścia, 540 po niej; [docs/assembler.md](docs/assembler.md), sekcja "Znane ograniczenia").
+- Ponowne wygenerowanie CSV obecnym kodem daje inne pliki i inną liczbę wierszy z etykietą: H. pylori (k=21, 100x) daje 539 oznaczonych wierszy wobec 319 przed zmianą kolejności startów przejścia ([docs/assembler.md](docs/assembler.md), sekcja "Znane ograniczenia").
 - Generator zapisuje kontekst do 100 nt, więc `--context_len` powyżej 100 w treningu to dopełnienie zerami ([docs/data.md](docs/data.md)).
 
 Ocena:
