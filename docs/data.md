@@ -81,6 +81,25 @@ Train/val (`--split_by`, `ml/data/splits.py`):
 - Dlaczego `row` zawyza: ten sam wezel moze byc w kilku wierszach, gdy kontigi z roznych sciezek koncza sie na tym samym junctionie. W cerevisiae 2 824 z 3 965 labeled wierszy (71%) dzieli `node_seq` i sekwencje galezi z innym wierszem (REQ022).
 - Test zero-shot: osobne genomy (katalogi `*_test`), niewidziane w treningu, wiec podzial wierszy ich nie dotyczy.
 
+## Genomy referencyjne
+
+Pojedyncze genomy (S. cerevisiae i eksperymenty z [assembler.md](assembler.md)) nie sa w repozytorium. Trzeba je pobrac z NCBI jako nieskompresowany FASTA do `genomes/`; nazwa pliku wyznacza nazwe CSV (`data/training/<nazwa>_training.csv`). Genomy grup A i B pobieraja skrypty z `experiments/hpc/` (sekcja "Grupy A i B").
+
+| Plik | Organizm | Sekwencje RefSeq |
+|---|---|---|
+| `genomes/cerevisiae.fna` | *S. cerevisiae* S288C | 17: NC_001133.9, NC_001134.8, NC_001135.5, NC_001136.10, NC_001137.3, NC_001138.5, NC_001139.9, NC_001140.6, NC_001141.2, NC_001142.9, NC_001143.9, NC_001144.5, NC_001145.3, NC_001146.8, NC_001147.6, NC_001148.4, NC_001224.1 |
+| `genomes/ecoli.fna` | *E. coli* K-12 MG1655 | NC_000913.3 |
+| `genomes/bsubtilis.fna` | *B. subtilis* 168 | NC_000964.3 |
+| `genomes/hpylori.fna` | *H. pylori* 26695 | NC_000915.1 |
+| `genomes/mtuberculosis.fna` | *M. tuberculosis* H37Rv | NC_000962.3 |
+
+Pobranie przez E-utilities; kilka akcesji po przecinku daje jeden plik wielorekordowy (dla S. cerevisiae 17 akcesji z tabeli):
+
+```
+curl -s "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_000915.1&rettype=fasta&retmode=text" \
+  > genomes/hpylori.fna
+```
+
 ## Grupy A i B
 
 | | Grupa A | Grupa B |

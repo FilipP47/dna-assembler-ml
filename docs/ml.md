@@ -29,6 +29,33 @@ Python wczytuje CSV z asemblera (`data/training/*.csv`), buduje pary (poprawna, 
 | `experiments/` | notebook i skrypty analiz jednego organizmu |
 | `tests/` | testy pytest, struktura jak w kodzie |
 
+## Uruchomienie
+
+Dane treningowe tworzy asembler w Rust (binarka z `cargo build --release`, genom z [data.md](data.md), sekcja "Genomy referencyjne"). Ponizsza komenda uzywa k=21 i pokrycia 100x jak eksperymenty (domyslne wartosci CLI to k=31 i 30x) i zapisuje `data/training/cerevisiae_training.csv`:
+
+```
+./target/release/dna-assembler pipeline --reference genomes/cerevisiae.fna \
+  --k 21 --coverage 100 --gen-train-data --results-dir results/cerevisiae_k21
+```
+
+Srodowisko Pythona i testy (na GPU: `uv sync --no-group cpu --group cu128`):
+
+```
+cd ml && uv sync
+uv run pytest
+```
+
+Trening i ewaluacja zero-shot na innym genomie:
+
+```
+cd ml
+uv run python3 main.py train --data_path ../data/training/cerevisiae_training.csv --run_name cerevisiae
+uv run python3 main.py evaluate --model_path ../results/checkpoints/mv1_siamese_cnn_cerevisiae_best.pt \
+  --test_csv ../data/training/ecoli_training.csv --output_json ../results/eval_ecoli.json
+```
+
+Pliki wynikowe treningu i ewaluacji opisuja sekcje "Trening" i "Ewaluacja"; pelna lista flag: `uv run python3 main.py train --help`. Walidacja przy domyslnym `--split_by row` jest zawyzona, bo wiersze z tym samym `node_seq` trafiaja do train i val (REQ022); `--split_by node_seq` tego unika.
+
 ## CLI main.py
 
 Uruchomienie: `cd ml && uv run python3 main.py <komenda> ...`. Kazda komenda ma `--help` z wartosciami domyslnymi.
@@ -99,7 +126,7 @@ Wejscia: `context` (B, 4, `context_len`), `branch` (B, 4, `branch_len`) oraz `co
 
 Eksport wymaga opcjonalnej grupy zaleznosci `export` (`onnxscript`, `onnxruntime`): `uv sync --group export`. Domyslne `uv sync` i CI jej nie instaluja; test eksportu w `tests/training/test_export.py` jest wtedy pomijany.
 
-`training/golden.py` (`uv run --no-sync python3 -m training.golden ...`) bierze pierwsze wiersze CSV dla out-degree 2, 3 i 4 oraz przypadki brzegowe (kontekst 21 nt, kontekst dluzszy niz okno, N w kontekscie, galaz 1 nt, galaz z pokryciem ponizej 2, jeden kandydat po filtrze), koduje je jak `JunctionDataset`, ocenia kandydatow PyTorch i ONNX Runtime i konczy sie bledem przy roznicy > 1e-4 albo innym argmax. Wynik (wejscia, oczekiwane kodowanie kolumna po kolumnie, oceny, wybor) zapisuje do JSON, z ktorego korzystaja testy wnioskowania w Ruscie. Model w repo i md5 opisuje README, sekcja "Model w repozytorium".
+`training/golden.py` (`uv run --no-sync python3 -m training.golden ...`) bierze pierwsze wiersze CSV dla out-degree 2, 3 i 4 oraz przypadki brzegowe (kontekst 21 nt, kontekst dluzszy niz okno, N w kontekscie, galaz 1 nt, galaz z pokryciem ponizej 2, jeden kandydat po filtrze), koduje je jak `JunctionDataset`, ocenia kandydatow PyTorch i ONNX Runtime i konczy sie bledem przy roznicy > 1e-4 albo innym argmax. Wynik (wejscia, oczekiwane kodowanie kolumna po kolumnie, oceny, wybor) zapisuje do JSON, z ktorego korzystaja testy wnioskowania w Ruscie. Model z repozytorium opisuje sekcja "Model w repozytorium".
 
 ### error_analysis (osobny skrypt)
 
@@ -172,6 +199,27 @@ Format CSV, etykiety, pary i podzialy: [data.md](data.md).
 
 - `overall` to trafnosc na puli junctionow, czyli srednia per genom wazona `n_junctions`.
 - Wyjscie: tabela w `--out_csv` (domyslnie `error_analysis.csv` obok pierwszej sciezki) i podsumowanie `<out_csv bez .csv>_summary.txt`.
+
+## Model w repozytorium
+
+`models/mv1_group_a_farthest.onnx` powstal przez `main.py export` z checkpointu `mv1_siamese_cnn_h32_no_rc_s42_best.pt`, ktory nie jest w repozytorium. Pliki i md5: [README](../README.md), sekcja "Model w repozytorium".
+
+Checkpoint to przebieg `h32_no_rc_s42` (zestaw `h32_variants` w `experiments/hpc/tuning_sets.tsv`, commit `fbb99b2`): trening na grupie A, podzial farthest, ziarno 42, 150 epok, harmonogram cosine z 3 epokami rozgrzewki, 4 bloki z polaczeniami residual, bez pokrycia (`--no_cov`), `context_len` 150, `branch_len` 100, augmentacja bez wariantow RC (`--augment --no_rc`). Najlepsza epoka to 134 z val junction accuracy 84,2%. Wynik zero-shot podaje README; porownanie wariantow: [reports/model-tuning.md](reports/model-tuning.md), sekcja 9.
+
+`tests/fixtures/mv1_golden.json` zawiera wejscia i oceny PyTorch dla 37 stalych przypadkow (88 ocen galezi; sklad przypadkow w sekcji "export"). Oceny tract roznia sie od nich najwyzej o 2,2e-5 (test `golden_scores_match_pytorch` w `src/pipeline/model_resolver.rs`, `cargo test --features ml`). Oceny ONNX Runtime dla `models/mv1_group_a_farthest.onnx` roznia sie od nich najwyzej o 3,2e-5. Te druga wartosc sprawdza tylko `training/golden.py` przy tworzeniu pliku; zaden test pytest nie porownuje ONNX Runtime z ocenami z fixture (`test_exported_scorer_matches_pytorch` eksportuje maly losowy model). W obu porownaniach wybor galezi jest ten sam we wszystkich przypadkach, a tolerancja to 1e-4.
+
+Odtworzenie modelu i fixture (grupa zaleznosci `export`):
+
+```
+cd ml
+uv sync --group export
+uv run --no-sync python3 main.py export --model_path <checkpoint.pt> --output_onnx ../models/mv1_group_a_farthest.onnx
+uv run --no-sync python3 -m training.golden --model_path <checkpoint.pt> \
+  --onnx ../models/mv1_group_a_farthest.onnx --csv ../data/training/ecoli_training.csv \
+  --output_json ../tests/fixtures/mv1_golden.json
+```
+
+Eksport i plik JSON sa powtarzalne bit w bit dla tego samego checkpointu i `uv.lock`.
 
 ## Testy
 

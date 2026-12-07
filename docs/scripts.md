@@ -104,3 +104,14 @@ Z `--min-margins X1 X2 ...` skrypt sklada tylko `--resolver model --min-margin X
 | `.github/workflows/ci.yml` | Job `rust`: `fmt --check`, `clippy`, `cargo test`, `cargo doc` z `RUSTDOCFLAGS=-D warnings`. Job `rust-ml`: `clippy`, `cargo test` i `cargo doc` z `--features ml`. Job `python`: `ruff format --check`, `ruff check` (takze `experiments/hpc/*.py`), `pytest`, `doorstop --error-all`, `doorstop publish` do HTML zapisywanego jako artefakt `requirements-html`. Job `hpc-scripts`: kazdy `experiments/hpc/check_*.sh` | push na `main`, PR | wynik CI | Automatycznie |
 
 CI uruchamia `check_*.sh` w jobie `hpc-scripts`; lokalnie mozna je wywolac recznie przed commitem. Testy skryptow z `experiments/hpc/` sa w `ml/tests/hpc/`.
+
+### Doorstop
+
+Wymagania sa w Doorstopie w `reqs/`: `CAT` (kategorie), `REQ` (wymagania) i `TST` (testy). Komendy z katalogu glownego repo:
+
+```
+uv run --project ml doorstop --error-all          # walidacja
+uv run --project ml doorstop review all           # po zatwierdzeniu zmienionej tresci
+uv run --project ml doorstop clear all            # po zatwierdzeniu zmienionych linkow
+uv run --project ml doorstop publish all ./public # HTML i traceability.csv
+```
