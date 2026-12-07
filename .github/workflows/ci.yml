@@ -29,10 +29,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install Rust 1.91 (same as Dockerfile)
+      - name: Install Rust 1.91.1 (rust-toolchain.toml)
         run: |
-          rustup toolchain install 1.91 --profile minimal --component clippy
-          rustup default 1.91
+          rustup toolchain install 1.91.1 --profile minimal --component rustfmt,clippy
+          rustc --version
+          grep -q "^channel = \"$(rustc --version | cut -d' ' -f2)\"" rust-toolchain.toml
       - name: cargo clippy --features ml
         run: cargo clippy --all-targets --locked --features ml -- -D warnings
       - name: cargo test --features ml

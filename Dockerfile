@@ -10,7 +10,7 @@
 #              torch wheel bundles its own CUDA runtime, so no CUDA base
 #              image is required here)
 #
-# Pinned versions: Rust 1.91, Python 3.11.14 (must match ml/.python-version
+# Pinned versions: Rust 1.91.1, Python 3.11.14 (must match ml/.python-version
 # exactly, or uv tries to download a managed interpreter at runtime), uv
 # 0.11.2 (same as `module load uv/0.11.2` on the HPC cluster), Mash 2.3,
 # PyTorch per ml/uv.lock (`uv sync --frozen` refuses to silently
@@ -19,12 +19,12 @@
 # cpu/cu128 groups.
 #
 # Rust must be >=1.85 (edition2024 support, pulled in transitively via
-# clap_lex); 1.91 matches what's used for local development.
+# clap_lex); 1.91.1 matches rust-toolchain.toml (development and CI).
 #
 # Data and results are meant to live on a bind-mounted volume
 # (-v $PWD/work:/work), not baked into the image.
 
-FROM rust:1.91-slim-bookworm AS rust-builder
+FROM rust:1.91.1-slim-bookworm AS rust-builder
 WORKDIR /build
 COPY Cargo.toml Cargo.lock ./
 COPY src ./src
