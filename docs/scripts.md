@@ -101,6 +101,6 @@ Z `--min-margins X1 X2 ...` skrypt sklada tylko `--resolver model --min-margin X
 |---|---|---|---|---|
 | `check_sbatch_paths.sh` | Szuka w skryptach z `#SBATCH` `dirname "${BASH_SOURCE...}"` bez `SLURM_SUBMIT_DIR` | `**/*.sh` | stderr, kod wyjscia 1 | Przed commitem nowego skryptu SLURM |
 | `check_uv_flags.sh` | `uv run` z `--no-sync`, `uv sync` z `--frozen`, `UV_NO_SYNC=1` w `Dockerfile` | `**/*.sh`, `Dockerfile` | jw. | Przed commitem zmian z `uv` |
-| `.github/workflows/ci.yml` | Job `rust`: `fmt --check`, `clippy`, `cargo test`. Job `rust-ml`: `clippy` i `cargo test` z `--features ml`. Job `python`: `ruff format --check`, `ruff check` (takze `experiments/hpc/*.py`), `pytest`, `doorstop --error-all`. Job `hpc-scripts`: kazdy `experiments/hpc/check_*.sh` | push na `main`, PR | wynik CI | Automatycznie |
+| `.github/workflows/ci.yml` | Job `rust`: `fmt --check`, `clippy`, `cargo test`, `cargo doc` z `RUSTDOCFLAGS=-D warnings`. Job `rust-ml`: `clippy`, `cargo test` i `cargo doc` z `--features ml`. Job `python`: `ruff format --check`, `ruff check` (takze `experiments/hpc/*.py`), `pytest`, `doorstop --error-all`, `doorstop publish` do HTML zapisywanego jako artefakt `requirements-html`. Job `hpc-scripts`: kazdy `experiments/hpc/check_*.sh` | push na `main`, PR | wynik CI | Automatycznie |
 
 CI uruchamia `check_*.sh` w jobie `hpc-scripts`; lokalnie mozna je wywolac recznie przed commitem. Testy skryptow z `experiments/hpc/` sa w `ml/tests/hpc/`.

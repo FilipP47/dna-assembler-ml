@@ -171,3 +171,5 @@ uv run --project ml doorstop review all           # po zatwierdzeniu zmienionej 
 uv run --project ml doorstop clear all            # po zatwierdzeniu zmienionych linkow
 uv run --project ml doorstop publish all ./public # HTML i traceability.csv
 ```
+
+CI publikuje ten HTML jako artefakt `requirements-html` ([docs/scripts.md](docs/scripts.md), sekcja "Kontrole").

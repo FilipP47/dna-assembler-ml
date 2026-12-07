@@ -23,6 +23,10 @@ jobs:
         run: cargo clippy --all-targets --locked -- -D warnings
       - name: cargo test
         run: cargo test --locked
+      - name: cargo doc
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --no-deps --locked
 
   # --resolver model (tract-onnx); the default build above stays without it.
   rust-ml:
@@ -38,6 +42,10 @@ jobs:
         run: cargo clippy --all-targets --locked --features ml -- -D warnings
       - name: cargo test --features ml
         run: cargo test --locked --features ml
+      - name: cargo doc --features ml
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --no-deps --locked --features ml
 
   python:
     runs-on: ubuntu-latest
@@ -63,6 +71,17 @@ jobs:
         if: hashFiles('reqs/req/*.yml') != ''
         working-directory: .
         run: uv run --project ml --no-sync doorstop --error-all
+      # HTML with every CAT/REQ/TST item and traceability.csv, kept as an artifact.
+      - name: doorstop publish
+        if: hashFiles('reqs/req/*.yml') != ''
+        working-directory: .
+        run: uv run --project ml --no-sync doorstop publish all public
+      - name: upload requirements
+        if: hashFiles('reqs/req/*.yml') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: requirements-html
+          path: public/
 
   hpc-scripts:
     runs-on: ubuntu-latest
