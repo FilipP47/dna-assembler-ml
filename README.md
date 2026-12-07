@@ -38,7 +38,7 @@ cargo build --release --features ml
   --resolver model --model models/mv1_group_a_farthest.onnx
 ```
 
-Pozostałe genomy: [docs/data.md](docs/data.md). Liczniki modelu w logu i próg `--min-margin`: [docs/assembler.md](docs/assembler.md), sekcja "Resolvery galezi". Dane treningowe, trening i ewaluacja: [docs/ml.md](docs/ml.md), sekcja "Uruchomienie".
+Pozostałe genomy: [docs/data.md](docs/data.md). Liczniki modelu w logu i próg `--min-margin`: [docs/assembler.md](docs/assembler.md), sekcja "Resolvery gałęzi". Dane treningowe, trening i ewaluacja: [docs/ml.md](docs/ml.md), sekcja "Uruchomienie".
 
 ## Wyniki
 
