@@ -6,6 +6,7 @@ import argparse
 import json
 from pathlib import Path
 
+import numpy as np
 import pytest
 import torch
 
@@ -180,3 +181,44 @@ def test_golden_fixture_matches_committed_model() -> None:
     meta = json.loads(GOLDEN.read_text())["meta"]
     onnx = GOLDEN.parents[2] / "models" / "mv1_group_a_farthest.onnx"
     assert md5(onnx) == meta["onnx_md5"]
+
+
+def _from_channels(desc: str) -> list[list[float]]:
+    """Inverse of ``channels``: one-hot rows A, C, G, T from a column string."""
+    rows = [[0.0] * len(desc) for _ in range(4)]
+    for col, ch in enumerate(desc):
+        if ch != ".":
+            rows[int(ch)][col] = 1.0
+    return rows
+
+
+def test_committed_model_matches_golden_scores_in_onnx_runtime() -> None:
+    """ONNX Runtime on the committed model reproduces the PyTorch scores in the fixture."""
+    ort = pytest.importorskip("onnxruntime")
+    doc = json.loads(GOLDEN.read_text())
+    tol = doc["meta"]["tolerance"]
+    session = ort.InferenceSession(
+        str(GOLDEN.parents[2] / "models" / "mv1_group_a_farthest.onnx"),
+        providers=["CPUExecutionProvider"],
+    )
+    max_diff, n_scores = 0.0, 0
+    for case in doc["cases"]:
+        cands = case["candidates"]
+        if len(cands) < 2:
+            continue
+        context = np.array([_from_channels(case["context_channels"])] * len(cands))
+        branch = np.array([_from_channels(case["branch_channels"][b]) for b in cands])
+        got = session.run(
+            None,
+            {
+                "context": context.astype(np.float32),
+                "branch": branch.astype(np.float32),
+            },
+        )[0]
+        want = np.array([case["scores"][b] for b in cands])
+        max_diff = max(max_diff, float(np.abs(got - want).max()))
+        n_scores += len(cands)
+        assert cands[int(np.argmax(got))] == case["choice"], case["name"]
+    print(f"onnxruntime: {n_scores} scores, max |onnxruntime - torch| = {max_diff:.3e}")
+    assert n_scores == 88
+    assert max_diff < tol, f"max |onnxruntime - torch| = {max_diff:.3e} > {tol}"
