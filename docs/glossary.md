@@ -54,6 +54,7 @@ Pojecia uzywane w kodzie, REQ i raportach, z odsylaczem do zrodla. Identyfikator
 | baseline max-coverage | Wybor galezi o najwyzszym pokryciu, remisy w kolejnosci A, C, G, T. | REQ011, `experiments/hpc/baseline_max_coverage.py` |
 | pair_acc | Odsetek poprawnie sklasyfikowanych par. | REQ020, `ml/training/metrics.py` |
 | junction_acc | Odsetek junctionow, w ktorych wszystkie pary sa poprawne; glowna metryka. | REQ020, `ml/training/metrics.py` |
+| wejścia wzorcowe (golden) | Stałe przypadki junctionów z kodowaniem wejść modelu i ocenami PyTorch, zapisane przez `training/golden.py` w `tests/fixtures/mv1_golden.json`; testy porównują z nimi oceny tract (Rust) i ONNX Runtime (Python). | REQ051, `ml/training/golden.py` |
 
 ## Eksperymenty
 
