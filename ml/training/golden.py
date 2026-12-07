@@ -9,12 +9,14 @@ inference tests use as their reference.
 
 JSON layout:
 
-- ``meta``: checkpoint and ONNX md5, window lengths, ``cov_feat_dim``,
-  ``min_branch_coverage``, tolerance and the encoding rules.
-- ``cases``: one entry per junction with the raw inputs (``context``,
-  ``branches`` as ``{base: {"seq", "coverage"}}``), the expected encoding
-  (``context_channels`` and per-branch ``channels``: one character per
-  tensor column, ``0``-``3`` for the hot row A/C/G/T and ``.`` for an
+- ``meta``: ``checkpoint_md5``, ``onnx_md5``, ``model_hparams``,
+  ``context_len``, ``branch_len``, ``cov_feat_dim``, ``min_branch_coverage``,
+  ``tolerance``, ``encoding`` (the encoding rules) and ``score`` (the ONNX
+  inputs and output).
+- ``cases``: one entry per junction with ``name``, the raw inputs
+  (``context``, ``branches`` as ``{base: {"seq", "coverage"}}``), the
+  expected encoding (``context_channels`` and ``branch_channels`` as
+  ``{base: str}``: one character per tensor column, ``0``-``3`` for the hot row A/C/G/T and ``.`` for an
   all-zero column), the ``candidates`` left after the coverage filter, the
   PyTorch ``scores`` of the candidates and the ``choice`` (argmax, first
   base on a tie; ``null`` with fewer than two candidates).

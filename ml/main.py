@@ -120,7 +120,7 @@ def build_parser() -> argparse.ArgumentParser:
                             "accuracy (patience 5, factor 0.5), 'cosine' = cosine decay to 0 at --epochs, "
                             "'constant' = --lr throughout")
     g_opt.add_argument("--warmup_epochs", type=int,   default=0,    help="Linear LR warm-up epochs (lr * epoch / warmup_epochs)")
-    g_opt.add_argument("--seed",        type=int,   default=42,   help="Random seed for splits")
+    g_opt.add_argument("--seed",        type=int,   default=42,   help="Random seed for training, train/val split and A/B branch position sampling")
     g_opt.add_argument("--device",        type=str,   default=None,               help="Device: cuda / mps / cpu (auto-detect if None)")
     g_opt.add_argument("--num_workers",   type=int,   default=0,                  help="DataLoader worker processes")
     g_opt.add_argument("--wandb",         action="store_true",                    help="Enable Weights & Biases logging")
