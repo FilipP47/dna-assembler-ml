@@ -90,7 +90,7 @@ Przejście 1:
 
 1. Starty ze źródeł (węzłów z in-degree 0).
 2. Opróżnienie kolejki rozgałęzień (niżej).
-3. Starty z punktów zbiegu, których krawędzi wychodzących żaden kontig jeszcze nie przeszedł; po każdym starcie kolejka jest opróżniana. Kontig, który dochodzi do powtórzenia ze źródła albo z rozgałęzienia z kolejki, zaczyna się przed powtórzeniem. Kontekst junctionu na końcu powtórzenia zawiera więc sekwencję poprzedzającą powtórzenie, a nie samo powtórzenie, o ile powtórzenie jest krótsze niż 100 nt kontekstu. Punkt zbiegu jest startem tylko wtedy, gdy do powtórzenia nie dochodzi żaden taki kontig (REQ049).
+3. Starty z punktów zbiegu, w kolejności klucza: z każdego punktu zbiegu startuje kontig z każdej krawędzi wychodzącej, której żaden kontig jeszcze nie przeszedł (`extract_from_node`); po każdym punkcie zbiegu kolejka jest opróżniana. Kontig, który dochodzi do powtórzenia ze źródła albo z rozgałęzienia z kolejki, zaczyna się przed powtórzeniem. Kontekst junctionu na końcu powtórzenia zawiera więc sekwencję poprzedzającą powtórzenie, a nie samo powtórzenie, o ile powtórzenie jest krótsze niż 100 nt kontekstu. Krawędź wychodząca z punktu zbiegu jest startem tylko wtedy, gdy nie przeszedł jej żaden taki kontig (REQ049).
 
 Przejście 2:
 
