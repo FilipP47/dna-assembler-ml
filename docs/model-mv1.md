@@ -1,6 +1,6 @@
 # Model MV1
 
-Architektura syjamskiej sieci CNN (Siamese) z `ml/models/mv1.py`: wejścia, decyzja, augmentacja i warianty. Uruchamianie i trening: [ml.md](ml.md).
+Architektura syjamskiej sieci CNN z `ml/models/mv1.py`: wejścia, decyzja, augmentacja i warianty. Uruchamianie i trening: [ml.md](ml.md).
 
 ## Zadanie
 
@@ -37,7 +37,7 @@ decyzja: argmax(sim_a, sim_b)
 | 3 | 64 -> 64 | 3 | zawsze |
 | 4 | 64 -> 64 | 3 | `--n_blocks 4` |
 
-- `--width_mult` mnoży szerokości ukryte (32, 64); osadzenie (embedding) zostaje 64.
+- `--width_mult` mnoży szerokości ukryte (32, 64); osadzenie zostaje 64.
 - `--residual` (`ResidualConvBlock`): wynik `body(x) + skip(x)`; skip to tożsamość przy tej samej liczbie kanałów, inaczej Conv1d 1x1. Przy 4 blokach 1x1 mają bloki 1 i 2.
 - GAP uśrednia po długości, więc enkoder przyjmuje dowolną długość wejścia; wynik to wektor 64.
 - GAP uśrednia wszystkie pozycje, także dopełnione zerami (bez maski), więc osadzenie zależy od długości kontekstu. Asembler koduje wejścia tak samo jak Python (wyrównanie do lewej, zera po prawej, okna z pliku ONNX: kontekst 150, gałąź 100); zgodność kolumna po kolumnie, także dla kontekstu krótszego niż okno, sprawdza test `golden_encoding_matches_the_dataset` (REQ052, TST052).
@@ -141,7 +141,7 @@ ctrl to konfiguracja kontrolna: baza wariantów w [reports/model-tuning.md](repo
 
 | Ustawienie | Wartość |
 |---|---|
-| harmonogram | cosine, 150 epok, rozgrzewka (warm-up) 3 epoki |
+| harmonogram | cosine, 150 epok, rozgrzewka 3 epoki |
 | wczesne zatrzymanie | nieaktywne (`--early_stop 150` = `--epochs`) |
 | enkoder | 4 bloki z połączeniami resztkowymi |
 | kontekst | `--context_len 150`, ewaluacja z tym samym oknem |

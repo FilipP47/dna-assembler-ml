@@ -21,7 +21,7 @@ W trybie `--resolver cut` kontig jest cięty w każdym rozgałęzieniu, a w tryb
 
 ### Model w asemblerze i ocena
 
-1. Wytrenowany checkpoint eksportuje `main.py export` do modelu ONNX `models/mv1_group_a_farthest.onnx` (REQ051), a `training/golden.py` zapisuje wejścia wzorcowe (golden) i oceny do `tests/fixtures/mv1_golden.json` ([ml.md](ml.md)).
+1. Wytrenowany checkpoint eksportuje `main.py export` do modelu ONNX `models/mv1_group_a_farthest.onnx` (REQ051), a `training/golden.py` zapisuje wejścia wzorcowe i oceny do `tests/fixtures/mv1_golden.json` ([ml.md](ml.md)).
 2. Asembler zbudowany z `--features ml` wczytuje plik ONNX przez `tract-onnx` i ocenia nim gałęzie w `--resolver model` (REQ052, REQ053).
 3. `experiments/eval_contigs.py` składa kontigi każdym resolverem i ocenia je programem QUAST względem referencji ([scripts.md](scripts.md)).
 
@@ -37,11 +37,11 @@ Przejście grafu jest deterministyczne: te same odczyty dają te same kontigi i 
 | `src/pipeline/` | Rust | symulator, asembler, resolvery gałęzi (`ModelResolver` tylko z feature `ml`), analiza junctionów, generator danych treningowych |
 | `src/infra/` | Rust | konfiguracja, odczyt i zapis FASTA |
 | `src/main.rs` | Rust | CLI: `simulate`, `assemble`, `pipeline` |
-| `tests/` | Rust | test end-to-end CLI (`cli_pipeline.rs`); `fixtures/mv1_golden.json`: wejścia wzorcowe (golden) i oceny modelu dla testów `--features ml` |
+| `tests/` | Rust | test end-to-end CLI (`cli_pipeline.rs`); `fixtures/mv1_golden.json`: wejścia wzorcowe i oceny modelu dla testów `--features ml` |
 | `models/` | ONNX | `mv1_group_a_farthest.onnx`: model mv1 dla `--resolver model` |
 | `ml/data/` | Python | wczytywanie CSV, dataset par, augmentacja, podziały train/val |
-| `ml/models/` | Python | model mv1 (Siamese CNN) |
-| `ml/training/` | Python | trening, metryki, ewaluacja, predykcje, metadane pochodzenia przebiegu (provenance), eksport ONNX (`export.py`), wejścia wzorcowe (`golden.py`) |
+| `ml/models/` | Python | model mv1 (syjamska sieć CNN) |
+| `ml/training/` | Python | trening, metryki, ewaluacja, predykcje, metadane pochodzenia przebiegu, eksport ONNX (`export.py`), wejścia wzorcowe (`golden.py`) |
 | `ml/analysis/` | Python | rozbicie błędów modelu i baseline |
 | `experiments/hpc/` | Bash, Python | SLURM/Docker, podziały genomów A/B, agregacja wyników |
 | `experiments/eval_contigs.py` | Python | ocena kontigów każdego resolvera programem QUAST |
@@ -53,7 +53,7 @@ Asembler w Rust produkuje kontigi i dane treningowe, a model uczony w Pythonie w
 Symulator jest uproszczony (REQ023, `src/pipeline/simulator/random.rs`):
 
 - odczyty bez błędów sekwencjonowania, dokładne podciągi referencji
-- odczyty tylko z jednej nici (forward), bez nici komplementarnej (reverse complement)
+- odczyty tylko z jednej nici, bez nici komplementarnej
 - stała długość odczytu, domyślnie 150 bp
 - start odczytu z rozkładu jednostajnego, liczba odczytów `ceil(długość genomu × pokrycie / długość odczytu)`
 - pokrycie 100x i k=21 w eksperymentach; domyślne wartości CLI to 30x i k=31

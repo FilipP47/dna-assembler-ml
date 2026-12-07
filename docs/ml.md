@@ -4,7 +4,7 @@ Opis katalogu `ml/`: uruchamianie z linii poleceń, dane, trening, ewaluacja, an
 
 ## Rola modułu
 
-Python wczytuje CSV z asemblera (`data/training/*.csv`), buduje pary (poprawna, błędna gałąź), trenuje model mv1 i ocenia go na osobnych genomach. Z Rustem wymienia dane przez pliki: czyta CSV treningowe, a zapisuje model ONNX (`main.py export`) i wejścia wzorcowe (golden) `tests/fixtures/mv1_golden.json` (`training/golden.py`), z których korzysta `--resolver model` i jego testy.
+Python wczytuje CSV z asemblera (`data/training/*.csv`), buduje pary (poprawna, błędna gałąź), trenuje model mv1 i ocenia go na osobnych genomach. Z Rustem wymienia dane przez pliki: czyta CSV treningowe, a zapisuje model ONNX (`main.py export`) i wejścia wzorcowe `tests/fixtures/mv1_golden.json` (`training/golden.py`), z których korzysta `--resolver model` i jego testy.
 
 ## Układ ml/
 
@@ -15,14 +15,14 @@ Python wczytuje CSV z asemblera (`data/training/*.csv`), buduje pary (poprawna, 
 | `data/dataset.py` | `JunctionDataset`: pary, augmentacja, one-hot, cechy pokrycia |
 | `data/splits.py` | `split_train_val`: podział train/val (`row`, `node_seq`, `genome`) |
 | `models/base.py` | `BaseJunctionModel`: interfejs, `predict`, zapis i odczyt checkpointu |
-| `models/mv1.py` | `Mv1JunctionModel` (Siamese CNN) i jego warianty |
+| `models/mv1.py` | `Mv1JunctionModel` (syjamska sieć CNN) i jego warianty |
 | `training/train.py` | `train_model`: ziarno, dane, model, uruchomienie `Trainer` |
 | `training/trainer.py` | `Trainer`: pętla treningu, harmonogram LR, checkpoint, metryki |
 | `training/metrics.py` | `MetricsTracker`, `EpochMetrics`, `TrainingHistory` |
 | `training/evaluate.py` | `evaluate_model`: ewaluacja checkpointu na CSV |
 | `training/predictions.py` | predykcje per junction i baseline do `*_predictions.csv` |
 | `training/export.py` | `export_to_onnx`, `BranchScorer`, `strip_debug_metadata`: eksport do ONNX jako ocena pojedynczej gałęzi (REQ051) |
-| `training/golden.py` | wejścia wzorcowe (golden): porównanie ONNX Runtime z PyTorch, `tests/fixtures/mv1_golden.json` (REQ051) |
+| `training/golden.py` | wejścia wzorcowe: porównanie ONNX Runtime z PyTorch, `tests/fixtures/mv1_golden.json` (REQ051) |
 | `training/provenance.py` | commit, `git_dirty` i config przebiegu (REQ031) |
 | `training/device.py` | `resolve_device`: cuda, mps lub cpu (REQ013) |
 | `analysis/error_analysis.py` | rozbicie trafności modelu i baseline (REQ036) |
@@ -113,7 +113,7 @@ Architektura pochodzi z `model_hparams` checkpointu. Checkpoint bez zapisanych o
 
 ### export
 
-- Co eksportuje: checkpoint jako ocenę pojedynczej gałęzi, `score = model(context, branch, branch, cov_feat)[0]`, przez `torch.onnx.export` z `dynamo=True`, opset 18. Model jest w trybie eval (BatchNorm ze statystykami z treningu, bez dropoutu). Poza `cov_mode="pair"` scorer traktuje każdą gałąź osobno, więc to ta sama ocena co w `score_branches` (`training/predictions.py`); asembler ocenia wszystkie gałęzie junctionu w jednej partii (batch) i bierze argmax.
+- Co eksportuje: checkpoint jako ocenę pojedynczej gałęzi, `score = model(context, branch, branch, cov_feat)[0]`, przez `torch.onnx.export` z `dynamo=True`, opset 18. Model jest w trybie eval (BatchNorm ze statystykami z treningu, bez dropoutu). Poza `cov_mode="pair"` scorer traktuje każdą gałąź osobno, więc to ta sama ocena co w `score_branches` (`training/predictions.py`); asembler ocenia wszystkie gałęzie junctionu w jednej partii i bierze argmax.
 - Wejścia i wyjście: `context` (B, 4, `context_len`), `branch` (B, 4, `branch_len`) oraz `cov_feat` (B, `cov_feat_dim`) tylko dla modelu z pokryciem; wyjście `score` (B,). Długości są stałe i pochodzą z `config` checkpointu; dynamiczny jest tylko rozmiar partii B. Model `--joint` jest odrzucany przed zapisem pliku (`ValueError`).
 - Dopełnianie wejść: global average pooling uśrednia też kolumny dopełnienia, więc wywołujący musi zawsze podać dokładnie te długości.
   - Kontekst: ostatnie `context_len` zasad, wyrównane do lewej, zera po prawej.
@@ -129,7 +129,7 @@ Architektura pochodzi z `model_hparams` checkpointu. Checkpoint bez zapisanych o
 | `--context_len`, `--branch_len` | z `config` checkpointu | jawna wartość musi być równa treningowej, jak w `evaluate` |
 | `--embed_dim`, `--hidden_dim`, `--cov_feat_dim` | 64, 64, 6 | tylko dla checkpointu bez `model_hparams` |
 
-`training/golden.py` (`uv run --no-sync python3 -m training.golden ...`) tworzy wejścia wzorcowe (golden):
+`training/golden.py` (`uv run --no-sync python3 -m training.golden ...`) tworzy wejścia wzorcowe:
 
 - Przypadki: pierwsze wiersze CSV według `junction_id` dla out-degree 2, 3 i 4 (20, 6 i 4 wiersze) oraz 7 przypadków syntetycznych: kontekst 21 nt, gałąź 1 nt, kontekst dłuższy niż okno, N w kontekście, out-degree 4, gałąź z pokryciem poniżej 2, jeden kandydat po filtrze.
 - Porównanie: koduje przypadki jak `JunctionDataset` i ocenia kandydatów (gałęzie z pokryciem ≥ 2) w PyTorch i ONNX Runtime.
@@ -171,14 +171,14 @@ Format CSV, etykiety, pary i podziały: [data.md](data.md).
 | `cosine` | `lr * 0.5 * (1 + cos(pi * t / T))`, `T = epochs - warmup_epochs`; pierwsza epoka po rozgrzewce ma pełne `lr` |
 | `constant` | stałe `--lr` |
 
-- Rozgrzewka (warm-up): w epokach 1..`--warmup_epochs` LR = `lr * epoka / warmup_epochs`; `ReduceLROnPlateau` nie jest wtedy krokowany.
+- Rozgrzewka: w epokach 1..`--warmup_epochs` LR = `lr * epoka / warmup_epochs`; `ReduceLROnPlateau` nie jest wtedy krokowany.
 - Najlepsza epoka: checkpoint zapisywany, gdy val `junction_accuracy` rośnie (ściśle). Wczesne zatrzymanie po `--early_stop` epokach bez poprawy, także przy `cosine`; przy `--early_stop` ≥ `--epochs` nie działa.
 - Pliki w `--ckpt_dir`:
 
 | Plik | Zawartość |
 |---|---|
 | `mv1_siamese_cnn[_<run_name>]_best.pt` | `model_state`, `epoch`, `val_junction_accuracy`, `val_f1`, `model_hparams`, `git_commit`, `git_dirty`, `config` |
-| `<run_name>_metrics.json` | `run_name`, `epochs_run`, `best_epoch` (od 1), `best_val`, `final_train`, `final_val`, metadane pochodzenia przebiegu (provenance, REQ037); bez `--run_name` nazwa to `mv1_siamese_cnn_metrics.json` |
+| `<run_name>_metrics.json` | `run_name`, `epochs_run`, `best_epoch` (od 1), `best_val`, `final_train`, `final_val`, metadane pochodzenia przebiegu (REQ037); bez `--run_name` nazwa to `mv1_siamese_cnn_metrics.json` |
 | `training_history.csv` | per epoka: loss, pair_acc, junc_acc, f1 dla train i val; nazwa bez `run_name`, więc kolejny przebieg w tym samym katalogu ją nadpisuje |
 
 - `config` to wszystkie argumenty z linii poleceń plus `no_cov` (REQ031); bez `--joint` `context_len` i `branch_len` są zapisane po rozwiązaniu do 100.
@@ -237,7 +237,7 @@ Eksport i plik JSON są powtarzalne bit w bit dla tego samego checkpointu i `uv.
 |---|---|
 | `tests/data/` | wczytywanie CSV, zbiór danych, warianty zbioru danych, podziały |
 | `tests/models/` | mv1 i warianty, zgodność domyślnego modelu ze starym |
-| `tests/training/` | trening, flagi, harmonogram LR, metryki, ewaluacja, provenance, device, warianty |
+| `tests/training/` | trening, flagi, harmonogram LR, metryki, ewaluacja, metadane pochodzenia przebiegu, wybór urządzenia, warianty |
 | `tests/analysis/` | `error_analysis.py` |
 | `tests/hpc/` | skrypty z `experiments/hpc/` |
 | `tests/legacy/` | kopie kodu sprzed wariantów (wzorzec dla testów bit w bit), nie testy |

@@ -105,7 +105,7 @@ Dla S. cerevisiae w `id` podaje się 17 akcesji z tabeli po przecinku; wynik to 
 
 | | Grupa A | Grupa B |
 |---|---|---|
-| Źródło | RefSeq E. coli, Complete Genome, 4-6 Mbp | RefSeq bakterie, Complete Genome, 10 rodzajów (genus) Enterobacteriaceae, 2-8 Mbp |
+| Źródło | RefSeq E. coli, Complete Genome, 4-6 Mbp | RefSeq bakterie, Complete Genome, 10 rodzajów Enterobacteriaceae, 2-8 Mbp |
 | Kandydaci | 200 losowanych (ziarno 42) | do 20 na rodzaj (ziarno `42_<rodzaj>`) |
 | Skrypt | `groupA_download_and_mash.sh` | `groupB_filter_and_sample.sh`, `groupB_download_and_mash.sh` |
 | Katalog | `experiments/hpc/data/genomes_ecoli/` | `experiments/hpc/data/genomes_enterobacteriaceae/` |
@@ -113,7 +113,7 @@ Dla S. cerevisiae w `id` podaje się 17 akcesji z tabeli po przecinku; wynik to 
 Kroki (`select_split.py`):
 
 1. Mash: szkice `-k 21 -s 10000`, macierz odległości (`distance_matrix_triangle.txt`).
-2. Usunięcie prawie identycznych genomów (dedup): genom odrzucany, gdy odległość do już zachowanego < 0,0005 (REQ021); lista w `output/dropped_near_duplicates.txt` (A: 17, B: 15).
+2. Usunięcie prawie identycznych genomów: genom odrzucany, gdy odległość do już zachowanego < 0,0005 (REQ021); lista w `output/dropped_near_duplicates.txt` (A: 17, B: 15).
 3. Pula: 100 genomów losowanych z zachowanych (ziarno 42). `select_split.py` jej nie zapisuje; pula z faktycznego przebiegu jest w `full_pool_100.txt` i z niej czytają `tasks/gen_group_{a,b}.sh`.
 4. farthest: 10 genomów o największej minimalnej odległości do reszty puli.
 5. random: 10 losowych genomów (ziarno `--seed` + 1).

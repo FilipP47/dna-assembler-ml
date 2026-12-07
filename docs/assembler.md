@@ -56,7 +56,7 @@ Przykład z eksperymentów:
 | `src/pipeline/assembler/` | trait `Assembler`, `SimpleAssembler` |
 | `src/pipeline/analysis/` | trait `JunctionAnalyzer`, `JunctionContext`, `MlDataCollector` |
 | `src/pipeline/resolver.rs` | trait `BranchResolver`, `CutResolver`, `MaxCoverageResolver`, `OracleResolver` |
-| `src/pipeline/model_resolver.rs` | tylko z feature `ml`: `ModelScorer` (wczytanie ONNX przez tract, kodowanie one-hot, ocena partii (batch) gałęzi), `ModelResolver`, liczniki `ModelStats` |
+| `src/pipeline/model_resolver.rs` | tylko z feature `ml`: `ModelScorer` (wczytanie ONNX przez tract, kodowanie one-hot, ocena partii gałęzi), `ModelResolver`, liczniki `ModelStats` |
 | `src/pipeline/junction_features.rs` | cechy junctionu wspólne dla generatora i resolverów: filtr pokrycia i sekwencje gałęzi (`covered_branches`, `extract_branch_sequence`), `total_reads` i `cov_ratio_max` (`CoverageSummary`), `upstream_repeat_len` |
 | `src/pipeline/training_data/` | `TrainingDataGenerator` (`generator.rs`), etykiety (`ground_truth.rs`) |
 | `src/infra/config/` | `SimulatorConfig`, `AssemblerConfig` (buildery) |
@@ -71,7 +71,7 @@ Przykład z eksperymentów:
 - `DnaKey` trzyma do 64 zasad w dwóch `u64` i długość `NonZeroU8`, razem 24 bajty.
 - Ten sam typ służy jako `KmerKey` (krawędź) i `NodeId` (węzeł).
 - `prefix_node` i `suffix_node` dają węzły początkowy i końcowy krawędzi.
-- Limit: k ≤ 64; dłuższa sekwencja kończy się przerwaniem programu (panic) w `DnaKey::encode`.
+- Limit: k ≤ 64; dłuższa sekwencja kończy się przerwaniem programu w `DnaKey::encode`.
 
 ### Budowa grafu de Bruijna
 
@@ -138,14 +138,14 @@ Resolver (`src/pipeline/resolver.rs`) dostaje graf, węzeł rozgałęzienia i se
 - Wejście: to samo, co generator zapisuje do CSV dla danego junctionu. Kontekst to ostatnie `context_len` = 100 nt kontigu. Gałęzie to te po filtrze pokrycia, każda do `branch_len` = 100 nt (`covered_branches`).
 - Kodowanie: jak w `JunctionDataset`. Wiersze A, C, G, T; sekwencja wyrównana do lewej, zera po prawej do długości okna modelu; zasada spoza ACGT to kolumna zer.
 - Długości okien: resolver czyta je z grafu ONNX przy wczytaniu (dla obecnego modelu kontekst 150, gałąź 100). Model z inną długością gałęzi niż `branch_len` jest odrzucany. Kontekst ma najwyżej 100 nt, a okno kontekstu modelu 150, więc co najmniej 50 kolumn to zera, tak jak w treningu.
-- Ocena: wszystkie gałęzie junctionu są oceniane w jednej partii (batch).
+- Ocena: wszystkie gałęzie junctionu są oceniane w jednej partii.
 - Liczniki w logu (linia `Model:` na koniec przejścia):
   - liczba decyzji i różnych junctionów; junction z in-degree ≥ 2 jest osiągany raz na każdą wchodzącą ścieżkę;
   - średnia liczba kandydatów;
   - wywołania z mniej niż 2 kandydatami (cięte);
   - decyzje różne od `maxcov` na tych samych kandydatach i remisy `maxcov`;
   - łączny czas inferencji.
-- Zgodność z PyTorch sprawdzają testy na wejściach wzorcowych (golden) z `tests/fixtures/mv1_golden.json` ([ml.md](ml.md), sekcja "Model w repozytorium").
+- Zgodność z PyTorch sprawdzają testy na wejściach wzorcowych z `tests/fixtures/mv1_golden.json` ([ml.md](ml.md), sekcja "Model w repozytorium").
 
 #### Próg pewności (`--min-margin`)
 
