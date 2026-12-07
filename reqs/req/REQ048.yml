@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: src/main.rs
   type: file
-reviewed: 50wt0h2VP2UAL87r8DNKk9n2BHaNbIImdAGdvh6pk2I=
+reviewed: J9db8wAg8EFOui5Y3QKqnCAvoWcUPw5bX_BuEQ7-jYc=
 text: |
-  pipeline --gen-train-data z --resolver innym niz cut konczy sie przed symulacja bledem po polsku, ze konteksty przy laczeniu bylyby dluzsze niz w danych treningowych, i nie zapisuje CSV. --resolver oracle bez genomu referencyjnego (assemble bez --reference) konczy sie bledem z podpowiedzia, zeby podac --reference; zaden z tych przypadkow nie konczy sie panic.
+  pipeline --gen-train-data z --resolver innym niz cut konczy sie przed symulacja bledem po polsku, ze konteksty przy laczeniu bylyby dluzsze niz w danych treningowych, i nie zapisuje CSV. --resolver oracle bez genomu referencyjnego (assemble bez -r/--reference) konczy sie bledem z podpowiedzia, zeby podac --reference; -r oznacza --reference w simulate, pipeline i assemble; zaden z tych przypadkow nie konczy sie panic.

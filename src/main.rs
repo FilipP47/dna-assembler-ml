@@ -195,7 +195,7 @@ enum Commands {
         k: usize,
 
         /// Directory for assembly results (contigs.fasta, junctions.csv)
-        #[arg(short, long, default_value = "results")]
+        #[arg(long, default_value = "results")]
         results_dir: PathBuf,
 
         /// Enable junction analysis and write junctions.csv
@@ -209,7 +209,7 @@ enum Commands {
         resolver: ResolverArg,
 
         /// Reference genome FASTA; used only by --resolver oracle
-        #[arg(long)]
+        #[arg(short, long)]
         reference: Option<PathBuf>,
 
         /// ONNX model; used only by --resolver model

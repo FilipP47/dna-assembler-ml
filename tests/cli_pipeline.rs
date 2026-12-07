@@ -7,7 +7,8 @@
 //! - REQ027: `--gen-train-data` fails on a graph without junctions.
 //! - REQ019: two runs with the same inputs write identical contigs and CSV.
 //! - REQ047: `--resolver maxcov|oracle` runs and is repeatable.
-//! - REQ048: `--gen-train-data` needs `--resolver cut`; `oracle` needs a reference.
+//! - REQ048: `--gen-train-data` needs `--resolver cut`; `oracle` needs a reference
+//!   (`-r`/`--reference`; `-r` means `--reference` in every command).
 
 use assert_cmd::cargo::cargo_bin_cmd;
 use rand::{rngs::StdRng, Rng, SeedableRng};
@@ -359,18 +360,31 @@ fn oracle_without_reference_fails_cleanly() {
     assert!(stderr.contains("--reference"), "stderr: {stderr}");
     assert!(!stderr.contains("panicked"), "stderr: {stderr}");
 
-    // With the reference the same command succeeds.
+    // With the reference (short -r, as in simulate and pipeline) it succeeds.
     cargo_bin_cmd!("dna-assembler")
         .arg("assemble")
         .arg("--input")
         .arg(&reads)
         .args(["--kmer-length", "21", "--resolver", "oracle"])
-        .arg("--reference")
+        .arg("-r")
         .arg(&reads)
         .arg("--results-dir")
         .arg(dir.path().join("results"))
         .assert()
         .success();
+}
+
+#[test]
+fn short_r_is_reference_in_every_command() {
+    for sub in ["simulate", "assemble", "pipeline"] {
+        let out = cargo_bin_cmd!("dna-assembler")
+            .args([sub, "--help"])
+            .output()
+            .unwrap();
+        let help = String::from_utf8(out.stdout).unwrap();
+        assert!(help.contains("-r, --reference"), "{sub}: {help}");
+        assert!(!help.contains("-r, --results-dir"), "{sub}: {help}");
+    }
 }
 
 /// Run `assemble --resolver model` with extra arguments; returns stderr.

@@ -4,12 +4,12 @@ header: |
   Bledy CLI dla resolverow
 level: 1.13
 links:
-- REQ048: Xh0_RFaNrHp7g7ZlpkhcJrKd_82N7-QNuU636f2UFWA=
+- REQ048: GztWSC2CHz8c08a0I8KENXItpWTTtaoZDzrsdJMtKl8=
 normative: true
 ref: ''
 references:
 - path: tests/cli_pipeline.rs
   type: file
-reviewed: _dn2QYIqBcvwOjGQXSwoiHJNr2stEObP5eUOlD33tLM=
+reviewed: 7X_aQwLPjuGNwpQCErTdtSchANadsCVXh7-ryz6CoBo=
 text: |
-  tests/cli_pipeline.rs::gen_train_data_requires_cut_resolver (maxcov, oracle i model z --gen-train-data: kod != 0, stderr zawiera "--resolver cut" i "konteksty", bez "panicked", katalog CSV nie powstaje), ::oracle_without_reference_fails_cleanly (assemble --resolver oracle bez --reference: kod != 0, stderr zawiera "--reference", bez "panicked"; z --reference ta sama komenda konczy sie sukcesem).
+  tests/cli_pipeline.rs::gen_train_data_requires_cut_resolver (maxcov, oracle i model z --gen-train-data: kod != 0, stderr zawiera "--resolver cut" i "konteksty", bez "panicked", katalog CSV nie powstaje), ::oracle_without_reference_fails_cleanly (assemble --resolver oracle bez --reference: kod != 0, stderr zawiera "--reference", bez "panicked"; z -r ta sama komenda konczy sie sukcesem), ::short_r_is_reference_in_every_command (--help podkomend simulate, assemble i pipeline pokazuje "-r, --reference" i nie pokazuje "-r, --results-dir").
