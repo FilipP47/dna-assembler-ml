@@ -35,7 +35,7 @@ Dane treningowe tworzy asembler w Rust (binarka z `cargo build --release`, genom
 
 ```
 ./target/release/dna-assembler pipeline --reference genomes/cerevisiae.fna \
-  --k 21 --coverage 100 --gen-train-data --results-dir results/cerevisiae_k21
+  --kmer-length 21 --coverage 100 --gen-train-data --results-dir results/cerevisiae_k21
 ```
 
 Srodowisko Pythona i testy (na GPU: `uv sync --no-group cpu --group cu128`):

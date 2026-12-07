@@ -25,7 +25,7 @@ Flagi i wartosci domyslne:
 | `--coverage` | simulate, pipeline | 30 | docelowe pokrycie |
 | `--seed` | simulate, pipeline | 42 | seed PRNG (REQ004) |
 | `-i, --input` | assemble | wymagana | plik z odczytami |
-| `-k, --k` | assemble, pipeline | 31 | dlugosc k-meru (eksperymenty: 21, REQ001) |
+| `-k, --kmer-length` | assemble, pipeline | 31 | dlugosc k-meru (eksperymenty: 21, REQ001); `--k`: ukryty alias `--kmer-length` |
 | `--results-dir` | assemble, pipeline | `results` | katalog wynikow |
 | `--analyze` | assemble, pipeline | wylaczona | zbiera cechy junctionow do `junctions.csv` |
 | `--save-reads` | pipeline | wylaczona | zapisuje odczyty do `<results-dir>/reads.fasta` |
@@ -40,7 +40,7 @@ Przyklad z eksperymentow:
 
 ```
 ./target/release/dna-assembler pipeline --reference genomes/cerevisiae.fna \
-  --k 21 --coverage 100 --gen-train-data --results-dir results/cerevisiae_k21
+  --kmer-length 21 --coverage 100 --gen-train-data --results-dir results/cerevisiae_k21
 ```
 
 ## Uklad src/
