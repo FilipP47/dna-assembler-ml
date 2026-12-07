@@ -119,7 +119,7 @@ Oba można uruchomić lokalnie przed commitem. Testy skryptów z `experiments/hp
 
 - `rust`: instaluje Rust 1.91.1 i sprawdza zgodność z `rust-toolchain.toml`, potem `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --locked` i `cargo doc --no-deps --locked` z `RUSTDOCFLAGS=-D warnings`.
 - `rust-ml`: te same kroki co `rust` (bez `fmt`) z `--features ml`.
-- `python`: w `ml/` `uv sync --frozen` (uv 0.11.2), `ruff format --check` i `ruff check` dla `ml/` i `experiments/hpc/*.py`, `pytest`, potem `doorstop --error-all`, `doorstop publish all public` i artefakt `requirements-html`.
+- `python`: w `ml/` `uv sync --frozen` (uv 0.11.2), `ruff format --check` i `ruff check` dla `ml/`, `experiments/hpc/*.py` i `experiments/eval_contigs.py`, `pytest`, potem `doorstop --error-all`, `doorstop publish all public` i artefakt `requirements-html`.
 - `hpc-scripts`: uruchamia każdy `experiments/hpc/check_*.sh`.
 
 ### Doorstop

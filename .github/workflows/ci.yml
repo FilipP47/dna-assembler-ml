@@ -62,9 +62,9 @@ jobs:
       # Legacy files are listed in [tool.ruff.lint/format] exclude in ml/pyproject.toml
       # (ml/, including ml/tests/hpc) and in experiments/hpc/ruff.toml (experiments/hpc).
       - name: ruff format --check
-        run: uv run --no-sync ruff format --check . ../experiments/hpc/*.py
+        run: uv run --no-sync ruff format --check . ../experiments/hpc/*.py ../experiments/eval_contigs.py
       - name: ruff check
-        run: uv run --no-sync ruff check . ../experiments/hpc/*.py
+        run: uv run --no-sync ruff check . ../experiments/hpc/*.py ../experiments/eval_contigs.py
       - name: pytest
         run: uv run --no-sync pytest
       - name: doorstop --error-all
