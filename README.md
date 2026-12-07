@@ -4,23 +4,35 @@ De novo asembler DNA na grafie de Bruijna (Rust), wspomagany modelem uczenia mas
 
 Dokumentacja: [spis](docs/README.md), [asembler](docs/assembler.md), [ML](docs/ml.md), [dane](docs/data.md), [raporty](docs/reports/README.md).
 
-## Wymagania
+## Zaleznosci
 
 - Rust 1.91.1 (`rust-toolchain.toml`); rustup uzywa tej wersji w katalogu repozytorium (`rustup toolchain install 1.91.1`, jesli jej brak).
 - Tylko dla `ml/`: Python >= 3.11 (`ml/pyproject.toml`; `ml/.python-version`: 3.11.14) i uv (CI i Docker: 0.11.2).
 
 ## Szybki start
 
+1. Budowanie; binarka trafia do `target/release/dna-assembler`:
+
 ```
-# Binarka target/release/dna-assembler bez modelu
 cargo build --release
-# Genom E. coli K-12 MG1655 (NC_000913.3) w genomes/ecoli.fna
+```
+
+2. Genom E. coli K-12 MG1655 (NC_000913.3) w `genomes/ecoli.fna`:
+
+```
 mkdir -p genomes
-curl -s "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_000913.3&rettype=fasta" \
-  > genomes/ecoli.fna
-# Asemblacja z domyslnym --resolver cut (k=31, pokrycie 30x): kontigi w results/cut/contigs.fasta
-./target/release/dna-assembler pipeline -r genomes/ecoli.fna --results-dir results/cut
-# Przyklad uzycia modelu (nie ocena): build z feature ml, kontigi w results/model/contigs.fasta
+curl -s -o genomes/ecoli.fna "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=nuccore&id=NC_000913.3&rettype=fasta"
+```
+
+3. Asemblacja domyslna (`--resolver cut`, k=31, pokrycie 30x); kontigi trafiaja do `results/contigs.fasta`:
+
+```
+./target/release/dna-assembler pipeline -r genomes/ecoli.fna
+```
+
+4. Asemblacja z modelem, jako przyklad uzycia, a nie ocena; build z feature `ml`, kontigi trafiaja do `results/model/contigs.fasta`:
+
+```
 cargo build --release --features ml
 ./target/release/dna-assembler pipeline -r genomes/ecoli.fna --results-dir results/model \
   --resolver model --model models/mv1_group_a_farthest.onnx
@@ -32,6 +44,7 @@ Pozostale genomy: [docs/data.md](docs/data.md). Liczniki modelu w logu i prog `-
 
 ### Junction accuracy zero-shot
 
+Junction accuracy to odsetek oznaczonych junctionow, w ktorych model ocenia galaz zgodna z genomem referencyjnym wyzej niz kazda inna (wszystkie pary poprawne); baseline max-coverage wybiera galaz o najwiekszym pokryciu ([docs/glossary.md](docs/glossary.md)).
 Trening na 90 genomach grupy, test na 10 innych genomach tej grupy; srednia z 3 ziaren treningu.
 
 | Zbior | Przed strojeniem | Po strojeniu | Baseline max-coverage |
@@ -41,7 +54,7 @@ Trening na 90 genomach grupy, test na 10 innych genomach tej grupy; srednia z 3 
 | Grupa B (Enterobacteriaceae), farthest | 54,9% | 53,9% | 55,4% |
 | Grupa B (Enterobacteriaceae), random | 53,6% | 64,5% | 55,0% |
 
-- "Po strojeniu" to konfiguracja no_rc: harmonogram cosine przez 150 epok z 3 epokami rozgrzewki, 4 bloki konwolucyjne z polaczeniami resztkowymi, kontekst 150 nt, bez cech pokrycia i z augmentacja bez wariantow RC. "Przed strojeniem" to konfiguracja bazowa z raportu transferu (50 epok, harmonogram plateau, 3 bloki, pelna augmentacja, starszy kod), wiec porownanie nie jest 1:1.
+- "Po strojeniu" to konfiguracja no_rc: harmonogram cosine przez 150 epok z 3 epokami rozgrzewki, 4 bloki konwolucyjne z polaczeniami resztkowymi, okno kontekstu 150 nt, dopelniane zerami (generator zapisuje do 100 nt), bez cech pokrycia i z augmentacja bez wariantow RC. "Przed strojeniem" to konfiguracja bazowa z raportu transferu (50 epok, harmonogram plateau, 3 bloki, pelna augmentacja, starszy kod), wiec porownanie nie jest 1:1.
 - Grupa B random po strojeniu: ziarna daja 62,41 / 69,23 / 61,96% (odchylenie standardowe no_rc 4,08 pp); z tej sredniej nie wyciagamy wnioskow. W grupie B nie wykryto transferu.
 - Dokladnosc modelu to odsetek poprawnych junctionow liczony na wszystkich junctionach 10 genomow razem. Baseline to srednia z 10 wynikow per genom; liczony na wszystkich junctionach razem daje dla B farthest 56,02% ([docs/data.md](docs/data.md), sekcja "Metryki").
 - Na jednym genomie (S. cerevisiae, 5-krotna walidacja krzyzowa) model ma 57,5% +/- 0,9 pp wobec 57,7% baseline ([docs/reports/single-organism.md](docs/reports/single-organism.md)). Przebieg badan: [docs/reports/README.md](docs/reports/README.md).
@@ -81,7 +94,6 @@ Hiperparametry, eksport, zgodnosc z PyTorch i odtworzenie: [docs/ml.md](docs/ml.
 Dane i trening:
 - CSV w `data/training/`, wyniki raportow i model w `models/` powstaly starszym przejsciem po grafie: kolejnosc zalezala od `HashMap`, galaz za junctionem mogla rozpasc sie na kilka kontigow, a czesc kontekstow byla krotsza. Model jest uzywany bez ponownego treningu. Ponowne wygenerowanie CSV obecnym kodem daje inne pliki i inna liczbe oznaczonych wierszy (H. pylori: 319 przed zmiana kolejnosci startow przejscia, 540 po niej; [docs/assembler.md](docs/assembler.md), sekcja "Znane ograniczenia").
 - Generator zapisuje kontekst do 100 nt, wiec `--context_len` powyzej 100 w treningu to dopelnienie zerami ([docs/data.md](docs/data.md)).
-- Augmentacja RC nie jest widokiem junctionu z nici przeciwnej; model w repozytorium trenowano bez niej ([docs/model-mv1.md](docs/model-mv1.md)).
 
 Ocena:
 - Ocena kontigow obejmuje 10 genomow testowych grupy A farthest, jedno ziarno odczytow i jeden model (jedno ziarno treningu); grupy B nie oceniano na poziomie kontigow.
@@ -94,7 +106,7 @@ Asembler:
 
 ## Dane i licencja
 
-Genomy referencyjne pochodza z publicznych baz NCBI (RefSeq/GenBank) i nie sa w repozytorium; repozytorium zawiera tylko numery akcesji. Obowiazuja warunki NCBI: https://www.ncbi.nlm.nih.gov/home/about/policies/. Kod i wagi modelu sa na licencji MIT ([LICENSE](LICENSE)). Dane treningowe zawieraja cechy wyliczone z genomow NCBI RefSeq.
+Genomy referencyjne pochodza z publicznych baz NCBI (RefSeq/GenBank) i nie sa w repozytorium; repozytorium zawiera tylko numery akcesji. Obowiazuja warunki NCBI: https://www.ncbi.nlm.nih.gov/home/about/policies/. Kod i wagi modelu sa na licencji MIT ([LICENSE](LICENSE)). CSV treningowe nie sa w repozytorium (`data/training` jest w `.gitignore`): CSV uzyte w raportach leza w archiwum poza repozytorium, a nowe generuje asembler ([docs/ml.md](docs/ml.md), sekcja "Uruchomienie"). Dane treningowe zawieraja cechy wyliczone z genomow NCBI RefSeq.
 
 ## Cytowanie
 
