@@ -42,7 +42,7 @@ Trening na 90 genomach grupy, test na 10 innych genomach tej grupy; srednia z 3 
 | Grupa B (Enterobacteriaceae), random | 53,6% | 64,5% | 55,0% |
 
 - "Po strojeniu" to konfiguracja no_rc: harmonogram cosine przez 150 epok z 3 epokami rozgrzewki, 4 bloki konwolucyjne z polaczeniami resztkowymi, kontekst 150 nt, bez cech pokrycia i z augmentacja bez wariantow RC. "Przed strojeniem" to konfiguracja bazowa z raportu transferu (50 epok, harmonogram plateau, 3 bloki, pelna augmentacja, starszy kod), wiec porownanie nie jest 1:1.
-- Grupa B random po strojeniu: ziarna daja 62,41 / 69,23 / 61,96% (odchylenie standardowe 4,08 pp); z tej sredniej nie wyciagamy wnioskow. W grupie B nie wykryto transferu.
+- Grupa B random po strojeniu: ziarna daja 62,41 / 69,23 / 61,96% (odchylenie standardowe no_rc 4,08 pp); z tej sredniej nie wyciagamy wnioskow. W grupie B nie wykryto transferu.
 - Dokladnosc modelu to odsetek poprawnych junctionow liczony na wszystkich junctionach 10 genomow razem. Baseline to srednia z 10 wynikow per genom; liczony na wszystkich junctionach razem daje dla B farthest 56,02% ([docs/data.md](docs/data.md), sekcja "Metryki").
 - Na jednym genomie (S. cerevisiae, 5-krotna walidacja krzyzowa) model ma 57,5% +/- 0,9 pp wobec 57,7% baseline ([docs/reports/single-organism.md](docs/reports/single-organism.md)). Przebieg badan: [docs/reports/README.md](docs/reports/README.md).
 
@@ -61,7 +61,7 @@ Grupa A farthest, 10 genomow testowych, k=21, pokrycie 100x, ziarno odczytow 42,
 | `model@11.34` | 580 | 15 510 | 14 507 | 95,48 | 10,0 | 79,5% |
 | `oracle` | 472 | 20 691 | 19 630 | 96,33 | 2,3 | - |
 
-Resolvery: `cut` tnie kontig w kazdym junctionie; `maxcov` wybiera galaz o najwiekszym pokryciu; `oracle` wybiera galaz zgodna z referencja (gorna granica); `model` wybiera galaz z najwyzsza ocena modelu mv1; `model@X` to `model` z progiem marginesu X (`--min-margin X`; domyslnie 0, bez progu). N50, NGA50, GF i misasemblacje definiuje [docs/glossary.md](docs/glossary.md).
+Resolvery: `cut` tnie kontig w kazdym junctionie; `maxcov` wybiera galaz o najwiekszym pokryciu; `oracle` wybiera galaz zgodna z referencja (gorna granica); `model` wybiera galaz z najwyzsza ocena modelu mv1; `model@X` to `model` z progiem marginesu X (`--min-margin X`; domyslnie 0, bez progu). "Decyzje uciete progiem" to srednia z odsetkow liczonych per genom. N50, NGA50, GF i misasemblacje definiuje [docs/glossary.md](docs/glossary.md).
 
 NGA50 modelu bez progu jest wyzsze niz `cut` i `maxcov` w 10 z 10 genomow. Misasemblacji model ma mniej niz `maxcov` w 10 z 10 genomow, ale wiecej niz `cut` i `oracle`. Progi X to kwantyle 10, 25, 50 i 75% marginesow decyzji jednego genomu (GCF_002587005.1), te same dla wszystkich genomow; to analiza czulosci, a nie strojenie progu. N50 modelu moze byc zawyzone przez bledne polaczenia, dlatego porownanie opiera sie na NGA50 i misasemblacjach.
 
@@ -79,7 +79,7 @@ Hiperparametry, eksport, zgodnosc z PyTorch i odtworzenie: [docs/ml.md](docs/ml.
 ## Znane ograniczenia
 
 Dane i trening:
-- CSV w `data/training/`, wyniki raportow i model w `models/` powstaly starszym przejsciem po grafie: kolejnosc zalezala od `HashMap`, galaz za junctionem mogla rozpasc sie na kilka kontigow, a czesc kontekstow byla krotsza. Model jest uzywany bez ponownego treningu. Ponowne wygenerowanie CSV obecnym kodem da inne pliki; stary kod dawal miedzy uruchomieniami liczby oznaczonych junctionow rozne o ok. 1% ([docs/assembler.md](docs/assembler.md), sekcja "Znane ograniczenia").
+- CSV w `data/training/`, wyniki raportow i model w `models/` powstaly starszym przejsciem po grafie: kolejnosc zalezala od `HashMap`, galaz za junctionem mogla rozpasc sie na kilka kontigow, a czesc kontekstow byla krotsza. Model jest uzywany bez ponownego treningu. Ponowne wygenerowanie CSV obecnym kodem daje inne pliki i inna liczbe oznaczonych wierszy (H. pylori: 319 przed zmiana kolejnosci startow przejscia, 540 po niej; [docs/assembler.md](docs/assembler.md), sekcja "Znane ograniczenia").
 - Generator zapisuje kontekst do 100 nt, wiec `--context_len` powyzej 100 w treningu to dopelnienie zerami ([docs/data.md](docs/data.md)).
 - Augmentacja RC nie jest widokiem junctionu z nici przeciwnej; model w repozytorium trenowano bez niej ([docs/model-mv1.md](docs/model-mv1.md)).
 

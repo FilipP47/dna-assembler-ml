@@ -48,7 +48,7 @@ Symulator jest uproszczony (REQ023, `src/pipeline/simulator/random.rs`):
 - pokrycie 100x i k=21 w eksperymentach; domyslne wartosci CLI to 30x i k=31,
 - rekordy FASTA sklejane w jedna sekwencje bez separatora (REQ029).
 
-Przejscie grafu jest deterministyczne: te same odczyty daja te same kontigi i ten sam CSV (REQ019). Dane w `data/training/` i wyniki w raportach powstaly wczesniej, gdy kolejnosc zalezala od HashMap i liczba oznaczonych junctionow wahala sie o ok. 1% miedzy uruchomieniami.
+Przejscie grafu jest deterministyczne: te same odczyty daja te same kontigi i ten sam CSV (REQ019). Dane w `data/training/` i wyniki w raportach powstaly wczesniej, gdy kolejnosc zalezala od HashMap. Ponowne wygenerowanie CSV obecnym kodem daje inne pliki i inna liczbe oznaczonych wierszy ([assembler.md](assembler.md), Znane ograniczenia).
 
 ## Wyniki
 
