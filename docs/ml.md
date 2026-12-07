@@ -4,7 +4,7 @@ Opis katalogu `ml/`: CLI, dane, trening, ewaluacja, analiza bledow, testy i odtw
 
 ## Rola modulu
 
-Python wczytuje CSV z asemblera (`data/training/*.csv`), buduje pary (poprawna, bledna galaz), trenuje model mv1 i ocenia go na osobnych genomach. Z Rust wymienia dane tylko przez pliki CSV.
+Python wczytuje CSV z asemblera (`data/training/*.csv`), buduje pary (poprawna, bledna galaz), trenuje model mv1 i ocenia go na osobnych genomach. Z Rust wymienia dane przez pliki: czyta CSV treningowe, a zapisuje model ONNX (`main.py export`) i zlote wejscia `tests/fixtures/mv1_golden.json` (`training/golden.py`), z ktorych korzysta `--resolver model` i jego testy.
 
 ## Uklad ml/
 

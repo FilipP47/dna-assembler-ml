@@ -18,7 +18,7 @@ Spis dokumentow i kolejnosc czytania wedlug celu.
 | [reports/transfer-a-b.md](reports/transfer-a-b.md) | Transfer miedzy genomami, grupy A i B. |
 | [reports/model-tuning.md](reports/model-tuning.md) | Strojenie mv1 i warianty. |
 
-Dane: patrz [README](../README.md), sekcja "Dane i licencja"; checkpoint modelu zostanie opublikowany przy integracji z asemblerem.
+Dane i licencja: [README](../README.md), sekcja "Dane i licencja". Model ONNX i jego pochodzenie: README, sekcja "Model w repozytorium".
 
 ## Kolejnosc czytania
 
@@ -28,3 +28,4 @@ Dane: patrz [README](../README.md), sekcja "Dane i licencja"; checkpoint modelu 
 | Zrozumiec model | glossary.md, data.md, ml.md, model-mv1.md |
 | Odtworzyc eksperymenty | overview.md, scripts.md, [experiments/hpc/README.md](../experiments/hpc/README.md) |
 | Zobaczyc wyniki | overview.md, [reports/README.md](reports/README.md) |
+| Uzyc modelu w asemblerze | [README](../README.md) (sekcja "Model w repozytorium"), assembler.md (sekcja "Resolvery galezi"), ml.md (sekcja "export"), scripts.md (sekcja "Ewaluacja kontigow") |

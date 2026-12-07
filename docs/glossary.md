@@ -7,16 +7,29 @@ Pojecia uzywane w kodzie, REQ i raportach, z odsylaczem do zrodla. Identyfikator
 | Pojecie | Znaczenie | Zrodlo |
 |---|---|---|
 | odczyt (read) | Fragment referencji o stalej dlugosci (domyslnie 150 bp), bez bledow, z nici prostej. | REQ023, `src/pipeline/simulator/random.rs` |
-| kontig | Ciagla sekwencja z przejscia grafu, startujaca w wezle z in-degree != 1 (przejscie 1) albo przy dowolnej nieodwiedzonej krawedzi, takze w srodku galezi (przejscie 2), i konczona w wezle z out-degree >= 2, martwym koncu lub cyklu. | `src/core/graph/debruijn.rs`, `src/core/contig.rs` |
+| kontig | Ciagla sekwencja z przejscia grafu. Startuje w zrodle (in-degree 0), w junctionie z kolejki (REQ046), w punkcie zbiegu (in-degree >= 2, REQ049) albo na krawedzi czystego cyklu (przejscie 2). Konczy sie na martwym koncu, w cyklu, w wezle z `unknown_successor` (REQ050) albo w junctionie, w ktorym resolver tnie (REQ047). | `src/core/graph/debruijn.rs`, `src/core/contig.rs` |
 | k-mer | Podciag dlugosci k; kazdy k-mer z odczytu to krawedz grafu. Eksperymenty uzywaja k=21. | `src/core/kmer.rs`, REQ001 |
 | graf de Bruijna | Graf, w ktorym wezly to (k-1)-mery, a krawedzie k-mery z licznikiem pokrycia. | `src/core/graph/debruijn.rs` |
-| junction | Wezel, w ktorym co najmniej 2 galezie maja pokrycie >= 2; kazdy trafia do CSV. Asembler tnie kontig juz przy out-degree >= 2. W raportach takze: wezel rozejscia, skrzyzowanie. | REQ002, REQ024 |
+| junction | Wezel, w ktorym co najmniej 2 galezie maja pokrycie >= 2; kazdy trafia do CSV. Przejscie grafu pyta resolver w kazdym wezle z out-degree >= 2; tylko w trybie `--resolver cut` kontig jest tam zawsze ciety. W raportach takze: wezel rozejscia, skrzyzowanie. | REQ002, REQ024, REQ047 |
 | galaz | Krawedz wychodzaca z junctionu, nazwana zasada A/C/G/T; w CSV do 100 nt, do martwego konca lub nastepnego wezla z out-degree != 1. | REQ025, `src/pipeline/junction_features.rs` |
 | kontekst (context_seq) | Ostatnie do 100 nt kontigu przed junctionem, wlacznie z wezlem junctionu. | REQ025 |
 | repeat_len | Liczba krokow wstecz od junctionu do wezla z in-degree >= 2 lub zrodla (limit 300), czyli dlugosc wspolnego powtorzenia przed junctionem. Nie jest wejsciem modelu. | `junction_features.rs` (`upstream_repeat_len`), REQ008 |
 | reverse complement (RC) | Sekwencja drugiej nici DNA: komplementarna i czytana od konca. Graf nie laczy k-meru z jego RC (REQ023); etykietowanie szuka kontekstu takze jako RC. | REQ003, REQ023 |
 | N50 | Dlugosc kontigu, przy ktorej kontigi co najmniej tej dlugosci daja polowe sumy dlugosci. | `src/core/contig.rs` |
-| NG50 | Jak N50, ale wzgledem dlugosci genomu referencyjnego. Kod liczy tylko N50; NG50 pojawia sie w porownaniu z dnaasm. | [reports/single-organism.md](reports/single-organism.md) |
+| NG50 | Jak N50, ale wzgledem dlugosci genomu referencyjnego. Kod liczy tylko N50; NG50 liczy QUAST. | [reports/single-organism.md](reports/single-organism.md) |
+
+## Resolvery i ocena kontigow
+
+| Pojecie | Znaczenie | Zrodlo |
+|---|---|---|
+| resolver | Strategia wyboru w wezle z out-degree >= 2: zwraca galaz, ktora przedluza kontig, albo ciecie. Tryby `--resolver`: `cut` (zawsze tnie, domyslny), `maxcov` (galaz o najwyzszym pokryciu), `oracle` (galaz z etykiety z referencji), `model` (galaz z najwyzsza ocena modelu mv1). | REQ047, REQ052, `src/pipeline/resolver.rs`, `src/pipeline/model_resolver.rs` |
+| margines, `--min-margin` | Margines to roznica miedzy najwyzsza a druga ocena modelu wsrod kandydatow w junctionie. Przy marginesie mniejszym od `--min-margin` resolver `model` tnie; domyslna wartosc 0 nie tnie nigdy. | REQ054 |
+| ONNX | Format pliku z grafem obliczen i wagami modelu. `main.py export` zapisuje mv1 jako ONNX z wejsciami `context` i `branch` i wyjsciem `score`. | REQ051, `ml/training/export.py` |
+| tract | Biblioteka Rust `tract-onnx` do inferencji modeli ONNX; opcjonalna zaleznosc wlaczana feature `ml`. | REQ053, `Cargo.toml` |
+| QUAST | Zewnetrzny program do oceny kontigow wzgledem referencji; liczy NGA50, misasemblacje i GF. Uruchamia go `experiments/eval_contigs.py`. | [scripts.md](scripts.md) |
+| NGA50 | NG50 liczone z blokow kontigow dopasowanych do referencji: QUAST dzieli kontig w miejscu misasemblacji. | QUAST |
+| misasemblacja | Miejsce w kontigu, w ktorym sasiednie fragmenty dopasowuja sie do referencji w odleglosci ponad 1 kb, na przeciwnych niciach albo na roznych sekwencjach (definicja QUAST). | QUAST |
+| GF | Genome fraction: odsetek zasad referencji pokrytych dopasowanymi kontigami. | QUAST |
 
 ## Etykiety
 
@@ -55,5 +68,5 @@ Pojecia uzywane w kodzie, REQ i raportach, z odsylaczem do zrodla. Identyfikator
 | dedup | Usuniecie z puli genomow o odleglosci Mash < 0,0005 do juz zachowanego, przed losowaniem puli. | REQ021 |
 | ctrl / no_rc / noaug | Konfiguracje strojenia: pelna augmentacja; augmentacja bez RC (`--no_rc`); bez `--augment`. | REQ043, `experiments/hpc/tuning_sets.tsv` |
 | out-of-fold | Predykcja dla junctionu z modelu, ktory nie widzial go w treningu (k-fold CV); kazdy labeled junction dostaje jedna taka predykcje. | `ml/experiments/cov_ratio_analysis.py` |
-| oracle / router | Router wybiera per junction model albo heurystyke max-coverage; oracle to router idealny, czyli gorna granica takiego laczenia. | `ml/experiments/cov_ratio_analysis.py` |
+| oracle / router | Router wybiera per junction model albo heurystyke max-coverage; oracle to router idealny, czyli gorna granica takiego laczenia. To pojecie analizy, inne niz `--resolver oracle`. | `ml/experiments/cov_ratio_analysis.py` |
 | read threading | Wykorzystanie calych odczytow przechodzacych przez powtorzenie do wyboru kontynuacji; graf de Bruijna tej informacji nie zachowuje. Nie zaimplementowane. | - |

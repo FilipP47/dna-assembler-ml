@@ -4,7 +4,7 @@ Opis crate `dna-assembler`: CLI, uklad `src/`, algorytmy, decyzje i ograniczenia
 
 ## Rola modulu
 
-Asembler symuluje odczyty z genomu referencyjnego, buduje z nich graf de Bruijna i przechodzi go zachlannie, tnac kontigi w wezlach z out-degree >= 2. Przy kazdym takim wezle moze zapisac wiersz danych treningowych z etykieta wyznaczona z referencji.
+Asembler symuluje odczyty z genomu referencyjnego, buduje z nich graf de Bruijna i przechodzi go zachlannie. W kazdym wezle z out-degree >= 2 resolver galezi wybiera galaz albo tnie kontig; domyslny `--resolver cut` zawsze tnie, a `maxcov`, `oracle` i `model` moga przedluzyc kontig (sekcja "Resolvery galezi"). W trybie `cut` asembler moze zapisac przy kazdym junctionie wiersz danych treningowych z etykieta wyznaczona z referencji.
 
 ## Uzycie CLI
 

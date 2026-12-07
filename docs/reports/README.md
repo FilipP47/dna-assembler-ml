@@ -20,17 +20,12 @@ Trzeci etap stroi mv1 na A farthest: harmonogram cosine, 4 bloki konwolucyjne z 
 
 Raport: [model-tuning.md](model-tuning.md).
 
+## 4. Ocena kontigow
+
+Czwarty etap uzywa modelu po strojeniu w asemblerze (`--resolver model`) i ocenia kontigi programem QUAST na 10 genomach testowych grupy A farthest. Model ma wyzsze NGA50 niz `cut` i `maxcov` w 10 z 10 genomow i mniej misasemblacji niz `maxcov`, ale wiecej niz `cut` i `oracle`.
+
+Wyniki: [README](../../README.md), sekcja "Ocena kontigow (QUAST)". Skrypt: [../scripts.md](../scripts.md), sekcja "Ewaluacja kontigow".
+
 ## Stan wynikow
 
-Junction accuracy zero-shot na 10 genomach testowych, srednia z 3 seedow. "Po strojeniu" to konfiguracja no_rc.
-
-| Zbior | Przed strojeniem | Po strojeniu | Baseline max-coverage |
-|---|---|---|---|
-| Grupa A (E. coli), farthest | 71,7% | 80,4% | 56,3% |
-| Grupa A (E. coli), random | 71,9% | 85,3% | 56,9% |
-| Grupa B (Enterobacteriaceae), farthest | 54,9% | 53,9% | 55,4% |
-| Grupa B (Enterobacteriaceae), random | 53,6% | 64,5% (niestabilne miedzy seedami, std 4-6 pp, brak wniosku) | 55,0% |
-
-Baseline: srednia po organizmach (baseline puli dla B farthest to 56,02%, patrz [../data.md](../data.md)); wynik modelu jest wazony pula junctionow.
-
-"Przed strojeniem" to konfiguracja bazowa z raportu transferu (inny kod, harmonogram i starsza wersja modelu), wiec nie jest to porownanie 1:1.
+Tabela junction accuracy zero-shot po wszystkich etapach jest w [README](../../README.md), sekcja "Wyniki".
