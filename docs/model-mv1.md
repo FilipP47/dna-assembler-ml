@@ -92,7 +92,7 @@ Brak wartości daje 0. Cechy są indeksowane zasadą A/C/G/T, a nie pozycją ga�
 - Model zwraca `(sim_a, sim_b)`; logity to `stack([sim_a, sim_b])`.
 - Strata: `CrossEntropyLoss` z etykietą 0 (poprawna na A) lub 1 (na B).
 - Decyzja: `argmax` z dwóch logitów.
-- Remis: `BaseJunctionModel.predict` i `argmax` w metrykach wybierają A; w predykcjach i w asemblerze (`--resolver model`) wygrywa pierwsza gałąź w kolejności A, C, G, T, a asembler z `--min-margin` > 0 remis (margines 0) tnie (REQ054).
+- Remis: `argmax` w metrykach wybiera A; w predykcjach i w asemblerze (`--resolver model`) wygrywa pierwsza gałąź w kolejności A, C, G, T, a asembler z `--min-margin` > 0 remis (margines 0) tnie (REQ054).
 - `junction_acc`: junction poprawny tylko gdy wszystkie jego pary są poprawne (REQ020).
 - W predykcjach (`*_predictions.csv`) każda gałąź dostaje osobny wynik `model(context, gałąź, gałąź, cov)[0]`, a `predicted_branch` to gałąź o najwyższym wyniku.
 

@@ -14,7 +14,7 @@ Python wczytuje CSV z asemblera (`data/training/*.csv`), buduje pary (poprawna, 
 | `data/loader.py` | `load_training_csv`: odczyt CSV lub katalogu, filtry (REQ005, REQ026) |
 | `data/dataset.py` | `JunctionDataset`: pary, augmentacja, one-hot, cechy pokrycia |
 | `data/splits.py` | `split_train_val`: podział train/val (`row`, `node_seq`, `genome`) |
-| `models/base.py` | `BaseJunctionModel`: interfejs, `predict`, zapis i odczyt checkpointu |
+| `models/base.py` | `BaseJunctionModel`: interfejs modelu i zapis checkpointu |
 | `models/mv1.py` | `Mv1JunctionModel` (syjamska sieć CNN) i jego warianty |
 | `training/train.py` | `train_model`: ziarno, dane, model, uruchomienie `Trainer` |
 | `training/trainer.py` | `Trainer`: pętla treningu, harmonogram LR, checkpoint, metryki |

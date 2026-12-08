@@ -45,33 +45,6 @@ class BaseJunctionModel(nn.Module, ABC):
         """Return the identifier used in logs, checkpoint metadata and checkpoint file names."""
         ...
 
-    def predict(
-        self,
-        context:  torch.Tensor,
-        branch_a: torch.Tensor,
-        branch_b: torch.Tensor,
-        cov_feat: torch.Tensor,
-    ) -> torch.Tensor:
-        """Return the index of the predicted branch, without gradients.
-
-        Runs ``forward`` under ``torch.no_grad``; it does not switch the model
-        to eval mode. A tie gives 0.
-
-        Args:
-            context: As in ``forward``.
-            branch_a: As in ``forward``.
-            branch_b: As in ``forward``.
-            cov_feat: As in ``forward``.
-
-        Returns:
-            Long tensor of shape ``(B,)``: 0 for branch_a, 1 for branch_b.
-        """
-        with torch.no_grad():
-            sim_a, sim_b = self.forward(context, branch_a, branch_b, cov_feat)
-            return torch.where(sim_a >= sim_b,
-                               torch.zeros_like(sim_a, dtype=torch.long),
-                               torch.ones_like(sim_a, dtype=torch.long))
-
     def count_parameters(self) -> int:
         """Return the number of parameters with ``requires_grad=True``."""
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
@@ -93,22 +66,3 @@ class BaseJunctionModel(nn.Module, ABC):
             **(extra or {}),
         }
         torch.save(checkpoint, path)
-
-    @classmethod
-    def load_checkpoint(cls, path: Path, **model_kwargs) -> "BaseJunctionModel":
-        """Build ``cls(**model_kwargs)`` and load ``model_state`` from a checkpoint.
-
-        The architecture comes from ``model_kwargs``, not from the
-        checkpoint's ``model_hparams``.
-
-        Args:
-            path: Path to the ``.pt`` checkpoint.
-            **model_kwargs: Constructor arguments.
-
-        Returns:
-            The model with the checkpoint weights.
-        """
-        checkpoint = torch.load(path, map_location="cpu")
-        model = cls(**model_kwargs)
-        model.load_state_dict(checkpoint["model_state"])
-        return model
