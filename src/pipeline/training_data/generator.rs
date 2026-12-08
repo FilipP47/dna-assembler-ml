@@ -60,7 +60,7 @@ pub struct TrainingDataGenerator {
 pub struct GeneratorStats {
     /// Calls to `analyze`, including branching nodes dropped by the coverage
     /// filter; also the source of `junction_id` (so ids may have gaps).
-    pub total_junctions: usize,
+    pub total_branching_nodes: usize,
     /// Written rows labeled `Known`.
     pub labeled: usize,
     /// Written rows labeled `Ambiguous`.
@@ -76,15 +76,15 @@ impl GeneratorStats {
     /// Print a human-readable summary to stdout.
     pub fn print(&self) {
         println!("Training data stats:");
-        println!("  Total junctions:   {}", self.total_junctions);
+        println!("  Branching nodes:   {}", self.total_branching_nodes);
         println!("  Labeled (usable):  {}", self.labeled);
         println!("  Ambiguous:         {}", self.ambiguous);
         println!("  Not in reference:  {}", self.not_found);
         println!("  Low cov (skipped): {}", self.skipped_low_cov);
-        if self.total_junctions > 0 {
+        if self.total_branching_nodes > 0 {
             println!(
                 "  Label rate:        {:.1}%",
-                self.labeled as f64 / self.total_junctions as f64 * 100.0
+                self.labeled as f64 / self.total_branching_nodes as f64 * 100.0
             );
         }
     }
@@ -158,7 +158,7 @@ impl TrainingDataGenerator {
         out_degree: u8,
         in_degree: u8,
     ) -> Result<()> {
-        self.stats.total_junctions += 1;
+        self.stats.total_branching_nodes += 1;
 
         let node = match graph.nodes.get(node_id) {
             Some(n) => n,
@@ -223,7 +223,7 @@ impl TrainingDataGenerator {
 
         let row = format!(
             "{},{},{},{},{},{},{},{},{},{},{:.4},{},{},{}",
-            self.stats.total_junctions - 1,
+            self.stats.total_branching_nodes - 1,
             contig_id,
             depth,
             out_degree,
@@ -275,7 +275,7 @@ impl crate::pipeline::analysis::JunctionAnalyzer for TrainingDataGenerator {
     }
 
     fn junction_count(&self) -> usize {
-        self.stats.total_junctions
+        self.stats.total_branching_nodes
     }
 }
 
