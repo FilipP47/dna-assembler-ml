@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Domyslne flagi wariantow odtwarzaja stary trening bit w bit
+  Domyślne flagi wariantów odtwarzają stary trening bit w bit
 level: 4.9
 links:
 - CAT004: iKzGZq_bCGG_-zxLSEA-oj_FAoG5YMbCR_aVM7ddLrE=
@@ -18,6 +18,6 @@ references:
   type: file
 - path: ml/training/predictions.py
   type: file
-reviewed: RDGLwz_otiM8-WYYl6LRerKpftpcNLosHtAWJCxLlgc=
+reviewed: hJTqmmrBDNuvHILAKrf5z85OjHIa9_eb45pdt0Yc440=
 text: |
-  Bez --cov_mode, --cov_dropout, --joint, --joint_ctx_len, --joint_branch_len i --no_rc main.py train i evaluate daja bit w bit te same wagi checkpointu, metryki w <run_name>_metrics.json, training_history.csv, JSON ewaluacji i plik predykcji co kod sprzed dodania wariantow (kopia w ml/tests/legacy/), takze z --augment, --no_cov i flagami z REQ033. Stare checkpointy bez nowych kluczy w model_hparams wczytuja sie jako model legacy bez joint.
+  Bez --cov_mode, --cov_dropout, --joint, --joint_ctx_len, --joint_branch_len i --no_rc main.py train i evaluate dają bit w bit te same wagi checkpointu, metryki w <run_name>_metrics.json, training_history.csv, JSON ewaluacji i plik predykcji co kod sprzed dodania wariantów (kopia w ml/tests/legacy/), także z --augment, --no_cov i flagami z REQ033. Stare checkpointy bez nowych kluczy w model_hparams wczytują się jako model legacy bez joint.

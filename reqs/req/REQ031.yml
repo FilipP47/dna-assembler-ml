@@ -12,7 +12,6 @@ references:
   type: file
 - path: ml/training/trainer.py
   type: file
-reviewed: ZB4s8QS6kEdiuuY_2a0iAji_Y19RYi6mqdtCtmMcqcM=
-status: active
+reviewed: L9mIME589MUdTE36uc73F3R-0wLY8qVhTKJV9rg7Lp4=
 text: |
-  Kazdy trening zapisuje git_commit (git rev-parse HEAD), git_dirty (git diff --quiet HEAD, bez plikow niesledzonych) i pelny config (wszystkie argumenty CLI plus no_cov). Bez gita commit pochodzi ze zmiennej GIT_COMMIT (ARG/ENV w Dockerfile), a gdy jej nie ma, to "unknown", z git_dirty = null; trening nie konczy sie bledem. Commit, dirty i config trafiaja do logu na starcie treningu, do configu W&B (gdy wlaczone) i do kazdego checkpointu. Koncowe metryki sa zapisywane do <ckpt_dir>/<run_name>_metrics.json, obok niezmienionego training_history.csv. Nowe klucze sa opcjonalne przy odczycie: checkpointy bez nich nadal sie wczytuja w evaluate.py (zgodnosc wstecz ze starszymi checkpointami).
+  Każdy trening zapisuje git_commit (git rev-parse HEAD), git_dirty (git diff --quiet HEAD, bez plików nieśledzonych) i pełny config (wszystkie argumenty CLI plus no_cov). Bez gita commit pochodzi ze zmiennej GIT_COMMIT (ARG/ENV w Dockerfile), a gdy jej nie ma, to "unknown", z git_dirty = null; trening nie kończy się błędem. Commit, dirty i config trafiają do logu na starcie treningu, do configu W&B (gdy włączone) i do każdego checkpointu. Końcowe metryki są zapisywane do <ckpt_dir>/<run_name>_metrics.json, obok niezmienionego training_history.csv. Nowe klucze są opcjonalne przy odczycie: checkpointy bez nich nadal się wczytują w evaluate.py (zgodność wstecz ze starszymi checkpointami).

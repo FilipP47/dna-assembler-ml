@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Ograniczenie: unikalnosc junction_id
+  Ograniczenie: unikalność junction_id
 level: '2.10'
 links: []
 normative: false
@@ -9,6 +9,6 @@ ref: ''
 references:
 - path: ml/data/loader.py
   type: file
-reviewed: J-KNRjS77vR10FSwLuZiGWTErOD4WjDvFrxGqGAgQH0=
+reviewed: pnYpgRN-pn9UxsfcCQjYig72SEHkPQWmul_P2z2T9yE=
 text: |
-  junction_id jest licznikiem unikalnym w obrebie jednego CSV, z lukami, bo licznik rosnie tez dla pominietych junctionow. Przy wczytaniu katalogu loader dodaje indeks_pliku * 1 000 000, gdzie indeks to pozycja pliku na posortowanej liscie *.csv. Zaklada to mniej niz 1 000 000 wierszy na plik, inaczej identyfikatory z roznych plikow moga sie pokryc. Identyfikatory zaleza tez od zestawu plikow w katalogu.
+  junction_id jest licznikiem unikalnym w obrębie jednego CSV, z lukami, bo licznik rośnie też dla pominiętych junctionów. Przy wczytaniu katalogu loader dodaje indeks_pliku * 1 000 000, gdzie indeks to pozycja pliku na posortowanej liście *.csv. Zakłada to mniej niż 1 000 000 wierszy na plik, inaczej identyfikatory z różnych plików mogą się pokryć. Identyfikatory zależą też od zestawu plików w katalogu.

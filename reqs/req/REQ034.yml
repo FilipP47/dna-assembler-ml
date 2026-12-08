@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Podzial train/val --split_by
+  Podział train/val --split_by
 level: 2.13
 links:
 - CAT002: GP2WXQ6va74slXH3u360EI5bKW5xlyPSUzhNjvVKQmw=
@@ -14,6 +14,6 @@ references:
   type: file
 - path: ml/training/train.py
   type: file
-reviewed: kblbl_dUrnW57xFjdRpzkPO1oTKOq9dt-0VB2y7XSgI=
+reviewed: ueg64OoJVRj67MujoR1evNdix6sqfnNs4Vrn8hJUlhw=
 text: |
-  main.py train przyjmuje --split_by {row,node_seq,genome} (domyslnie row). row to dotychczasowy stratyfikowany podzial po wierszach (REQ009), dajacy identyczny zbior train i val jak wczesniej. node_seq i genome to podzialy grupowe: wszystkie wiersze z tym samym node_seq, albo z tego samego pliku CSV (kolumna source_file dodawana przez loader), trafiaja w calosci do train albo do val. Grupy sa losowane z seedem --seed i przenoszone do val, az val ma co najmniej --val_split wierszy; co najmniej jedna grupa zostaje w train. Mniej niz dwie grupy to blad.
+  main.py train przyjmuje --split_by {row,node_seq,genome} (domyślnie row). row to stratyfikowany podział po wierszach (REQ009). node_seq i genome to podziały grupowe: wszystkie wiersze z tym samym node_seq, albo z tego samego pliku CSV (kolumna source_file dodawana przez loader), trafiają w całości do train albo do val. Grupy są losowane z ziarnem --seed i przenoszone do val, aż val ma co najmniej --val_split wierszy; co najmniej jedna grupa zostaje w train. Mniej niż dwie grupy to błąd.
