@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: ml/analysis/error_analysis.py
   type: file
-reviewed: IlpiN9Id4TTZ7wy0f23wafN2wpX3Qk8ukO9dzSQsiDU=
+reviewed: J6LGT2Bx-3sxgq7etcAYWkK-ZC6zCOzwg6cz-QU2IAQ=
 text: |
-  ml/analysis/error_analysis.py czyta pliki *_predictions.csv (pliki lub katalogi) i liczy trafność modelu i baseline oraz różnicę w pp w podziale na typ etykiety (Known/Ambiguous/NotFound; dla dwóch ostatnich tylko liczebność), liczbę gałęzi, repeat_len (< 21 i >= 21, próg z --repeat_threshold), pokrycie (cov_tie oraz przedziały cov_ratio_max) i organizm. Junctiony wszystkich organizmów są łączone, więc wynik ogólny jest średnią ważoną n_junctions. Wynik trafia do --out_csv, a krótkie podsumowanie tekstowe do `<out_csv bez .csv>_summary.txt` i do logu.
+  ml/analysis/error_analysis.py czyta pliki *_predictions.csv (pliki lub katalogi) i liczy trafność modelu i baseline oraz różnicę w pp w podziale na typ etykiety (Known/Ambiguous/NotFound; dla dwóch ostatnich tylko liczebność), liczbę gałęzi, repeat_len (< 21 i >= 21, próg z --repeat_threshold), pokrycie (cov_tie oraz przedziały cov_ratio_max) i organizm. Junctiony wszystkich organizmów są łączone, a trafność jest liczona po junctionach z niepustą kolumną correct (n_evaluated), więc wynik ogólny jest średnią trafności per genom ważoną n_evaluated. Wynik trafia do --out_csv, a krótkie podsumowanie tekstowe do `<out_csv bez .csv>_summary.txt` i do logu.

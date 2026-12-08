@@ -207,7 +207,7 @@ Format CSV, etykiety, pary i podziały: [data.md](data.md).
 | `cov_ratio_max` | 0.00-0.50, 0.50-0.60, 0.60-0.75, 0.75-1.00 |
 | `organism` | genom źródłowy |
 
-- `overall` to trafność na puli junctionów, czyli średnia per genom ważona `n_junctions`.
+- `overall` to trafność na puli junctionów z niepustym `correct` (`n_evaluated`), czyli średnia per genom ważona `n_evaluated`.
 - Wyjście: tabela w `--out_csv` (domyślnie `error_analysis.csv` obok pierwszej ścieżki) i podsumowanie `<out_csv bez .csv>_summary.txt`.
 
 ## Model w repozytorium

@@ -14,11 +14,11 @@ and max-coverage baseline accuracy per:
 - ``organism``: value of the ``organism`` column.
 
 A null value in a dimension column gives the bucket ``missing``. Junctions
-of all files are pooled, so ``overall`` equals the mean of the per-genome
-``junction_accuracy`` weighted by the ``n_junctions`` of the evaluation
-JSON. Accuracies are computed on the junctions that have ``correct`` set
-(the ones counted in the evaluation JSON); the baseline is scored on the
-same junctions.
+of all files are pooled: accuracies are computed on the junctions that
+have ``correct`` set (``n_evaluated``, the ones counted in the evaluation
+JSON), so ``overall`` equals the mean of the per-genome
+``junction_accuracy`` weighted by each genome's ``n_evaluated``. The
+baseline is scored on the same junctions.
 
 Writes the table to ``--out_csv`` and a short text summary to
 ``<out_csv without .csv>_summary.txt`` (also logged). Command line:
@@ -37,8 +37,6 @@ logger = logging.getLogger(__name__)
 
 PREDICTIONS_GLOB = "*_predictions.csv"
 """File pattern searched in a directory argument."""
-
-LABEL_TYPES = ["Known", "Ambiguous", "NotFound"]
 
 COV_RATIO_BREAKS = [0.5, 0.6, 0.75]
 """Bin edges of ``cov_ratio_max``; a bin includes its lower edge."""
@@ -208,7 +206,7 @@ def format_summary(table: pl.DataFrame) -> str:
                 f"baseline={_pct(row['baseline_acc']):>7} delta={delta}"
             )
     lines.append(
-        "Accuracy is pooled over all junctions (weighted by n_junctions); "
+        "Accuracy is pooled over the evaluated junctions (weighted by n_evaluated); "
         "Ambiguous and NotFound junctions have no ground truth (evaluated=0)."
     )
     return "\n".join(lines)
