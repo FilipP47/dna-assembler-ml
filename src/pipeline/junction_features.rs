@@ -1,5 +1,5 @@
-//! Per-junction features shared by the training-data generator and, later,
-//! by branch resolvers that run during traversal.
+//! Per-junction features shared by the training-data generator and by the
+//! branch resolvers that run during traversal.
 //!
 //! Keeping one implementation means a model sees the same inputs at
 //! inference time as the rows it was trained on:
@@ -18,7 +18,7 @@ use crate::core::kmer::{KmerKey, NodeId, INDEX_TO_BASE};
 /// paths terminate.
 pub const REPEAT_LEN_CAP: usize = 300;
 
-/// One outgoing branch of a junction that passed the coverage filter.
+/// One outgoing branch of a branching node that passed the coverage filter.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Branch {
     /// Index of the branch's first base (0-3 for A/C/G/T); also its slot in
@@ -30,7 +30,7 @@ pub struct Branch {
     pub coverage: u32,
 }
 
-/// Outgoing branches of a junction after the coverage filter.
+/// Outgoing branches of a branching node after the coverage filter.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct CoveredBranches {
     /// Branches with coverage >= the threshold, in base order (A, C, G, T).
@@ -72,7 +72,7 @@ pub fn covered_branches(
 /// Walk along `first_edge` for up to `branch_len` steps, collecting the last
 /// base of each edge.
 ///
-/// The first base is the branch's own base (the junction's (k-1)-mer is not
+/// The first base is the branch's own base (the branching node's (k-1)-mer is not
 /// included). The walk stops early at a dead end or at the next node with
 /// `out_degree != 1`, so the sequence stays unambiguous.
 pub fn extract_branch_sequence(
@@ -132,15 +132,16 @@ impl CoverageSummary {
 /// Length (in backward steps / bases) of the repeat region preceding a junction.
 ///
 /// Walks backward from `node_id` along the unique incoming path, counting
-/// steps until it reaches an in-junction (a node with `in_degree >= 2`, where
-/// two genomic copies merge into the shared repeat) or a source. That merge
-/// point is where the unique upstream flanks diverge, so the returned count is
-/// how many bases of shared repeat sit between the junction and the first
-/// position that could distinguish which genomic copy the path came from.
+/// steps until it reaches a convergence point (a node with `in_degree >= 2`,
+/// where two genomic copies merge into the shared repeat) or a source. That
+/// convergence point is where the unique upstream sequences diverge, so the
+/// returned count is how many bases of shared repeat sit between the junction
+/// and the first position that could distinguish which genomic copy the path
+/// came from.
 ///
 /// A visited set guards against cycles, and the walk stops after
 /// `REPEAT_LEN_CAP` steps. A value below the context window means the
-/// disambiguating flank is captured (typical of `Known` labels); a value
+/// disambiguating sequence is captured (typical of `Known` labels); a value
 /// at/above it means the whole context is inside the repeat (typical of
 /// `Ambiguous`).
 pub fn upstream_repeat_len(graph: &DeBruijnGraph, node_id: &NodeId) -> usize {
@@ -156,7 +157,7 @@ pub fn upstream_repeat_len(graph: &DeBruijnGraph, node_id: &NodeId) -> usize {
             break;
         };
         if node.in_degree >= 2 || node.in_degree == 0 {
-            break; // merge point (flanks diverge) or source
+            break; // convergence point (upstream sequences diverge) or source
         }
         let Some(in_edge) = node.in_edges.iter().flatten().next() else {
             break;
@@ -298,10 +299,12 @@ mod tests {
 
     #[test]
     fn repeat_len_counts_steps_back_to_merge_point() {
-        // Two flanks merge into a 30 bp repeat, which then splits again.
+        // Two unique upstream sequences merge into a 30 bp repeat, which then
+        // branches again.
         let mut rng = StdRng::seed_from_u64(5);
         let repeat = random_seq(&mut rng, 30);
-        // Flanks end in different bases, so they merge exactly at the repeat.
+        // The upstream sequences end in different bases, so they merge exactly
+        // at the repeat.
         let (f1, f2) = (
             format!("{}A", random_seq(&mut rng, 39)),
             format!("{}C", random_seq(&mut rng, 39)),
@@ -318,8 +321,8 @@ mod tests {
         let merge = node_of(&format!("{f1}{}", &repeat[..K - 1]));
         assert_eq!(graph.nodes[&merge].in_degree, 2);
 
-        // The merge node holds the first k-1 repeat bases; each remaining
-        // repeat base is one step back from the split node.
+        // The convergence point holds the first k-1 repeat bases; each
+        // remaining repeat base is one step back from the branching node.
         assert_eq!(upstream_repeat_len(&graph, &split), 30 - (K - 1));
         assert_eq!(upstream_repeat_len(&graph, &merge), 0);
     }

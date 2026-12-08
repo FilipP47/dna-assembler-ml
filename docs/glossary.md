@@ -20,7 +20,7 @@ Pojęcia używane w kodzie, REQ i raportach, z odsyłaczem do źródła. Identyf
 | kontekst (context_seq) | Ostatnie do 100 nt kontigu przed junctionem, włącznie z węzłem junctionu. | REQ025 |
 | repeat_len | Liczba kroków wstecz od junctionu do węzła z in-degree ≥ 2 lub źródła (limit 300), czyli długość wspólnego powtórzenia przed junctionem. Nie jest wejściem modelu. | `junction_features.rs` (`upstream_repeat_len`), REQ008 |
 | reverse complement (RC) | Sekwencja drugiej nici DNA: komplementarna i czytana od końca. Graf nie łączy k-meru z jego RC (REQ023); etykietowanie szuka kontekstu także jako RC. | REQ003, REQ023 |
-| N50 | Długość kontigu, przy której kontigi co najmniej tej długości dają połowę sumy długości. | `src/core/contig.rs` |
+| N50 | Długość kontigu, przy której kontigi co najmniej tej długości dają połowę sumy długości; próg to `total_length / 2` z dzieleniem całkowitoliczbowym. | `src/core/contig.rs` |
 | NG50 | Jak N50, ale względem długości genomu referencyjnego. Kod liczy tylko N50; NG50 liczy QUAST. | [reports/single-organism.md](reports/single-organism.md) |
 
 ## Resolvery i ocena kontigów

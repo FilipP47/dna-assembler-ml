@@ -13,14 +13,17 @@
 //! (case-insensitive) is a zero column. Global average pooling also averages
 //! the padding, so the padding is part of the model's input.
 //!
-//! At a junction `ModelResolver` takes the same inputs the training-data
-//! generator writes for that junction (`TrainingDataConfig`): the last
-//! `context_len` (100) bases of the contig, and the branches that pass the
-//! coverage filter with their first `branch_len` bases. It scores all
-//! candidates in one batch and follows the argmax (first base on a tie).
-//! With fewer than two candidates it cuts, like the other resolvers. With a
-//! minimum margin (`with_min_margin`) it also cuts when the best score leads
-//! the second best by less than that margin.
+//! At a branching node that is a junction (REQ024: at least two branches
+//! pass the coverage filter), `ModelResolver` takes the same inputs the
+//! training-data generator writes for that junction (`TrainingDataConfig`):
+//! the last `context_len` (100) bases of the contig, and the branches that
+//! pass the coverage filter with their first `branch_len` bases. It scores
+//! all candidates in one batch and follows the argmax (first base on a tie,
+//! in order A, C, G, T). With fewer than two candidates it cuts, like the
+//! other resolvers. With a minimum margin (`with_min_margin`) it also cuts
+//! when the best score leads the second best by less than that margin; a
+//! tie has margin 0, so it is followed at a margin of 0 and cut at any
+//! positive margin (REQ054).
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -181,8 +184,9 @@ fn margin(scores: &[f32]) -> Option<f32> {
     (scores.len() >= 2).then_some(first - second)
 }
 
-/// Index to follow: the argmax, or `None` when its margin is below
-/// `min_margin`. A `min_margin` of 0 never cuts.
+/// Index to follow: the argmax (first index on a tie), or `None` when its
+/// margin is below `min_margin`. A `min_margin` of 0 never cuts, so a tie is
+/// followed; any positive `min_margin` cuts a tie (margin 0).
 fn pick(scores: &[f32], min_margin: f32) -> Option<usize> {
     match margin(scores) {
         Some(m) if m < min_margin => None,
@@ -211,14 +215,15 @@ fn maxcov_choice(branches: &[Branch]) -> Option<usize> {
 
 /// Counters of a traversal with `ModelResolver`.
 ///
-/// A junction with in-degree >= 2 is reached once per incoming path, so it
-/// can be decided more than once; `decided` counts decisions, `junctions`
-/// distinct nodes.
+/// A branching node with in-degree >= 2 is reached once per incoming path,
+/// so it can be decided more than once; `decided` counts decisions,
+/// `junctions` distinct nodes.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ModelStats {
     /// Decisions at junctions with at least two candidates.
     pub decided: usize,
-    /// Distinct junction nodes among `decided`.
+    /// Distinct junctions (nodes with at least two candidates) among
+    /// `decided`.
     pub junctions: usize,
     /// Calls with fewer than two candidates after the coverage filter (cut).
     pub too_few_candidates: usize,

@@ -1,10 +1,13 @@
-//! Branch resolvers: decide at a junction whether the current contig
+//! Branch resolvers: decide at a branching node whether the current contig
 //! continues along one outgoing branch or is cut.
 //!
-//! The traversal calls `BranchResolver::choose` at every node with
-//! `out_degree >= 2`, after the junction analyzer. Returning `Some(base_idx)`
-//! continues the contig along `out_edges[base_idx]`; the junction still goes
-//! to the split queue, so the other branches become contigs of their own.
+//! The traversal calls `BranchResolver::choose` at every branching node
+//! (`out_degree >= 2`) a walk reaches, except nodes flagged
+//! `unknown_successor`, which always cut (REQ050); it is called after the
+//! analyzer (when present). Returning `Some(base_idx)` continues the contig
+//! along `out_edges[base_idx]`; the branching node still goes to the
+//! branching-node queue (REQ046), so the other branches become contigs of
+//! their own.
 //! Returning `None` cuts the contig, as the classic assembler does.
 //!
 //! Resolvers only consider branches that pass the same coverage filter as
@@ -18,7 +21,7 @@ use super::training_data::{find_ground_truth, GroundTruth, TrainingDataConfig};
 use crate::core::graph::DeBruijnGraph;
 use crate::core::kmer::{NodeId, INDEX_TO_BASE};
 
-/// Strategy interface for choosing a branch at a junction.
+/// Strategy interface for choosing a branch at a branching node.
 pub trait BranchResolver {
     /// Short name for logs and CLI output.
     fn name(&self) -> &'static str;
@@ -27,9 +30,9 @@ pub trait BranchResolver {
     ///
     /// # Arguments
     /// - `graph` - the graph being traversed
-    /// - `node_id` - the junction node (out_degree >= 2)
-    /// - `context` - the contig assembled so far; it ends with the junction's
-    ///   (k-1)-mer
+    /// - `node_id` - the branching node (out_degree >= 2)
+    /// - `context` - the contig assembled so far; it ends with the branching
+    ///   node's (k-1)-mer
     ///
     /// # Returns
     /// `Some(base_idx)` (0-3 for A/C/G/T, an index into the node's
@@ -125,7 +128,7 @@ pub struct OracleResolver {
 }
 
 impl OracleResolver {
-    /// Label junctions against `reference` with the coverage filter and
+    /// Label branching nodes against `reference` with the coverage filter and
     /// context window of the training-data configuration `cfg`.
     pub fn new(reference: String, cfg: &TrainingDataConfig) -> Self {
         Self {
@@ -267,12 +270,13 @@ mod tests {
     }
 
     /// Genome with a 30 bp repeat in two copies; each copy is preceded by
-    /// its own flank and followed by its own tail (A after copy 1, C after
-    /// copy 2). Returns the genome and the two copies with their flank and tail.
+    /// its own unique upstream sequence and followed by its own tail (A after
+    /// copy 1, C after copy 2). Returns the genome and the two copies with
+    /// their upstream sequence and tail.
     ///
     /// The genome starts with `start` (5 bases) and the repeat with
     /// `repeat_first`; these fix whether the genome's source node sorts
-    /// before or after the repeat's merge node.
+    /// before or after the repeat's convergence point.
     fn two_copy_genome(start: &str, repeat_first: char) -> (String, [String; 2]) {
         let mut rng = StdRng::seed_from_u64(9);
         let repeat = format!("{repeat_first}{}", random_seq(&mut rng, 29));
@@ -323,9 +327,10 @@ mod tests {
 
     #[test]
     fn oracle_joins_a_repeat_when_the_merge_node_sorts_first() {
-        // The repeat's merge node sorts before the genome's source. Pass 1
-        // must still enter the repeat from the flank, not start at the merge
-        // node with a context made of the repeat alone.
+        // The repeat's convergence point sorts before the genome's source.
+        // Pass 1 must still enter the repeat from its unique upstream
+        // sequence, not start at the convergence point with a context made
+        // of the repeat alone.
         let (genome, _) = two_copy_genome("TTTTT", 'A');
         let merge = NodeId::encode(&genome.as_bytes()[200..200 + K - 1]);
         let source = NodeId::encode(&genome.as_bytes()[..K - 1]);
