@@ -28,7 +28,7 @@ Flagi i wartości domyślne:
 | `-i, --input` | assemble | wymagana | plik z odczytami |
 | `-k, --kmer-length` | assemble, pipeline | 31 | długość k-meru (eksperymenty: 21, REQ001); `--k`: ukryty alias `--kmer-length` |
 | `--results-dir` | assemble, pipeline | `results` | katalog wyników |
-| `--analyze` | assemble, pipeline | wyłączona | zapisuje cechy junctionów do `<results-dir>/junctions.csv` |
+| `--analyze` | assemble, pipeline | wyłączona | zapisuje cechy każdego rozgałęzienia, w którym wołany jest analizator (także tych, które nie są junctionami w sensie REQ024), do `<results-dir>/junctions.csv` |
 | `--save-reads` | pipeline | wyłączona | zapisuje odczyty do `<results-dir>/reads.fasta` |
 | `--gen-train-data` | pipeline | wyłączona | generuje CSV treningowy |
 | `--train-data-dir` | pipeline | `data/training` | katalog CSV, wymaga `--gen-train-data` |

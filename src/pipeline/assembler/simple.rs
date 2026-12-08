@@ -14,8 +14,9 @@ use crate::core::graph::DeBruijnGraph;
 use crate::pipeline::analysis::JunctionAnalyzer;
 use crate::pipeline::resolver::BranchResolver;
 
-/// A greedy assembler; at every junction (out-degree > 1) a `BranchResolver`
-/// decides whether the contig continues along one branch or is cut.
+/// Assembler over `DeBruijnGraph::traverse`; at every branching node
+/// (out-degree >= 2) a `BranchResolver` decides whether the contig continues
+/// along one branch or is cut.
 pub struct SimpleAssembler;
 
 impl Assembler for SimpleAssembler {
@@ -41,7 +42,7 @@ impl Assembler for SimpleAssembler {
 
 impl SimpleAssembler {
     /// Assemble contigs, write them to `output_dir/contigs.fasta`, and optionally
-    /// export junction data to `output_dir/junctions.csv`.
+    /// export the analyzer's records to `output_dir/junctions.csv`.
     pub fn run(
         &self,
         graph: &DeBruijnGraph,

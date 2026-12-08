@@ -11,10 +11,13 @@
 //! The PRNG seed is fixed by `SimulatorConfig::seed`, making every run
 //! with the same parameters fully reproducible.
 //!
-//! ## Assumptions (Stage 1 - no error model)
-//! - Reads are exact substrings of the reference (zero sequencing errors).
-//! - Read length is constant (variable-length support deferred to Stage 2).
-//! - Only the forward strand is sampled (reverse-complement deferred).
+//! ## Assumptions (REQ023)
+//! - Reads are exact substrings of the reference (no sequencing errors).
+//! - Every read has the same length, `read_length`.
+//! - Only the forward strand is sampled.
+//! - Start positions are uniform on [0, genome_len - read_length].
+//! - `num_reads = ceil(genome_len x coverage / read_length)`.
+//! - A genome shorter than `read_length` is an error.
 
 use anyhow::{bail, Result};
 use rand::{rngs::StdRng, Rng, SeedableRng};
@@ -22,7 +25,7 @@ use rand::{rngs::StdRng, Rng, SeedableRng};
 use super::traits::ReadSimulator;
 use crate::{infra::config::SimulatorConfig, infra::io::DnaRead};
 
-/// Reads simulator that samples uniformly random positions from a reference genome.
+/// Read simulator that samples uniformly random positions from a reference genome.
 pub struct RandomReadSimulator {
     read_length: usize,
     coverage: usize,

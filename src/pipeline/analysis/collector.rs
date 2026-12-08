@@ -1,5 +1,5 @@
 //! `MlDataCollector`: a `JunctionAnalyzer` that keeps one
-//! `JunctionFeatures` record per junction and exports them to CSV
+//! `JunctionFeatures` record per analyzed branching node and exports them to CSV
 //! (`junctions.csv` with `--analyze`).
 
 use anyhow::Result;
@@ -28,7 +28,7 @@ impl MlDataCollector {
         }
     }
 
-    /// Return all collected junction feature records.
+    /// Return all collected feature records.
     pub fn records(&self) -> &[JunctionFeatures] {
         &self.records
     }

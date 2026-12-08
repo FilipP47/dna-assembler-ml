@@ -8,16 +8,16 @@
 /// Feature-flag set controlling what the junction analyzer records.
 #[derive(Debug, Clone)]
 pub struct AnalysisOptions {
-    /// Per-branch edge coverage at the junction.
+    /// Per-branch edge coverage at the branching node.
     pub coverage: bool,
 
-    /// (k-1)-nucleotide sequence context before and after the junction.
+    /// (k-1)-nucleotide sequence context before and after the branching node.
     pub sequence_context: bool,
 
-    /// Number of reads that pass through the junction node.
+    /// Number of reads that pass through the branching node.
     pub read_count: bool,
 
-    /// Local subgraph around the junction (up to `local_graph_depth` hops).
+    /// Local subgraph around the branching node (up to `local_graph_depth` hops).
     pub local_graph: bool,
 
     /// How many hops to explore when `local_graph` is true.

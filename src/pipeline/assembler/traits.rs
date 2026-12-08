@@ -10,7 +10,8 @@ use anyhow::Result;
 pub trait Assembler {
     /// Traverse `graph` and return the assembled contigs.
     ///
-    /// `analyzer` receives a callback at every junction if `Some`;
+    /// `analyzer` receives a callback at every branching node (except those
+    /// flagged `unknown_successor`) if `Some`;
     /// `resolver` then decides whether the contig continues or is cut.
     fn assemble(
         &self,

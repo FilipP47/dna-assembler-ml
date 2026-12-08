@@ -1,8 +1,11 @@
 //! Training-data generator: writes a CSV during graph traversal.
 //!
-//! For every junction the assembler encounters, one row is emitted containing:
-//!   - Context (the last `context_len` nucleotides of the contig before the junction)
-//!   - Sequences and coverages of all outgoing branches
+//! The assembler calls the generator at every branching node it reaches. A
+//! row is written only for junctions (REQ024): branching nodes with at least
+//! two branches of coverage >= `min_branch_coverage`. Each row contains:
+//!   - Context (the last `context_len` nucleotides of the contig, ending with
+//!     the junction's (k-1)-mer)
+//!   - Sequences and coverages of the branches that pass the coverage filter
 //!   - Ground truth (the correct branch according to the reference genome)
 //!   - Aggregate coverage statistics (cov_ratio, total_reads)
 
@@ -55,7 +58,8 @@ pub struct TrainingDataGenerator {
 /// Counters accumulated while generating training data.
 #[derive(Debug, Default)]
 pub struct GeneratorStats {
-    /// Calls to `analyze`, including junctions dropped by the coverage filter.
+    /// Calls to `analyze`, including branching nodes dropped by the coverage
+    /// filter; also the source of `junction_id` (so ids may have gaps).
     pub total_junctions: usize,
     /// Written rows labeled `Known`.
     pub labeled: usize,
@@ -63,7 +67,8 @@ pub struct GeneratorStats {
     pub ambiguous: usize,
     /// Written rows labeled `NotFound`.
     pub not_found: usize,
-    /// Branches below `min_branch_coverage`, summed over all junctions.
+    /// Branches below `min_branch_coverage`, summed over all analyzed
+    /// branching nodes.
     pub skipped_low_cov: usize,
 }
 
@@ -132,16 +137,17 @@ impl TrainingDataGenerator {
     }
 
     #[allow(clippy::too_many_arguments)]
-    /// Record one junction encountered during traversal and write its CSV row.
+    /// Record one branching node reached during traversal and write its CSV
+    /// row when it is a junction (REQ024).
     ///
     /// # Arguments
     /// - `graph` - the de Bruijn graph (for branch-sequence extraction)
-    /// - `node_id` - junction node identifier
+    /// - `node_id` - branching node identifier
     /// - `context_seq` - contig sequence assembled so far
     /// - `contig_id` - index of the current contig
-    /// - `depth` - number of edges traversed in this contig before the junction
-    /// - `out_degree` - number of outgoing edges at the junction
-    /// - `in_degree` - number of incoming edges at the junction
+    /// - `depth` - number of edges traversed in this contig before the node
+    /// - `out_degree` - number of outgoing edges at the node
+    /// - `in_degree` - number of incoming edges at the node
     pub fn record_junction(
         &mut self,
         graph: &DeBruijnGraph,

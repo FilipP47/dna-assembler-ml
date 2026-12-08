@@ -8,10 +8,12 @@
 //!   2. For each occurrence, read the nucleotide immediately following it.
 //!   3. Also search the reverse complement of `context_seq` (captures the
 //!      complementary strand).
-//!   4. If every occurrence leads to the same branch -> `Known`.
-//!   5. If occurrences lead to different branches -> `Ambiguous`
+//!   4. Skip occurrences followed by a base that is not one of the available
+//!      branches (or by the end of the reference) (REQ003).
+//!   5. If every remaining occurrence leads to the same branch -> `Known`.
+//!   6. If they lead to different branches -> `Ambiguous`
 //!      (context too short or a repeat region).
-//!   6. If the context is not found -> `NotFound`.
+//!   7. If the context is not found, or no occurrence remains -> `NotFound`.
 
 /// The ground-truth label for one junction.
 #[derive(Debug, Clone, PartialEq)]
@@ -59,7 +61,8 @@ impl GroundTruth {
 /// Both the forward strand and the reverse complement of `context_seq` are searched
 /// so that junctions covered only by the complementary strand are still labeled.
 ///
-/// `available_branches` - ASCII bytes (A/C/G/T) of existing outgoing edges at the junction.
+/// `available_branches` - ASCII bytes (A/C/G/T) of the outgoing branches that
+/// passed the coverage filter at the junction.
 pub fn find_ground_truth(
     context_seq: &str,
     reference: &str,

@@ -1,6 +1,7 @@
-//! `JunctionAnalyzer` - strategy interface for collecting junction data.
+//! `JunctionAnalyzer` - strategy interface for collecting branching-node data.
 //!
-//! The assembler calls `analyze` every time it reaches a branching node.
+//! The assembler calls `analyze` every time it reaches a branching node
+//! (except nodes flagged `unknown_successor`).
 //! Implementations decide what to record and how to store it.
 //! `NoOpAnalyzer` is a do-nothing implementation with zero overhead; the CLI
 //! itself passes no analyzer (`None`) when analysis is off.
@@ -10,7 +11,7 @@ use crate::core::graph::DeBruijnGraph;
 use anyhow::Result;
 use std::path::Path;
 
-/// Strategy interface for junction analysis.
+/// Strategy interface for branching-node analysis.
 pub trait JunctionAnalyzer {
     /// Called by the assembler each time it reaches a branching node.
     ///
@@ -22,7 +23,10 @@ pub trait JunctionAnalyzer {
     /// Write all collected features to `path` (e.g. CSV).
     fn export(&self, path: &Path) -> Result<()>;
 
-    /// Number of junctions recorded so far.
+    /// Number of records collected so far: one per `analyze` call, i.e. per
+    /// analyzed branching node (`MlDataCollector` stores each; the
+    /// training-data generator also counts nodes dropped by the coverage
+    /// filter). The assembler writes `junctions.csv` only when it is > 0.
     fn junction_count(&self) -> usize;
 }
 
