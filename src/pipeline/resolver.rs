@@ -259,8 +259,7 @@ mod tests {
 
     #[test]
     fn maxcov_ignores_branches_below_min_coverage() {
-        // Coverage 3 vs 1: after the filter only one branch is left, so the
-        // node is not a junction for the resolver and the contig is cut.
+        // Coverage 3 vs 1: one branch passes the filter, so the node is no junction and the contig is cut.
         let (graph, [prefix, ..]) = split_graph(4, 3, 1);
         let mut resolver = MaxCoverageResolver::new(&TrainingDataConfig::default());
         assert_eq!(
@@ -327,10 +326,7 @@ mod tests {
 
     #[test]
     fn oracle_joins_a_repeat_when_the_merge_node_sorts_first() {
-        // The repeat's convergence point sorts before the genome's source.
-        // Pass 1 must still enter the repeat from its unique upstream
-        // sequence, not start at the convergence point with a context made
-        // of the repeat alone.
+        // The repeat's convergence point sorts first; pass 1 must still enter the repeat from its unique upstream sequence.
         let (genome, _) = two_copy_genome("TTTTT", 'A');
         let merge = NodeId::encode(&genome.as_bytes()[200..200 + K - 1]);
         let source = NodeId::encode(&genome.as_bytes()[..K - 1]);
@@ -343,8 +339,7 @@ mod tests {
         let (genome, _) = two_copy_genome("AAAAA", 'T');
         let graph = tiled_graph(&genome);
         let mut oracle = OracleResolver::new(genome.clone(), &TrainingDataConfig::default());
-        // Copy 1 occupies genome[0..430], copy 2 genome[430..860]; the repeat
-        // is the 30 bases before each tail.
+        // Copy 1 is genome[0..430], copy 2 genome[430..860]; the repeat is the 30 bases before each tail.
         let ctx1 = &genome[100..230];
         let ctx2 = &genome[530..660];
         let split = node_of(ctx1);
@@ -359,8 +354,7 @@ mod tests {
         let (genome, _) = two_copy_genome("AAAAA", 'T');
         let graph = tiled_graph(&genome);
         let mut oracle = OracleResolver::new(genome.clone(), &TrainingDataConfig::default());
-        // Context made of the repeat only: both copies match, the label is
-        // Ambiguous, so the oracle cuts.
+        // A context of repeat bases only matches both copies: Ambiguous, so the oracle cuts.
         let repeat = &genome[200..230];
         let split = node_of(repeat);
         assert_eq!(graph.nodes[&split].out_degree, 2);

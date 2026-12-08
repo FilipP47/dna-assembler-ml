@@ -299,12 +299,10 @@ mod tests {
 
     #[test]
     fn repeat_len_counts_steps_back_to_merge_point() {
-        // Two unique upstream sequences merge into a 30 bp repeat, which then
-        // branches again.
+        // Two unique upstream sequences merge into a 30 bp repeat, which then branches again.
         let mut rng = StdRng::seed_from_u64(5);
         let repeat = random_seq(&mut rng, 30);
-        // The upstream sequences end in different bases, so they merge exactly
-        // at the repeat.
+        // The upstream sequences end in different bases, so they merge exactly at the repeat.
         let (f1, f2) = (
             format!("{}A", random_seq(&mut rng, 39)),
             format!("{}C", random_seq(&mut rng, 39)),
@@ -321,8 +319,7 @@ mod tests {
         let merge = node_of(&format!("{f1}{}", &repeat[..K - 1]));
         assert_eq!(graph.nodes[&merge].in_degree, 2);
 
-        // The convergence point holds the first k-1 repeat bases; each
-        // remaining repeat base is one step back from the branching node.
+        // The convergence point holds the first k-1 repeat bases; each further repeat base is one step back.
         assert_eq!(upstream_repeat_len(&graph, &split), 30 - (K - 1));
         assert_eq!(upstream_repeat_len(&graph, &merge), 0);
     }

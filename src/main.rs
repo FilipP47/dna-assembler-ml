@@ -193,7 +193,7 @@ enum Commands {
         input: PathBuf,
 
         /// k-mer length (nodes are (k-1)-mers)
-        // `--k` is a hidden alias kept for older commands and scripts.
+        // `--k` is a hidden alias, so scripts that use it keep working.
         #[arg(short = 'k', long = "kmer-length", alias = "k", default_value = "31")]
         k: usize,
 
@@ -231,7 +231,7 @@ enum Commands {
         sim: SimArgs,
 
         /// k-mer length (nodes are (k-1)-mers)
-        // `--k` is a hidden alias kept for older commands and scripts.
+        // `--k` is a hidden alias, so scripts that use it keep working.
         #[arg(short = 'k', long = "kmer-length", alias = "k", default_value = "31")]
         k: usize,
 
@@ -296,8 +296,7 @@ fn main() -> Result<()> {
             if analyze {
                 builder = builder.analysis(AnalysisOptions::all());
             }
-            // Only the oracle reads the reference; load it before the reads so
-            // a missing --reference fails fast.
+            // Only the oracle reads the reference; load it before the reads so a missing --reference fails fast.
             let reference = match (resolver, reference) {
                 (ResolverArg::Oracle, Some(path)) => Some(load_reference_string(&path)?),
                 _ => None,

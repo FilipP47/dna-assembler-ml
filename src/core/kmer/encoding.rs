@@ -212,7 +212,7 @@ mod tests {
     #[test]
     fn base_indices() {
         let k = DnaKey::encode(b"ACGT");
-        assert_eq!(k.first_base_idx(), base_to_index(b'A')); // 0
-        assert_eq!(k.last_base_idx(), base_to_index(b'T')); // 3
+        assert_eq!(k.first_base_idx(), base_to_index(b'A'));
+        assert_eq!(k.last_base_idx(), base_to_index(b'T'));
     }
 }

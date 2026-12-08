@@ -125,8 +125,7 @@ impl DeBruijnGraph {
             }
         }
 
-        // Applied after all reads, so a node created by a later read is
-        // flagged too; a (k-1)-mer that is not a node gets no entry.
+        // Applied after all reads, so nodes of later reads are flagged too; a (k-1)-mer that is no node gets no entry.
         for id in &unknown_successor {
             if let Some(node) = graph.nodes.get_mut(id) {
                 node.unknown_successor = true;
@@ -219,18 +218,13 @@ impl DeBruijnGraph {
             resolver,
         };
 
-        // Pass 1a: sources (in_degree == 0), then the branches after every
-        // branching node they reach. A branching node with in_degree == 1 is
-        // never a start; its branches come from the branching-node queue.
+        // Pass 1a: sources, then the branches after each branching node they reach; in_degree 1 nodes never start.
         for node_id in self.sorted_nodes(|n| n.in_degree == 0) {
             self.extract_from_node(&node_id, &mut st)?;
         }
         self.drain_splits(&mut st)?;
 
-        // Pass 1b: convergence points (in_degree >= 2) whose outgoing edges no
-        // walk has taken yet, e.g. a repeat reachable only through itself.
-        // Starting them after 1a means a contig that enters a repeat at its
-        // start has the unique sequence before the repeat in its context.
+        // Pass 1b: unwalked convergence points, after 1a so a contig entering a repeat keeps the unique sequence before it.
         for node_id in self.sorted_nodes(|n| n.in_degree >= 2) {
             self.extract_from_node(&node_id, &mut st)?;
             self.drain_splits(&mut st)?;
@@ -362,9 +356,7 @@ impl DeBruijnGraph {
                 )
             };
 
-            // A read continues this node with a base outside ACGT: the true
-            // next base is unknown, so cut. Queue the node so its known
-            // branches start from it, not mid-path in pass 2.
+            // A read continues this node with a non-ACGT base: cut, and queue the node so its known branches start here.
             if unknown {
                 st.splits.push_back(to_node_id);
                 break;
@@ -397,8 +389,7 @@ impl DeBruijnGraph {
                         .choose(self, &to_node_id, &sequence)?
                         .and_then(|i| self.nodes.get(&to_node_id)?.out_edges.get(i)?.clone());
                     match chosen {
-                        // An already visited choice ends the contig at the
-                        // cycle guard above.
+                        // An already visited choice ends the contig at the cycle guard above.
                         Some(key) => current_edge = key,
                         None => break,
                     }
@@ -470,8 +461,7 @@ mod tests {
         let reads = tiled_reads(&genome_with_repeats());
         let first = assemble(&reads);
         assert!(first.len() > 1, "expected several contigs, got {first:?}");
-        // Each build gets a fresh HashMap RandomState, so a traversal that
-        // follows map order would differ between builds.
+        // Each build gets a fresh HashMap RandomState, so a traversal in map order would differ between builds.
         for _ in 0..10 {
             assert_eq!(assemble(&reads), first);
         }
@@ -553,8 +543,7 @@ mod tests {
                 let mut seen: HashSet<KmerKey> = HashSet::new();
                 for c in &contigs {
                     for kmer in c.sequence.as_bytes().windows(K) {
-                        // A branch taken by the resolver must not be walked
-                        // again from the branching-node queue.
+                        // A branch taken by the resolver must not be walked again from the branching-node queue.
                         assert!(
                             seen.insert(KmerKey::encode(kmer)),
                             "{}: edge {} taken twice",
@@ -570,8 +559,7 @@ mod tests {
                 joined[i] |= contigs.len() < cut_count;
             }
         }
-        // Otherwise the check above would not cover a taken branch: cut
-        // never joins, every other resolver (model included) does.
+        // Cut never joins and every other resolver does, so the check above covers taken branches.
         assert!(!joined[0]);
         assert!(joined[1..].iter().all(|&j| j), "{joined:?}");
     }
@@ -600,10 +588,7 @@ mod tests {
 
     #[test]
     fn contig_does_not_cross_a_base_outside_acgt() {
-        // Two copies of a 40 bp repeat. In copy 2 the repeat is followed by
-        // N, so the k-mer after the repeat is skipped and the repeat's last
-        // node keeps only copy 1's continuation. Copy 2's source sorts first,
-        // so its contig reaches the repeat before copy 1's.
+        // Two copies of a 40 bp repeat; N after copy 2 leaves the repeat's last node with copy 1's continuation, and copy 2's source sorts first.
         let mut rng = StdRng::seed_from_u64(11);
         let repeat = random_seq(&mut rng, 40);
         let copy1 = format!(

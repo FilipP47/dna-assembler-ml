@@ -210,10 +210,7 @@ mod tests {
 
     #[test]
     fn ground_truth_via_reverse_complement_strand() {
-        // Forward reference: 5'-ATCG-3'
-        // Reverse complement: 5'-CGAT-3'
-        // Searching for context "GA": not present on forward strand, but on the RC
-        // strand 5'-C[GA]T-3' the next base is 'T'.
+        // Forward ATCG, reverse complement CGAT: context "GA" occurs only on the RC strand, followed by 'T'.
         let reference = "ATCG";
         let context = "GA";
         let branches = b"TC";
