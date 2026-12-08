@@ -7,7 +7,8 @@
 //! Using `[Option<KmerKey>; 4]` instead of a `HashSet` gives:
 //!   - zero heap allocation for the adjacency lists
 //!   - O(1) lookup and insertion by base index
-//!   - the entire node fits in a single cache line for small k
+//!   - a fixed node size independent of k (200 bytes: eight 24-byte
+//!     `Option<KmerKey>` slots, two degree counters and a flag)
 
 use crate::core::kmer::KmerKey;
 
@@ -24,7 +25,7 @@ pub struct DeBruijnNode {
     pub in_edges: [Option<KmerKey>; 4],
 
     /// Cached count of non-None slots in `out_edges`.
-    /// Avoids iterating the array every time we test for junctions.
+    /// Avoids iterating the array every time we test for branching nodes.
     pub out_degree: u8,
 
     /// Cached count of non-None slots in `in_edges`.
@@ -73,7 +74,8 @@ impl DeBruijnNode {
         }
     }
 
-    /// Returns `true` if this node has more than one outgoing edge (contig split point).
+    /// Returns `true` if this node is a branching node (more than one
+    /// outgoing edge).
     #[inline]
     pub fn is_junction(&self) -> bool {
         self.out_degree > 1

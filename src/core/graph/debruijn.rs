@@ -1,4 +1,4 @@
-//! De Bruijn graph construction from reads and greedy Eulerian traversal.
+//! De Bruijn graph construction from reads and traversal into contigs.
 //!
 //! ## Building
 //! For every read, slide a window of width k and insert each k-mer
@@ -8,29 +8,36 @@
 //!   - Seen k-mer -> increment coverage on the existing edge (no duplicates).
 //!
 //! ## Traversal
-//! Greedy contig extraction:
-//!   Pass 1 - Start from every source (`in_degree == 0`), then drain the
-//!             split queue, then start from every convergence point
-//!             (`in_degree >= 2`) not yet walked through, draining the queue
-//!             after each. A repeat is thus entered from its flank whenever
-//!             some walk reaches it, and only started at its merge node
-//!             (context = repeat alone) when nothing does. For each
-//!             unvisited outgoing edge, walk forward appending the last base
-//!             of each k-mer until:
-//!               - dead end   (out_degree == 0) -> end of contig
-//!               - junction   (out_degree  > 1) -> ask the branch resolver;
-//!                 continue along the chosen branch or cut contig here
-//!               - cycle      (edge already visited)
-//!               - unknown    (node flagged `unknown_successor`) -> always
-//!                 cut, without the analyzer or resolver
-//!   Splits - Every junction a contig reaches goes into a FIFO queue.
-//!             After pass 1 every queued junction starts one contig per
-//!             unvisited outgoing edge (in base order A, C, G, T), so each
-//!             branch is walked from its first edge; a branch already taken
-//!             by the resolver is visited and skipped. Junctions reached
-//!             while draining the queue are appended to it.
-//!   Pass 2 - Pick up any edges still unvisited (pure cycles); junctions
-//!             cut there are drained the same way.
+//! Every edge ends up in exactly one contig. Contigs start from these
+//! nodes, in this order:
+//!
+//! 1. Pass 1a: every source (`in_degree == 0`), then the branching-node
+//!    queue is drained.
+//! 2. Pass 1b: every convergence point (`in_degree >= 2`) with an unvisited
+//!    outgoing edge, draining the queue after each. A contig that enters a
+//!    repeat at its start therefore has the unique sequence before the
+//!    repeat in its context; a contig starts inside a repeat only when no
+//!    walk reaches it.
+//! 3. Pass 2: any edges still unvisited (pure cycles), draining the queue
+//!    after each contig.
+//!
+//! From a start node one contig is walked along each unvisited outgoing
+//! edge, appending the last base of each k-mer, until one of:
+//!
+//! - dead end (`out_degree == 0`): end of the contig;
+//! - branching node (`out_degree >= 2`): the analyzer (if any) and then the
+//!   branch resolver are called; the contig continues along the chosen
+//!   branch or is cut here;
+//! - visited edge: end of the contig (cycle guard);
+//! - node flagged `unknown_successor`: always cut, without the analyzer or
+//!   resolver.
+//!
+//! Branching-node queue: every branching node and every `unknown_successor`
+//! node a contig reaches is appended to a FIFO queue. Draining the queue
+//! starts one contig per unvisited outgoing edge of each queued node (in
+//! base order A, C, G, T), so each branch is walked from its first edge; a
+//! branch already taken by the resolver is visited and skipped. Nodes
+//! reached while draining are appended to the same queue.
 //!
 //! Within each group, start points are visited sorted by key, not in
 //! `HashMap` order, so the same reads always give the same contigs in the
@@ -57,8 +64,9 @@ struct TraversalState<'a> {
     resolver: &'a mut dyn BranchResolver,
 }
 
-/// The de Bruijn graph: a directed multigraph where nodes are (k-1)-mers
-/// and edges are k-mers, weighted by sequencing coverage.
+/// The de Bruijn graph: a directed graph (self-loops possible; no parallel
+/// edges, since a k-mer is determined by its two (k-1)-mers) where nodes are
+/// (k-1)-mers and edges are k-mers, weighted by sequencing coverage.
 pub struct DeBruijnGraph {
     /// All nodes indexed by their (k-1)-mer NodeId.
     pub nodes: HashMap<NodeId, DeBruijnNode>,
@@ -164,8 +172,8 @@ impl DeBruijnGraph {
         self.edges.len()
     }
 
-    /// Number of nodes with out-degree > 1 (branching points). Unlike the
-    /// junctions written to the training CSV, no branch-coverage filter is
+    /// Number of branching nodes (out-degree >= 2). Unlike the junctions
+    /// written to the training CSV (REQ024), no branch-coverage filter is
     /// applied here.
     pub fn junction_count(&self) -> usize {
         self.nodes.values().filter(|n| n.is_junction()).count()
@@ -180,12 +188,16 @@ impl DeBruijnGraph {
         println!("  Junctions    = {}", self.junction_count());
     }
 
-    /// Extract all contigs via greedy Eulerian traversal.
+    /// Extract all contigs; every edge ends up in exactly one contig (see
+    /// the module documentation for the order of start nodes).
     ///
-    /// `analyzer` is called at every junction when `Some`; pass `None` to skip
-    /// analysis entirely (no overhead). `resolver` then decides whether the
-    /// contig continues along one branch or is cut; `CutResolver` gives the
-    /// classic cut-at-every-junction assembly.
+    /// When `Some`, `analyzer` is called each time a walk arrives at a
+    /// branching node (out-degree >= 2) not flagged `unknown_successor`; a
+    /// node reached by several walks is analyzed once per arrival, and a
+    /// start node is not analyzed at the start. Pass `None` to skip analysis
+    /// entirely (no overhead). `resolver` then decides whether the contig
+    /// continues along one branch or is cut; `CutResolver` cuts at every
+    /// branching node.
     ///
     /// # Errors
     /// Returns the first error reported by `resolver`.
@@ -203,8 +215,8 @@ impl DeBruijnGraph {
         };
 
         // Pass 1a: sources (in_degree == 0), then the branches after every
-        // junction they reach. A split node with in_degree == 1 is never a
-        // start; its branches come from the split queue.
+        // branching node they reach. A branching node with in_degree == 1 is
+        // never a start; its branches come from the branching-node queue.
         for node_id in self.sorted_nodes(|n| n.in_degree == 0) {
             self.extract_from_node(&node_id, &mut st)?;
         }
@@ -212,8 +224,8 @@ impl DeBruijnGraph {
 
         // Pass 1b: convergence points (in_degree >= 2) whose outgoing edges no
         // walk has taken yet, e.g. a repeat reachable only through itself.
-        // Starting them after 1a means a repeat reached from a flank is
-        // walked with that flank in its context.
+        // Starting them after 1a means a contig that enters a repeat at its
+        // start has the unique sequence before the repeat in its context.
         for node_id in self.sorted_nodes(|n| n.in_degree >= 2) {
             self.extract_from_node(&node_id, &mut st)?;
             self.drain_splits(&mut st)?;
@@ -269,8 +281,8 @@ impl DeBruijnGraph {
         Ok(())
     }
 
-    /// Start contigs from queued junctions in FIFO order until the queue is
-    /// empty, including junctions queued while draining.
+    /// Start contigs from the branching-node queue in FIFO order until it is
+    /// empty, including nodes queued while draining.
     fn drain_splits(&self, st: &mut TraversalState) -> Result<()> {
         while let Some(node_id) = st.splits.pop_front() {
             self.extract_from_node(&node_id, st)?;
@@ -279,11 +291,12 @@ impl DeBruijnGraph {
     }
 
     /// Walk an unambiguous path starting from `start_node_id` via `first_edge`
-    /// until a dead end, a revisited edge, or a junction where the resolver
-    /// cuts is reached.
+    /// until a dead end, a revisited edge, an `unknown_successor` node, or a
+    /// branching node where the resolver cuts is reached.
     ///
-    /// Every junction the walk reaches is appended to `st.splits`, so its
-    /// other branches are started later. The returned contig gets id
+    /// Every branching node and `unknown_successor` node the walk reaches is
+    /// appended to the branching-node queue (`st.splits`), so its other
+    /// branches are started later. The returned contig gets id
     /// `st.contigs.len()`.
     fn extract_contig(
         &self,
@@ -414,7 +427,7 @@ mod tests {
     }
 
     /// Error-free genome with a 60 bp repeat in three copies, so the graph has
-    /// junctions, merge points and several contigs.
+    /// branching nodes, convergence points and several contigs.
     fn genome_with_repeats() -> String {
         let mut rng = StdRng::seed_from_u64(7);
         let repeat = random_seq(&mut rng, 60);
@@ -461,7 +474,7 @@ mod tests {
 
     #[test]
     fn each_branch_after_a_split_is_one_contig() {
-        // prefix -> split node (in_degree 1, out_degree 2) -> two unique tails.
+        // prefix -> branching node (in_degree 1, out_degree 2) -> two unique tails.
         let mut rng = StdRng::seed_from_u64(3);
         let prefix = random_seq(&mut rng, 60);
         let tail_a = format!("A{}", random_seq(&mut rng, 79));
@@ -488,7 +501,7 @@ mod tests {
             .collect();
         contigs.sort();
 
-        // Each branch starts at the split node, so it carries its (k-1)-mer.
+        // Each branch starts at the branching node, so it carries its (k-1)-mer.
         let node_seq = split.decode();
         let mut expected = vec![
             prefix.clone(),
@@ -536,7 +549,7 @@ mod tests {
                 for c in &contigs {
                     for kmer in c.sequence.as_bytes().windows(K) {
                         // A branch taken by the resolver must not be walked
-                        // again from the split queue.
+                        // again from the branching-node queue.
                         assert!(
                             seen.insert(KmerKey::encode(kmer)),
                             "{}: edge {} taken twice",

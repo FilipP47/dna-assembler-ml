@@ -369,7 +369,7 @@ fn cmd_assemble(cfg: AssemblerConfig, resolver: &mut dyn BranchResolver) -> Resu
     let reads = reader_for_path(&cfg.input_path)?.parse(&cfg.input_path)?;
     println!("Reads loaded: {}", reads.len());
 
-    println!("Building de Bruijn graph (k={})…", cfg.k);
+    println!("Building de Bruijn graph (k={})...", cfg.k);
     let graph = DeBruijnGraph::build(&reads, cfg.k)?;
 
     let mut analyzer: Option<Box<dyn JunctionAnalyzer>> = cfg
@@ -427,7 +427,7 @@ fn cmd_pipeline(sim: SimArgs, args: PipelineArgs) -> Result<()> {
     }
 
     println!("\n=== STEP 2: Assemble ===");
-    println!("Building de Bruijn graph (k={})…", k);
+    println!("Building de Bruijn graph (k={})...", k);
     let graph = DeBruijnGraph::build(&reads, k)?;
 
     let ref_str = String::from_utf8(ref_seq)

@@ -32,7 +32,7 @@ Flagi i wartości domyślne:
 | `--save-reads` | pipeline | wyłączona | zapisuje odczyty do `<results-dir>/reads.fasta` |
 | `--gen-train-data` | pipeline | wyłączona | generuje CSV treningowy |
 | `--train-data-dir` | pipeline | `data/training` | katalog CSV, wymaga `--gen-train-data` |
-| `--resolver` | assemble, pipeline | `cut` | co robić w junctionie: `cut`, `maxcov`, `oracle` albo `model` ([Resolvery gałęzi](#resolvery-gałęzi), REQ047, REQ052); `--gen-train-data` tylko z `cut` (REQ048) |
+| `--resolver` | assemble, pipeline | `cut` | co robić w rozgałęzieniu: `cut`, `maxcov`, `oracle` albo `model` ([Resolvery gałęzi](#resolvery-gałęzi), REQ047, REQ052); `--gen-train-data` tylko z `cut` (REQ048) |
 | `--model` | assemble, pipeline | `models/mv1_group_a_farthest.onnx` | plik ONNX dla `--resolver model`, ścieżka względem katalogu roboczego; brak pliku albo build bez `ml` kończy się błędem (REQ053) |
 | `--min-margin` | assemble, pipeline | 0 | próg pewności `--resolver model` ([Próg pewności](#próg-pewności---min-margin)); liczba ujemna jest odrzucana (REQ054) |
 
