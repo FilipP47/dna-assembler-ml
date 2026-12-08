@@ -82,6 +82,15 @@ jobs:
         with:
           name: requirements-html
           path: public/
+      # API docs of ml/ from the docstrings; pdoc is pinned here, not in uv.lock.
+      # An import error in any module fails the step.
+      - name: pdoc
+        run: uv run --frozen --with pdoc==16.0.0 pdoc data models training analysis main -o "$RUNNER_TEMP/ml-api-html"
+      - name: upload ML API docs
+        uses: actions/upload-artifact@v4
+        with:
+          name: ml-api-html
+          path: ${{ runner.temp }}/ml-api-html/
 
   hpc-scripts:
     runs-on: ubuntu-latest
