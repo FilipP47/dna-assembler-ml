@@ -51,9 +51,9 @@ def _labels(ds: JunctionDataset) -> list[int]:
 def test_augment_false_label_distribution_is_balanced() -> None:
     """augment=False must not degenerate to a single label value.
 
-    Regression test: previously the correct branch always landed on
-    ``branch_a`` (label 0) unless ``augment=True``, so any val/test set built
-    with ``augment=False`` was 100% label 0.
+    Without the seeded position draw (REQ006) the correct branch would be on
+    ``branch_a`` (label 0) unless ``augment=True``, so a val or test set built
+    with ``augment=False`` would be 100% label 0.
     """
     df = _make_df(500)
     ds = JunctionDataset(df, augment=False, use_cov_feat=False, pair_seed=0)

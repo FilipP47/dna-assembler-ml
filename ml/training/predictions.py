@@ -16,7 +16,7 @@ Columns:
 - ``ground_truth``: the CSV value (a base, ``ambiguous`` or empty).
 - ``n_branches``, ``out_degree``, ``repeat_len``, ``k``, ``cov_ratio_max``,
   ``total_reads``: copied from the CSV (``repeat_len`` and ``k`` are empty
-  for CSVs written before those columns existed).
+  for CSVs without those columns).
 - ``cov_tie``: the two highest branch coverages are equal.
 - ``predicted_branch``: base with the highest model score.
 - ``score_A`` .. ``score_T`` (last columns): the model score of each branch,

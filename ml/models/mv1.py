@@ -6,7 +6,8 @@ encoders with their own weights embed the sequences into fixed-size vectors:
 (the same ``branch_encoder`` encodes branch A and branch B). One MLP scorer,
 also used for both branches, scores each (context, branch) pair.
 
-Variants (all off by default, the defaults reproduce the original MV1):
+Variants (all off by default; with the defaults the model is bit for bit
+MV1 without variants, REQ041):
 
 - ``cov_mode="pair"``: branch-matched coverage features in the scorer input.
 - ``cov_mode="logit"``: a learned ``w * log1p(cov_own)`` term added to the
@@ -79,7 +80,7 @@ def encoder_channels(n_blocks: int, width_mult: float, embed_dim: int) -> list[i
     hidden block; ``width_mult`` scales them. The last block always outputs
     ``embed_dim`` channels, so ``width_mult`` does not change the embedding
     size. With the defaults (``n_blocks=3``, ``width_mult=1.0``) this gives
-    ``[32, 64, embed_dim]``, the original MV1 encoder.
+    ``[32, 64, embed_dim]``.
 
     Args:
         n_blocks: Number of convolutional blocks (>= 1).
@@ -196,8 +197,8 @@ class DNASequenceEncoder(nn.Module):
         The first block uses kernel size 5, the others kernel size 3. Each
         block is Conv -> ReLU -> BatchNorm. With the default arguments the
         module tree, parameter names and initialisation order are identical
-        to the original three-block MV1 encoder, so old checkpoints load and
-        a seeded model gets the same weights.
+        to the three-block encoder without these arguments, so checkpoints
+        saved without them load and a seeded model gets the same weights.
 
         Args:
             embed_dim: Number of output channels (embedding dimension).
@@ -349,9 +350,9 @@ class Mv1JunctionModel(BaseJunctionModel):
             joint_branch_len: Branch positions of the joint input; the branch
                 tensors must have this length.
 
-        The defaults reproduce the original MV1 (49 473 parameters with
-        ``cov_feat_dim=0``, 49 857 with ``cov_feat_dim=6``), including
-        parameter names and initialisation order.
+        The defaults give MV1 without variants (49 473 parameters with
+        ``cov_feat_dim=0``, 49 857 with ``cov_feat_dim=6``), with the same
+        parameter names and initialisation order (REQ041).
 
         Raises:
             ValueError: Unknown ``cov_mode``, a ``cov_feat_dim`` that does not
@@ -429,9 +430,9 @@ class Mv1JunctionModel(BaseJunctionModel):
     def from_hparams(cls, hparams: dict) -> "Mv1JunctionModel":
         """Build a model from a checkpoint's ``model_hparams`` dict.
 
-        Keys missing from ``hparams`` (checkpoints saved before a key was
-        added) fall back to the constructor defaults, i.e. the original
-        MV1 architecture.
+        Keys missing from ``hparams`` (checkpoints saved without them) fall
+        back to the constructor defaults, i.e. MV1 without variants or
+        tuning options.
 
         Args:
             hparams: Dict as returned by :meth:`hparams`.
@@ -506,8 +507,8 @@ class Mv1JunctionModel(BaseJunctionModel):
         """Draw the per-row coverage-dropout mask, or ``None`` when inactive.
 
         No random numbers are drawn unless the model is training, uses
-        coverage and has ``cov_dropout > 0``, so the default model consumes
-        the RNG exactly as before.
+        coverage and has ``cov_dropout > 0``, so the default model draws the
+        same random numbers as a model without coverage dropout.
 
         Args:
             cov_feat: Coverage input of shape ``(B, cov_feat_dim)``.

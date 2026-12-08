@@ -14,7 +14,7 @@ from tests.helpers import make_junction_df
 from training.evaluate import evaluate_model
 from training.train import train_model
 
-# Flag -> (value without the flag, meaning the original behaviour).
+# REQ032-REQ034 flag -> default, under which training matches the code without the flag.
 NEW_FLAG_DEFAULTS = {
     "lr_schedule": "plateau",
     "warmup_epochs": 0,
@@ -24,7 +24,7 @@ NEW_FLAG_DEFAULTS = {
     "batchnorm": False,
     "split_by": "row",
 }
-# Flags that existed before and keep their defaults.
+# Other train flags and their defaults.
 OLD_FLAG_DEFAULTS = {"epochs": 50, "weight_decay": 1e-4, "dropout": 0.3, "lr": 1e-3}
 
 
@@ -36,14 +36,14 @@ def _train_dests() -> set[str]:
 
 
 def test_new_flags_default_to_original_behaviour() -> None:
-    """Without the new flags the parsed values describe the old training setup."""
+    """Without the REQ032-REQ034 flags the parsed values are the defaults above."""
     args = build_parser().parse_args(["train"])
     for name, value in {**NEW_FLAG_DEFAULTS, **OLD_FLAG_DEFAULTS}.items():
         assert getattr(args, name) == value, name
 
 
 def test_new_flags_parse() -> None:
-    """Every new flag is accepted with the documented type."""
+    """Every REQ032-REQ034 flag is accepted with the documented type."""
     args = build_parser().parse_args(
         [
             "train",
@@ -156,7 +156,7 @@ def test_metrics_json_has_full_config_and_best_epoch(tmp_path: Path) -> None:
 
 
 def test_tuned_checkpoint_stores_architecture_and_evaluates(tmp_path: Path) -> None:
-    """The checkpoint keeps the new architecture so evaluate rebuilds it."""
+    """The checkpoint keeps the tuned architecture so evaluate rebuilds it."""
     args = _tiny_args(tmp_path, *TUNED)
     train_model(args)
 
@@ -178,7 +178,7 @@ def test_tuned_checkpoint_stores_architecture_and_evaluates(tmp_path: Path) -> N
 
 
 def test_default_checkpoint_hparams_describe_original_model(tmp_path: Path) -> None:
-    """Without the new flags the stored architecture is the original MV1."""
+    """Without the tuning flags the stored architecture is the default MV1."""
     train_model(_tiny_args(tmp_path))
     (ckpt_path,) = (tmp_path / "ckpt").glob("*_best.pt")
     hparams = torch.load(ckpt_path, map_location="cpu", weights_only=False)[

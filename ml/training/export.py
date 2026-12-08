@@ -110,7 +110,7 @@ def load_model(
     """Load a checkpoint into an eval-mode model and resolve its windows.
 
     Architecture hyperparameters come from ``model_hparams``; keys absent
-    from it (older checkpoints) fall back to ``fallback.embed_dim``,
+    from it fall back to ``fallback.embed_dim``,
     ``fallback.hidden_dim`` and ``fallback.cov_feat_dim`` when given, else
     to the constructor defaults. Window lengths come from
     :func:`training.evaluate.window_lengths`.

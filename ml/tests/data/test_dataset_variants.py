@@ -1,8 +1,8 @@
 """Tests for the per-branch coverage, --no_rc and right-aligned context options
 of ``JunctionDataset`` (REQ038-REQ040).
 
-``tests/legacy/dataset_pre_variants.py`` is a verbatim copy of
-``data/dataset.py`` before the options were added.
+``tests/legacy/dataset_pre_variants.py`` is a frozen copy of
+``data/dataset.py`` without these options.
 """
 
 from __future__ import annotations
@@ -59,7 +59,7 @@ def _three_branch_df() -> pl.DataFrame:
 def test_default_dataset_matches_pre_variant_dataset(
     augment: bool, use_cov: bool, context_len: int
 ) -> None:
-    """Default options give the same samples and tensors as the old dataset."""
+    """Default options give the same samples and tensors as the frozen copy."""
     df = _three_branch_df()
     kwargs = {
         "context_len": context_len,

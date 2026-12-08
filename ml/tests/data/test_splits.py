@@ -34,7 +34,7 @@ def _genome_dir(tmp_path: Path, n_genomes: int = 5) -> Path:
 
 
 def test_row_split_is_the_original_split_dataset(tmp_path: Path) -> None:
-    """--split_by row returns exactly what train.py got from split_dataset before."""
+    """--split_by row returns exactly the stratified split_dataset without a test set."""
     df = _loaded(tmp_path)
     expected_train, expected_val, _ = split_dataset(
         df=df, val_split=0.15, test_split=0.0, seed=42, stratify=True

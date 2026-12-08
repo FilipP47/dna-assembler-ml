@@ -99,6 +99,6 @@ def test_default_tolerance_is_two_sided(
 def test_tolerance_flag(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, flag: str
 ) -> None:
-    """Both the new flag and the old alias set the tolerance."""
+    """Both --tolerance and its alias --tolerance_pp set the tolerance."""
     assert _run(monkeypatch, tmp_path, 0.733, flag, "1.0") == 1
     assert _run(monkeypatch, tmp_path / "x", 0.745, flag, "3.0") == 0

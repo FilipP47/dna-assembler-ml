@@ -35,7 +35,7 @@ def _model() -> Mv1JunctionModel:
 def _legacy_fit(
     model: Mv1JunctionModel, loader: DataLoader, epochs: int
 ) -> list[float]:
-    """The training loop of the old Trainer (Adam + ReduceLROnPlateau), stripped down.
+    """The Trainer loop without --lr_schedule/--warmup_epochs (Adam + ReduceLROnPlateau), stripped down.
 
     Returns:
         Learning rate after every epoch.
@@ -78,7 +78,7 @@ def _legacy_fit(
 
 
 def test_default_trainer_matches_legacy_loop(tmp_path: Path) -> None:
-    """Default schedule (plateau, no warm-up) gives the same weights and LRs as the old loop."""
+    """Default schedule (plateau, no warm-up) gives the same weights and LRs as that loop."""
     epochs = 20
     loader = _loader()
 

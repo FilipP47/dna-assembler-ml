@@ -169,7 +169,7 @@ def test_missing_required_column_raises(tmp_path: Path, missing: str) -> None:
 
 
 def test_k_and_repeat_len_are_optional(tmp_path: Path) -> None:
-    """An older CSV without k and repeat_len loads."""
+    """A CSV without k and repeat_len loads."""
     path = _write_csv(tmp_path / "t.csv", _base_rows(3), REQUIRED_COLS)
 
     df, stats = load_training_csv(path)
@@ -177,6 +177,22 @@ def test_k_and_repeat_len_are_optional(tmp_path: Path) -> None:
     assert df.height == 3
     assert "k" not in df.columns and "repeat_len" not in df.columns
     assert stats.k_value is None
+
+
+def test_several_k_values_give_the_smallest_with_a_warning(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    """With several k values in the data, stats.k_value is the smallest one."""
+    rows = _base_rows(3)
+    for row, k in zip(rows, ["31", "21", "25"]):
+        row["k"] = k
+    path = _write_csv(tmp_path / "t.csv", rows, ALL_COLS)
+
+    with caplog.at_level("WARNING", logger="data.loader"):
+        _, stats = load_training_csv(path)
+
+    assert stats.k_value == 21
+    assert "Multiple k values" in caplog.text
 
 
 @pytest.mark.parametrize("marker", ["NA", "na", "NaN", "nan", ""])

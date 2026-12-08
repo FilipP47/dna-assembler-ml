@@ -2,7 +2,7 @@
 (REQ038-REQ041).
 
 The bit-for-bit tests run ``train_model`` / ``evaluate_model`` once with the
-current code and once with the model, dataset and branch scoring swapped for
+code in ``ml/`` and once with the model, dataset and branch scoring swapped for
 the frozen copies in ``tests/legacy/``, and require identical weights,
 metrics and predictions.
 """
@@ -54,7 +54,7 @@ NEW_DATASET_KWARGS = {
 
 
 def test_variant_flags_default_to_original_behaviour() -> None:
-    """Without the new flags the parsed values mean the old setup."""
+    """Without the variant flags the parsed values are the defaults."""
     args = build_parser().parse_args(["train"])
     for name, value in VARIANT_FLAG_DEFAULTS.items():
         assert getattr(args, name) == value, name
@@ -73,7 +73,7 @@ def test_variant_flags_default_to_original_behaviour() -> None:
 
 
 def test_variant_flags_parse() -> None:
-    """Every new flag is accepted with the documented type."""
+    """Every variant flag is accepted with the documented type."""
     args = build_parser().parse_args(
         [
             "train",
@@ -219,7 +219,7 @@ def _tiny_args(tmp_path: Path, name: str, *extra: str) -> argparse.Namespace:
 
 
 def _legacy_model(**kwargs: object) -> LegacyMv1:
-    """Build the frozen MV1, requiring the new options to be at their defaults."""
+    """Build the frozen MV1, requiring the variant options to be at their defaults."""
     for key, value in NEW_MODEL_KWARGS.items():
         assert kwargs.pop(key, value) == value, key
     return LegacyMv1(**kwargs)
@@ -229,14 +229,14 @@ _legacy_model.from_hparams = LegacyMv1.from_hparams  # type: ignore[attr-defined
 
 
 def _legacy_dataset(*args: object, **kwargs: object) -> LegacyDataset:
-    """Build the frozen dataset, requiring the new options to be at their defaults."""
+    """Build the frozen dataset, requiring the variant options to be at their defaults."""
     for key, value in NEW_DATASET_KWARGS.items():
         assert kwargs.pop(key, value) == value, key
     return LegacyDataset(*args, **kwargs)
 
 
 def _legacy_score_branches(*args: object, **kwargs: object) -> list[dict[str, float]]:
-    """The frozen branch scoring, requiring the new options to be at their defaults."""
+    """The frozen branch scoring, requiring the variant options to be at their defaults."""
     assert kwargs.pop("cov_mode", "legacy") == "legacy"
     assert kwargs.pop("right_align_context", False) is False
     return predictions_pre_variants.score_branches(*args, **kwargs)
@@ -297,7 +297,7 @@ def _run(args: argparse.Namespace) -> tuple[dict, dict, str, dict, str]:
 def test_defaults_reproduce_pre_variant_code_bit_for_bit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, extra: list[str]
 ) -> None:
-    """Same weights, metrics, history, eval JSON and predictions as before."""
+    """Same weights, metrics, history, eval JSON and predictions as the frozen copies."""
     new = _run(_tiny_args(tmp_path, "new", *extra))
     with monkeypatch.context() as m:
         _use_legacy_code(m)

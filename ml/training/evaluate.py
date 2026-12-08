@@ -36,7 +36,7 @@ def window_lengths(args, checkpoint: dict) -> tuple[int, int]:
     an explicit value must equal the training value stored in the
     checkpoint's ``config`` (when it stores one); a value that is not given
     is taken from that ``config``. A checkpoint without the value (no
-    provenance, saved before ``config`` was recorded) falls back to
+    provenance, REQ031) falls back to
     :data:`DEFAULT_WINDOW_LEN` with a warning.
 
     Args:
@@ -119,7 +119,8 @@ def evaluate_model(args) -> dict:
     checkpoint = torch.load(ckpt_path, map_location="cpu", weights_only=False)
 
     hparams = checkpoint.get("model_hparams", {})
-    # Architecture keys absent from older checkpoints fall back to the original MV1.
+    # Architecture keys absent from the checkpoint fall back to the constructor
+    # defaults, except cov_feat_dim, which falls back to 6.
     model = Mv1JunctionModel.from_hparams({"cov_feat_dim": 6, **hparams})
     model.load_state_dict(checkpoint["model_state"])
     use_cov = hparams.get("cov_feat_dim", 6) > 0
@@ -188,7 +189,7 @@ def evaluate_model(args) -> dict:
     n_junctions = df["junction_id"].n_unique()
     result = {
         "checkpoint": str(ckpt_path),
-        # Absent in checkpoints saved before REQ031; null then.
+        # Absent in checkpoints without provenance (REQ031); null then.
         "git_commit": checkpoint.get("git_commit"),
         "eval_csv":   str(csv_path),
         "organism":   organism,

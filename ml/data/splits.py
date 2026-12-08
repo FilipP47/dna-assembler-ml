@@ -3,10 +3,10 @@
 ``row`` is the stratified row split (:func:`data.loader.split_dataset`,
 REQ009). ``node_seq`` and ``genome`` are group splits (REQ034): all rows with
 the same ``node_seq``, or from the same CSV file (``source_file``, one file
-per genome), go to train or all of them to val. In the *S. cerevisiae* CSV
-described in REQ022, 71% of labeled rows share ``node_seq`` and the branch
-sequences with another row, so a row split can put such rows on both sides
-and overstate val accuracy (docs/reports/transfer-a-b.md, section 7.3).
+per genome), go to train or all of them to val. Rows that share ``node_seq``
+and the branch sequences are common (REQ022), so a row split can put such
+rows on both sides and overstate val accuracy (docs/reports/transfer-a-b.md,
+section 7.3).
 """
 
 from __future__ import annotations

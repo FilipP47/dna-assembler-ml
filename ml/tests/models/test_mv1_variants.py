@@ -1,7 +1,7 @@
 """Tests for the --cov_mode and --joint model variants (REQ038, REQ039).
 
-``tests/legacy/mv1_pre_variants.py`` is a verbatim copy of ``models/mv1.py``
-before the variants were added; the default model must match it bit for bit.
+``tests/legacy/mv1_pre_variants.py`` is a frozen copy of ``models/mv1.py``
+without the variants; the default model must match it bit for bit.
 """
 
 from __future__ import annotations
@@ -50,7 +50,7 @@ def _swap(cov: torch.Tensor) -> torch.Tensor:
 @pytest.mark.parametrize("cov_dim", [0, 6])
 @pytest.mark.parametrize("options", ARCH_OPTIONS)
 def test_default_variant_matches_pre_variant_model(cov_dim: int, options: dict) -> None:
-    """Without the new options: same names, weights and outputs as the old MV1."""
+    """Without the variant options: same names, weights and outputs as the frozen MV1."""
     torch.manual_seed(3)
     legacy = LegacyMv1(cov_feat_dim=cov_dim, **options)
     torch.manual_seed(3)
@@ -71,7 +71,7 @@ def test_default_variant_matches_pre_variant_model(cov_dim: int, options: dict) 
         got = model(*inputs)
         rng_after_new = torch.rand(3)
         assert torch.equal(got[0], expected[0]) and torch.equal(got[1], expected[1])
-        # The default model must leave the global RNG where the old one did.
+        # The default model must leave the global RNG where the frozen copy does.
         assert torch.equal(rng_after_new, rng_after_legacy)
 
 
@@ -316,7 +316,7 @@ def test_variant_hparams_round_trip() -> None:
 
 
 def test_old_hparams_without_variant_keys_build_default_model() -> None:
-    """Checkpoints saved before the variants fall back to legacy, non-joint."""
+    """Hparams without the variant keys fall back to legacy coverage, non-joint."""
     hparams = LegacyMv1(cov_feat_dim=6).hparams()
     model = Mv1JunctionModel.from_hparams(hparams)
     new = model.hparams()

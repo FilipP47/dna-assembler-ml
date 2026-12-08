@@ -1,7 +1,7 @@
 """Tests for the MV1 architecture options (REQ033).
 
-``_LegacyMv1`` is a verbatim copy of the encoder and scorer before the
-tuning flags were added; the default model must match it exactly.
+``_LegacyMv1`` is a copy of the encoder and scorer without the REQ033
+options; the default model must match it exactly.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from models.mv1 import (
 
 
 class _LegacyEncoder(nn.Module):
-    """The MV1 encoder as it was before --width_mult/--n_blocks/--residual."""
+    """The MV1 encoder without --width_mult/--n_blocks/--residual."""
 
     def __init__(self, embed_dim: int = 64, dropout: float = 0.3) -> None:
         super().__init__()
@@ -41,7 +41,7 @@ class _LegacyEncoder(nn.Module):
 
 
 class _LegacyMv1(nn.Module):
-    """The MV1 model as it was before the tuning flags."""
+    """The MV1 model without the REQ033 options."""
 
     def __init__(self, embed_dim: int, cov_feat_dim: int, hidden_dim: int) -> None:
         super().__init__()
@@ -109,7 +109,7 @@ def test_default_parameter_counts() -> None:
 
 
 def test_legacy_checkpoint_loads_into_default_model(tmp_path) -> None:
-    """A state dict saved by the old architecture loads strictly."""
+    """A state dict of ``_LegacyMv1`` loads strictly into the default model."""
     legacy = _LegacyMv1(64, 6, 64)
     model = Mv1JunctionModel.from_hparams(
         {

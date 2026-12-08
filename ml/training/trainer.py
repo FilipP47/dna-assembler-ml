@@ -126,7 +126,7 @@ class Trainer:
             provenance: Optional dict with ``git_commit``, ``git_dirty`` and
                 ``config`` (see :mod:`training.provenance`), stored in every
                 checkpoint and in the final metrics JSON.
-            lr_schedule: ``"plateau"`` (default, the original behaviour),
+            lr_schedule: ``"plateau"`` (default),
                 ``"cosine"`` or ``"constant"``; see :func:`scheduled_lr`.
             warmup_epochs: Linear warm-up epochs before the schedule.
                 ``ReduceLROnPlateau`` is not stepped during warm-up.

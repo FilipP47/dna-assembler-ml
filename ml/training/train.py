@@ -34,7 +34,7 @@ DEFAULT_BRANCH_LEN = 100
 def model_variant(args) -> dict:
     """Resolve the --cov_mode/--joint/--no_rc flags into dataset and model settings.
 
-    Missing attributes fall back to the original behaviour (legacy coverage,
+    Missing attributes fall back to the defaults (legacy coverage,
     separate encoders, reverse-complement augmentation on). ``context_len`` /
     ``branch_len`` of ``None`` mean "not given" and resolve to
     :data:`DEFAULT_CONTEXT_LEN` / :data:`DEFAULT_BRANCH_LEN`.
@@ -133,7 +133,7 @@ def train_model(args) -> TrainingHistory:
             ``width_mult``, ``n_blocks``, ``residual``, ``batchnorm``,
             ``cov_mode``, ``cov_dropout``, ``joint``, ``joint_ctx_len``,
             ``joint_branch_len``, ``no_rc``).
-            Missing tuning attributes fall back to the original behaviour.
+            Missing tuning attributes fall back to the defaults.
 
     Returns:
         :class:`~training.metrics.TrainingHistory` with per-epoch metrics.
@@ -145,7 +145,7 @@ def train_model(args) -> TrainingHistory:
     if variant["joint"] and getattr(args, "freeze_context_encoder", False):
         raise ValueError("--freeze_context_encoder has no context encoder to freeze with --joint")
     if not variant["joint"]:
-        # Record the resolved lengths, as before --context_len defaulted to None.
+        # Store the resolved lengths in args, so the run config holds numbers, not None.
         args.context_len = variant["context_len"]
         args.branch_len = variant["branch_len"]
 

@@ -83,7 +83,7 @@ def test_output_json_keys_with_new_checkpoint(tmp_path: Path) -> None:
 
 
 def test_old_checkpoint_without_provenance_still_loads(tmp_path: Path) -> None:
-    """A checkpoint saved before REQ031 evaluates fine; git_commit is null."""
+    """A checkpoint without provenance (REQ031) evaluates; git_commit is null."""
     ckpt = tmp_path / "old.pt"
     _write_checkpoint(ckpt, {"val_junction_accuracy": 0.5, "val_f1": 0.5})
 

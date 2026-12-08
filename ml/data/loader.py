@@ -53,7 +53,7 @@ class DatasetStats:
         coverage_stats: ``min``, ``mean`` and ``max`` of all non-null
             ``branch_<base>_cov`` values; all 0 when there are none.
         k_value: Value of the ``k`` column, ``None`` without that column;
-            with several values, one of them (and a logged warning).
+            with several values, the smallest one (and a logged warning).
     """
     total_rows:         int
     usable_rows:        int
@@ -69,7 +69,7 @@ class DatasetStats:
     def print(self) -> None:
         """Print a human-readable summary of the dataset statistics."""
         print("=" * 55)
-        print("Dataset statistics (Polars Engine):")
+        print("Dataset statistics:")
         print(f"  Total rows:          {self.total_rows}")
         print(f"  Usable (labeled):    {self.usable_rows}  "
               f"({self.usable_rows/max(self.total_rows,1)*100:.1f}%)")
@@ -241,7 +241,7 @@ def load_training_csv(
 
     k_value: Optional[int] = None
     if "k" in df.columns:
-        k_vals = df["k"].drop_nulls().unique()
+        k_vals = df["k"].drop_nulls().unique().sort()
         if len(k_vals) == 1:
             k_value = int(k_vals[0])
         elif len(k_vals) > 1:
