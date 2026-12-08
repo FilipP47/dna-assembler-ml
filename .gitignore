@@ -67,3 +67,6 @@ experiments/hpc/logs/
 
 # Doorstop HTML output
 public/
+
+# doorstop publish output
+requirements-html/
