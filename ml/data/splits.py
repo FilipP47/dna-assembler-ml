@@ -1,11 +1,12 @@
 """Train/validation splits for ``main.py train --split_by``.
 
-``row`` is the original stratified row split (:func:`data.loader.split_dataset`).
-``node_seq`` and ``genome`` are group splits: every group of rows sharing the
-same ``node_seq`` (or the same source CSV, i.e. genome) lands entirely in
-train or entirely in val. In *S. cerevisiae* 71% of labeled rows share their
-``node_seq`` with another row, so a row split puts near-duplicates on both
-sides and overstates val accuracy (docs/reports/transfer-a-b.md, section 7.3).
+``row`` is the stratified row split (:func:`data.loader.split_dataset`,
+REQ009). ``node_seq`` and ``genome`` are group splits (REQ034): all rows with
+the same ``node_seq``, or from the same CSV file (``source_file``, one file
+per genome), go to train or all of them to val. In the *S. cerevisiae* CSV
+described in REQ022, 71% of labeled rows share ``node_seq`` and the branch
+sequences with another row, so a row split can put such rows on both sides
+and overstate val accuracy (docs/reports/transfer-a-b.md, section 7.3).
 """
 
 from __future__ import annotations
@@ -20,6 +21,7 @@ from data.loader import split_dataset
 logger = logging.getLogger(__name__)
 
 SPLIT_MODES = ("row", "node_seq", "genome")
+"""Values of ``--split_by``."""
 _GROUP_COLUMN = {"node_seq": "node_seq", "genome": "source_file"}
 
 
@@ -30,8 +32,9 @@ def group_split(
 
     Groups are visited in a seeded random order and moved to val until val
     holds at least ``val_split`` of the rows, so the val fraction is measured
-    in rows, not in groups. Rows with a null group value each form their own
-    group. Row order inside each side follows ``df``.
+    in rows, not in groups; at least one group stays in train. Rows with a
+    null group value each form their own group. Row order inside each side
+    follows ``df``.
 
     Args:
         df: Labeled rows (output of ``load_training_csv``).
@@ -43,8 +46,8 @@ def group_split(
         Tuple ``(df_train, df_val)``.
 
     Raises:
-        ValueError: If ``group_col`` is missing, or there are fewer than two
-            groups, or ``val_split`` is not in ``(0, 1)``.
+        ValueError: If ``group_col`` is missing, ``val_split`` is not in
+            ``(0, 1)``, or there are fewer than two groups.
     """
     if group_col not in df.columns:
         raise ValueError(f"Column {group_col!r} needed for a group split is missing")
@@ -95,9 +98,9 @@ def split_train_val(
 ) -> tuple[pl.DataFrame, pl.DataFrame]:
     """Split labeled rows into train and val according to ``--split_by``.
 
-    ``row`` calls :func:`data.loader.split_dataset` with the same arguments as
-    ``train.py`` always did (stratified, no test set), so it gives exactly the
-    original split.
+    ``row`` calls :func:`data.loader.split_dataset` stratified and without a
+    test set; ``node_seq`` and ``genome`` call :func:`group_split` on the
+    ``node_seq`` and ``source_file`` columns.
 
     Args:
         df: Labeled rows (output of ``load_training_csv``).

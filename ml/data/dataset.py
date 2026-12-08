@@ -1,7 +1,10 @@
-"""PyTorch Dataset for the Siamese junction-resolution network.
+"""Branch pairs of labeled junctions as a PyTorch dataset for the MV1 model.
 
-Optimised for Polars DataFrames and RAM-efficient one-hot encoding
-(sequences are stored as raw strings and encoded on-the-fly in ``__getitem__``).
+:class:`JunctionDataset` builds one pair (correct branch, wrong branch) per
+wrong branch of each labeled row (REQ006), optionally with augmented variants
+(REQ007), and keeps the sequences as strings; ``__getitem__`` one-hot encodes
+them. The coverage input depends on ``cov_mode`` (REQ038) and is empty with
+``use_cov_feat=False`` (REQ008).
 """
 
 from __future__ import annotations
@@ -23,17 +26,22 @@ BASE_TO_IDX = {"A": 0, "C": 1, "G": 2, "T": 3}
 
 
 class RawSample(NamedTuple):
-    """Lightweight container that stores raw sequence strings instead of tensors.
+    """One sample before one-hot encoding.
 
     Attributes:
-        context_seq: Sequence of the junction context node.
-        branch_a_seq: Sequence of branch A.
-        branch_b_seq: Sequence of branch B.
-        cov_feat: Pre-computed coverage feature tensor (row-level in
-            ``legacy`` mode, ``[cov_a, cov_b, total_reads, cov_ratio_max]``
-            in ``pair``/``logit`` mode).
+        context_seq: Last ``context_len`` bases of the row's ``context_seq``
+            (reverse-complemented in the RC variants).
+        branch_a_seq: Branch sequence on position A, not yet cut to
+            ``branch_len``.
+        branch_b_seq: Branch sequence on position B, not yet cut to
+            ``branch_len``.
+        cov_feat: Coverage input: the 6 row features of
+            :func:`coverage_features` in ``legacy`` mode,
+            ``[cov_a, cov_b, total_reads, cov_ratio_max]`` in ``pair`` and
+            ``logit`` mode, an empty tensor of shape ``(0,)`` with
+            ``use_cov_feat=False``.
         label: 0 if branch_a is correct, 1 if branch_b is correct.
-        junction_id: Identifier of the source junction.
+        junction_id: ``junction_id`` of the source row.
     """
     context_seq: str
     branch_a_seq: str
@@ -44,13 +52,15 @@ class RawSample(NamedTuple):
 
 
 def one_hot(seq: str, length: int) -> torch.Tensor:
-    """Encode a DNA sequence as a one-hot tensor of shape ``(4, length)``.
+    """Encode the first ``length`` bases of ``seq``, left-aligned.
 
-    Positions beyond ``len(seq)`` are left as zero (padding).
+    Rows are A, C, G, T; lowercase bases count as uppercase, and any other
+    character (e.g. N) gives an all-zero column. A shorter sequence is padded
+    with zero columns on the right; a longer one loses its end.
 
     Args:
-        seq: DNA sequence string (A/C/G/T characters).
-        length: Target tensor width; sequences longer than this are truncated.
+        seq: DNA sequence.
+        length: Target tensor width.
 
     Returns:
         Float32 tensor of shape ``(4, length)``.
@@ -67,11 +77,12 @@ def one_hot_right(seq: str, length: int) -> torch.Tensor:
     """Encode the last ``length`` bases of ``seq``, right-aligned.
 
     The last base always lands at index ``length - 1``; shorter sequences are
-    padded with zero columns on the left. Used for the context of the joint
-    encoder, so the junction sits at a fixed index.
+    padded with zero columns on the left. Characters are encoded as in
+    :func:`one_hot`. Used for the context of the joint encoder, so the
+    junction sits at a fixed index.
 
     Args:
-        seq: DNA sequence string (A/C/G/T characters).
+        seq: DNA sequence.
         length: Target tensor width.
 
     Returns:
@@ -106,6 +117,7 @@ def branch_cov_features(row: dict, cov_a: float, cov_b: float) -> torch.Tensor:
 
     The model turns it into features (``models.mv1.pair_cov_features``) or
     the ``w * log1p(cov_own)`` term, so the values here are not normalised.
+    A null ``total_reads`` or ``cov_ratio_max`` gives 0.
 
     Args:
         row: A dictionary produced by ``pl.DataFrame.iter_rows(named=True)``.
@@ -122,13 +134,15 @@ def branch_cov_features(row: dict, cov_a: float, cov_b: float) -> torch.Tensor:
 
 
 def coverage_features(row: dict) -> torch.Tensor:
-    """Build a coverage feature vector from a single Polars row dictionary.
+    """Build the 6 row-level coverage features used in ``legacy`` mode.
 
-    Features (in order):
+    Features (in order), each 0 when the value is null:
 
-    1. ``cov_ratio_max`` - dominant-branch coverage ratio.
-    2. ``total_reads`` - log-normalised total read count.
-    3. ``branch_{A,C,G,T}_cov`` - log-normalised per-branch coverage (4 values).
+    1. ``cov_ratio_max`` (highest branch coverage / sum of branch
+       coverages), unscaled.
+    2. ``log1p(total_reads) / 10``; ``total_reads`` is the sum of branch
+       coverages.
+    3. ``log1p(branch_<base>_cov) / 10`` for A, C, G, T.
 
     Args:
         row: A dictionary produced by ``pl.DataFrame.iter_rows(named=True)``.
@@ -158,6 +172,9 @@ _COMPLEMENT = str.maketrans("ACGTacgt", "TGCAtgca")
 def reverse_complement(seq: str) -> str:
     """Return the reverse complement of a DNA sequence.
 
+    Lowercase bases are complemented to lowercase; other characters (e.g. N)
+    are kept and only reversed.
+
     Args:
         seq: DNA sequence string.
 
@@ -168,9 +185,14 @@ def reverse_complement(seq: str) -> str:
 
 
 class JunctionDataset(Dataset):
-    """PyTorch Dataset that generates ``(branch_a, branch_b)`` pairs for the Siamese network.
+    """Samples ``(context, branch_a, branch_b)`` with the label of the correct branch.
 
-    One-hot encoding is deferred to ``__getitem__`` to minimise RAM usage.
+    A row gives one pair per wrong branch, so a junction with n branches gives
+    n - 1 pairs, each with 1, 2 or 4 samples (see ``augment`` and
+    ``rc_augment``). A row is skipped when its ``ground_truth`` is not one of
+    A, C, G, T, when the correct branch has no sequence, or when no other
+    branch has one. Samples keep the sequences as strings; ``__getitem__``
+    one-hot encodes them.
     """
 
     def __init__(
@@ -190,21 +212,25 @@ class JunctionDataset(Dataset):
         Args:
             df: Polars DataFrame with one row per junction (output of
                 ``load_training_csv``).
-            context_len: Maximum context sequence length in base pairs; longer
-                sequences keep their last ``context_len`` bases (the ones next
-                to the junction).
-            branch_len: Maximum branch sequence length in base pairs.
-            augment: When ``True``, each correct/wrong pair is extended with
-                three additional augmented variants (swapped positions and
-                reverse-complement strands).
+            context_len: Context window in bases. A longer context keeps its
+                last ``context_len`` bases (the ones next to the junction); a
+                shorter one is zero-padded.
+            branch_len: Branch window in bases. A longer branch keeps its
+                first ``branch_len`` bases; a shorter one is zero-padded on
+                the right.
+            augment: Add the position swap of every pair and, with
+                ``rc_augment``, the reverse complement of the pair and of the
+                swap (REQ007). The RC variant reverse-complements each
+                sequence separately and keeps the order context, then branch,
+                so it is not the junction seen from the other strand.
             use_cov_feat: When ``False``, coverage features are replaced with
-                an empty tensor (``cov_feat_dim = 0``).
-            pair_seed: Seed for the per-pair position assignment (which of the
-                correct/wrong sequences lands on ``branch_a``). The assignment
-                is derived deterministically from ``(pair_seed, junction_id,
-                wrong-branch index)``, so it is balanced in expectation yet
-                reproducible across runs and worker counts, independent of the
-                ``augment`` flag.
+                an empty tensor (``cov_feat_dim = 0``) and ``cov_mode`` is
+                ignored.
+            pair_seed: Seed of the position draw. Whether the correct branch
+                goes to ``branch_a`` or ``branch_b`` is a function of
+                ``(pair_seed, junction_id, wrong-branch index)`` (REQ006), so
+                it does not depend on row order, DataLoader workers or
+                ``augment``; about half of the pairs get label 1.
             cov_mode: ``"legacy"`` stores the row-level 6-feature vector for
                 every pair; ``"pair"`` and ``"logit"`` store the raw vector
                 ``[cov(branch_a), cov(branch_b), total_reads, cov_ratio_max]``,
@@ -236,14 +262,14 @@ class JunctionDataset(Dataset):
     def _position_swapped(self, junction_id: int, wrong_idx: int) -> bool:
         """Decide whether the correct branch should start on ``branch_b``.
 
-        The choice is a deterministic function of ``(pair_seed, junction_id,
-        wrong_idx)`` rather than of a shared iteration-order RNG state, so it is
-        stable across runs, DataLoader worker counts, and row ordering.
+        The draw seeds ``random.Random`` with the first 8 bytes of
+        ``sha256("<pair_seed>:<junction_id>:<wrong_idx>")`` and returns
+        ``random() < 0.5``.
 
         Args:
-            junction_id: Identifier of the source junction.
-            wrong_idx: Index of the wrong branch within the junction's list of
-                wrong branches (0 when there is only one).
+            junction_id: ``junction_id`` of the source row.
+            wrong_idx: Index of the wrong branch among the row's wrong
+                branches with a sequence, in A, C, G, T order.
 
         Returns:
             ``True`` if the base pair should place the correct branch on
@@ -256,10 +282,10 @@ class JunctionDataset(Dataset):
         return rng.random() < 0.5
 
     def _build_pairs(self, df: pl.DataFrame) -> None:
-        """Populate ``self.samples`` by iterating over the Polars DataFrame.
+        """Append the samples of every row of ``df`` to ``self.samples``.
 
         Args:
-            df: Polars DataFrame with junction data.
+            df: Rows of the training CSV (output of ``load_training_csv``).
         """
         for row in df.iter_rows(named=True):
             gt_base = str(row.get("ground_truth") or "NA").upper()
@@ -354,21 +380,19 @@ class JunctionDataset(Dataset):
                     )
 
     def __len__(self) -> int:
-        """Return the total number of sample pairs in the dataset."""
+        """Return the number of samples, augmented variants included."""
         return len(self.samples)
 
     def __getitem__(self, idx: int) -> Dict[str, torch.Tensor]:
-        """Return a single encoded sample dict.
-
-        One-hot encoding is performed here (on-the-fly) to avoid storing
-        large float tensors in memory between batches.
+        """Return sample ``idx`` with its sequences one-hot encoded.
 
         Args:
-            idx: Index of the sample to retrieve.
+            idx: Index of the sample.
 
         Returns:
-            Dictionary with keys ``context``, ``branch_a``, ``branch_b``,
-            ``cov_feat``, ``label``, and ``junction_id``.
+            Dictionary with ``context`` ``(4, context_len)``, ``branch_a`` and
+            ``branch_b`` ``(4, branch_len)``, ``cov_feat``, ``label`` and
+            ``junction_id`` (both int64 scalars).
         """
         sample = self.samples[idx]
 

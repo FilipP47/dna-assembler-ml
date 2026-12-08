@@ -1,6 +1,9 @@
-"""CSV loading, validation, and train/val/test splitting for junction training data.
+"""Reading the training CSV, length and label filters, and row splits.
 
-Uses Polars for fast columnar I/O and scikit-learn for stratified splitting.
+:func:`load_training_csv` reads the CSV written by ``pipeline
+--gen-train-data`` (one file or a directory of files), checks the columns and
+applies the filters of REQ005. :func:`split_dataset` and :func:`kfold_splits`
+split rows with scikit-learn, stratified by ``ground_truth``.
 """
 
 from __future__ import annotations
@@ -32,18 +35,25 @@ REQUIRED_COLS = [
 
 @dataclass
 class DatasetStats:
-    """Summary statistics computed after loading and filtering a training CSV.
+    """Statistics of a training CSV.
+
+    All fields except ``total_rows`` count the rows left after the length
+    filters and before the label filter.
 
     Attributes:
         total_rows: Number of rows before any filtering.
-        usable_rows: Rows with an unambiguous ground-truth label.
+        usable_rows: Rows whose ``ground_truth`` is neither ``"ambiguous"``
+            nor null.
         ambiguous_rows: Rows whose ``ground_truth`` is ``"ambiguous"``.
         not_found_rows: Rows with a null ``ground_truth``.
-        label_distribution: Count of each ground-truth base label.
-        avg_context_len: Mean context sequence length in base pairs.
-        avg_branch_len: Mean maximum branch sequence length in base pairs.
-        avg_out_degree: Mean junction out-degree.
-        coverage_stats: Min/mean/max per-branch read coverage.
+        label_distribution: Number of usable rows per ``ground_truth`` base.
+        avg_context_len: Mean ``context_seq`` length in bases.
+        avg_branch_len: Mean length of the longest branch of a row, in bases.
+        avg_out_degree: Mean ``out_degree``.
+        coverage_stats: ``min``, ``mean`` and ``max`` of all non-null
+            ``branch_<base>_cov`` values; all 0 when there are none.
+        k_value: Value of the ``k`` column, ``None`` without that column;
+            with several values, one of them (and a logged warning).
     """
     total_rows:         int
     usable_rows:        int
@@ -79,6 +89,7 @@ class DatasetStats:
 
 
 def _read_raw_csv(path: Path) -> pl.DataFrame:
+    """Read ``path`` with every column as a string and the null markers of :func:`load_training_csv`."""
     return pl.read_csv(path, infer_schema_length=0, null_values=["NA", "na", "NaN", "nan", ""])
 
 
@@ -88,38 +99,42 @@ def load_training_csv(
     min_branch_len:  int = 5,
     only_labeled:    bool = True,
 ) -> Tuple[pl.DataFrame, DatasetStats]:
-    """Load training data produced by the Rust pipeline, validate it, and compute statistics.
+    """Load the training CSV written by the assembler, filter it and compute statistics.
 
-    Accepts either a single CSV file or a directory of CSV files.  When a directory
-    is given, all ``*.csv`` files inside are concatenated and ``junction_id`` values
-    are offset per file so IDs remain globally unique across genomes.
+    For a directory, the ``*.csv`` files directly in it (not in
+    subdirectories) are read in name order and concatenated; the
+    ``junction_id`` of the i-th file (from 0) is increased by
+    ``i * 1_000_000``, so IDs stay unique while every ``junction_id`` in a file
+    is below 1_000_000.
 
-    The returned frame has an extra ``source_file`` column with the name of
-    the CSV each row came from (one file per genome in the group A/B data);
-    ``--split_by genome`` groups on it.
+    ``NA``, ``na``, ``NaN``, ``nan`` and empty fields are read as null.
+    Integer columns (``junction_id``, ``contig_id``, ``depth_in_contig``,
+    ``out_degree``, ``in_degree``, ``total_reads`` and, when present, ``k``
+    and ``repeat_len``) turn null or non-numeric values into 0;
+    ``cov_ratio_max`` and ``branch_<base>_cov`` turn them into null.
 
-    Bioinformatics null markers (``NA``, ``NaN``, empty strings) are mapped to
-    native Polars nulls.  Numeric columns are cast with ``strict=False`` so
-    malformed values become null rather than raising an error.
+    The returned frame has the extra columns ``source_file`` (name of the CSV
+    of the row; ``--split_by genome`` groups on it), ``context_len``,
+    ``branch_<base>_len``, ``max_branch_len`` and ``n_active_branches``, and
+    ``gt_ambiguous`` as a boolean.
 
     Args:
-        csv_path: Path to a single training CSV file **or** a directory that
-            contains one or more CSV files (e.g. one per reference genome).
-        min_context_len: Minimum context sequence length in base pairs;
-            shorter junctions are discarded.
-        min_branch_len: Minimum branch sequence length in base pairs;
-            junctions where all branches are shorter are discarded.
-        only_labeled: When ``True``, return only rows with an unambiguous
-            ground-truth label (excludes ``"ambiguous"`` and null rows).
+        csv_path: A training CSV file or a directory of them (e.g. one per
+            reference genome).
+        min_context_len: Rows whose ``context_seq`` is shorter are dropped.
+        min_branch_len: Rows whose longest branch is shorter are dropped.
+        only_labeled: Also drop rows whose ``ground_truth`` is
+            ``"ambiguous"`` or null.
 
     Returns:
-        A tuple of ``(df, stats)`` where ``df`` is the filtered Polars
-        DataFrame and ``stats`` is a :class:`DatasetStats` instance.
+        A tuple ``(df, stats)``: the filtered frame and its
+        :class:`DatasetStats`.
 
     Raises:
-        FileNotFoundError: If ``csv_path`` does not exist or (for a directory)
-            contains no CSV files.
-        ValueError: If any required column is missing from the CSV.
+        FileNotFoundError: If ``csv_path`` does not exist, or it is a
+            directory with no CSV file directly in it.
+        ValueError: If a column of ``REQUIRED_COLS`` is missing (for a
+            directory: missing from every file).
     """
     csv_path = Path(csv_path)
 
@@ -258,10 +273,12 @@ def kfold_splits(
     n_splits: int = 5,
     seed: int = 42,
 ) -> list[tuple[pl.DataFrame, pl.DataFrame]]:
-    """Generate stratified k-fold train/val splits.
+    """Split rows into ``n_splits`` stratified, shuffled folds.
+
+    Folds are stratified by ``ground_truth``; null labels form one class.
 
     Args:
-        df: Source Polars DataFrame (labeled rows only).
+        df: Rows to split.
         n_splits: Number of folds.
         seed: Random seed for reproducible fold assignment.
 
@@ -294,18 +311,21 @@ def split_dataset(
     seed:       int   = 42,
     stratify:   bool  = True,
 ) -> Tuple[pl.DataFrame, pl.DataFrame, pl.DataFrame]:
-    """Split a Polars DataFrame into train, validation, and test subsets.
+    """Split rows into train, validation and test sets.
 
-    Uses scikit-learn's ``train_test_split`` for reproducible stratified
-    index sampling, then selects rows with ``df.gather``.
+    The test set is drawn first, then val from the rest, both with
+    scikit-learn's ``train_test_split``. When the stratified val split fails
+    (a class with too few rows), it is redone without stratification and a
+    warning is logged; the test split has no such fallback.
 
     Args:
-        df: Source Polars DataFrame (all rows, post-filtering).
-        val_split: Fraction of the full dataset reserved for validation.
-        test_split: Fraction of the full dataset reserved for testing.
-            Pass ``0.0`` to skip the test split.
-        seed: Random seed for reproducibility.
-        stratify: When ``True``, stratify splits by ``ground_truth`` label.
+        df: Rows to split.
+        val_split: Fraction of all rows for validation.
+        test_split: Fraction of all rows for testing; ``0.0`` gives no test
+            set.
+        seed: Seed of both draws.
+        stratify: Stratify both splits by ``ground_truth`` (null labels form
+            one class).
 
     Returns:
         A tuple ``(df_train, df_val, df_test)``.  ``df_test`` is empty
