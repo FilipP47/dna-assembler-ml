@@ -195,6 +195,23 @@ def test_several_k_values_give_the_smallest_with_a_warning(
     assert "Multiple k values" in caplog.text
 
 
+@pytest.mark.parametrize(
+    ("ks", "expected"), [(["?", "25", "", "21"], 21), (["?", "", "0"], None)]
+)
+def test_k_value_skips_invalid_k(
+    tmp_path: Path, ks: list[str], expected: int | None
+) -> None:
+    """Invalid or missing k (filled with 0) does not count; no positive k gives None."""
+    rows = _base_rows(len(ks))
+    for row, k in zip(rows, ks):
+        row["k"] = k
+    path = _write_csv(tmp_path / "t.csv", rows, ALL_COLS)
+
+    _, stats = load_training_csv(path)
+
+    assert stats.k_value == expected
+
+
 @pytest.mark.parametrize("marker", ["NA", "na", "NaN", "nan", ""])
 def test_null_markers_become_null(tmp_path: Path, marker: str) -> None:
     """NA, na, NaN, nan and empty fields are read as null."""

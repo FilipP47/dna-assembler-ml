@@ -29,7 +29,7 @@ DATA = (
 
 def summarize(name: str, vals: np.ndarray) -> None:
     if len(vals) == 0:
-        print(f"{name:>12}: brak wierszy")
+        print(f"{name:>12}: no rows")
         return
     pct = np.percentile(vals, [50, 75, 90, 95])
     print(
@@ -51,9 +51,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
     df, stats = load_training_csv(args.data, only_labeled=False)
-    print(f"Rows (po filtrze dlugosci): {df.height}, k={stats.k_value}")
+    print(f"Rows after the length filters: {df.height}, k={stats.k_value}")
     if "repeat_len" not in df.columns:
-        print("BRAK kolumny repeat_len - zregeneruj dane nowym binarnym.")
+        print(
+            "No repeat_len column in the CSV; generate it with pipeline --gen-train-data."
+        )
         return
 
     labeled = df.filter(
@@ -64,7 +66,7 @@ def main() -> None:
     r_lab = labeled["repeat_len"].to_numpy()
     r_amb = ambiguous["repeat_len"].to_numpy()
 
-    print("\nRozklad repeat_len:")
+    print("\nrepeat_len distribution:")
     summarize("labeled", r_lab)
     summarize("ambiguous", r_amb)
 

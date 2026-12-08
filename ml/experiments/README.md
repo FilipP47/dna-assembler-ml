@@ -28,7 +28,7 @@ Oba skrypty czytają CSV podany w `--data`, domyślnie `data/training/cerevisiae
 - `repeat_len_analysis.py` porównuje rozkład `repeat_len` dla junctionów z etykietą i ambiguous. Jest źródłem tabeli `repeat_len` w sekcji 6, "Natura sufitu: trudne skrzyzowania to krotkie powtorzenia", w `docs/reports/single-organism.md`.
 - `cov_ratio_analysis.py` trenuje model w 5-krotnej walidacji krzyżowej (`context_len` 150, bez pokrycia, ziarno 42) i zbiera predykcje out-of-fold do `oof_predictions.csv` (w `.gitignore`). Na tych predykcjach:
   - porównuje model z heurystyką max-coverage w przedziałach `cov_ratio_max`;
-  - liczy, w ilu junctionach poprawne są obie metody, tylko model, tylko heurystyka albo żadna, oraz odsetek junctionów, w których poprawna jest co najmniej jedna metoda (wiersz `ORACLE (idealny router)`);
+  - liczy, w ilu junctionach poprawne są obie metody, tylko model, tylko heurystyka albo żadna, oraz odsetek junctionów, w których poprawna jest co najmniej jedna metoda (wiersz `ORACLE (ideal router)`);
   - trenuje regresję logistyczną (5-krotna walidacja krzyżowa, cechy `cov_ratio`, `out_degree`, `context_len`, log liczby odczytów, `margin_min`, `margin_mean`): na junctionach, w których metody się różnią, podaje AUC przewidywania, która ma rację, a na wszystkich junctionach dokładność routera wybierającego model albo heurystykę.
 
   Jest źródłem sekcji 5, "Kiedy wygrywa heurystyka, a kiedy model?", w tym 5.2 "Czy niezgodnosci sa przewidywalne? Test routera", w `docs/reports/single-organism.md`.

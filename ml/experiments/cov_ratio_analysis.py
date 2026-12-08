@@ -175,7 +175,7 @@ def print_bins(all_rows: list[dict]) -> None:
     tb = sum(r["base_ok"] for r in all_rows) / len(all_rows) * 100
     print("-" * 48)
     print(
-        f"{'OGOLEM':>12}  {len(all_rows):>5}  {tm:>6.1f}%  {tb:>6.1f}%  {tm - tb:>+7.1f}pp"
+        f"{'TOTAL':>12}  {len(all_rows):>5}  {tm:>6.1f}%  {tb:>6.1f}%  {tm - tb:>+7.1f}pp"
     )
 
 
@@ -219,19 +219,19 @@ def print_agreement_and_router(all_rows: list[dict]) -> None:
     only_m = sum(1 for r in all_rows if r["model_ok"] and not r["base_ok"])
     only_b = sum(1 for r in all_rows if not r["model_ok"] and r["base_ok"])
     neither = sum(1 for r in all_rows if not r["model_ok"] and not r["base_ok"])
-    print("\nZgodnosc model vs heurystyka:")
-    print(f"  oba dobrze:        {both:>5} ({both / n * 100:.1f}%)")
-    print(f"  tylko model:       {only_m:>5} ({only_m / n * 100:.1f}%)")
-    print(f"  tylko heurystyka:  {only_b:>5} ({only_b / n * 100:.1f}%)")
-    print(f"  oba zle:           {neither:>5} ({neither / n * 100:.1f}%)")
+    print("\nAgreement of model and heuristic:")
+    print(f"  both correct:      {both:>5} ({both / n * 100:.1f}%)")
+    print(f"  model only:        {only_m:>5} ({only_m / n * 100:.1f}%)")
+    print(f"  heuristic only:    {only_b:>5} ({only_b / n * 100:.1f}%)")
+    print(f"  both wrong:        {neither:>5} ({neither / n * 100:.1f}%)")
 
     oracle = (both + only_m + only_b) / n * 100
     base_acc = sum(r["base_ok"] for r in all_rows) / n * 100
     model_acc = sum(r["model_ok"] for r in all_rows) / n * 100
-    print("\nGorne granice:")
-    print(f"  zawsze heurystyka:      {base_acc:.1f}%")
-    print(f"  zawsze model:           {model_acc:.1f}%")
-    print(f"  ORACLE (idealny router):{oracle:>6.1f}%")
+    print("\nAccuracy:")
+    print(f"  always heuristic:       {base_acc:.1f}%")
+    print(f"  always model:           {model_acc:.1f}%")
+    print(f"  ORACLE (ideal router):  {oracle:>6.1f}%")
 
     # --- Learnable router: can features predict which method is right on disagreements? ---
     from sklearn.linear_model import LogisticRegression
@@ -269,9 +269,9 @@ def print_agreement_and_router(all_rows: list[dict]) -> None:
         clf.fit(Xd[tr_i], yd[tr_i])
         oof_prob[va_i] = clf.predict_proba(Xd[va_i])[:, 1]
     auc = roc_auc_score(yd, oof_prob)
-    print("\nCzy niezgodnosci sa przewidywalne? (klasyfikator na przypadkach spornych)")
-    print(f"  n spornych: {len(dis)}  |  target: 1=tylko model, 0=tylko heurystyka")
-    print(f"  AUC (5-fold): {auc:.3f}   (0.5 = nieprzewidywalne, szum)")
+    print("\nAre disagreements predictable? (classifier on disagreements only)")
+    print(f"  n disagreements: {len(dis)}  |  target: 1=model only, 0=heuristic only")
+    print(f"  AUC (5-fold): {auc:.3f}   (0.5 = unpredictable, noise)")
 
     # (b) Full router: predict per junction whether to trust the model; realise the accuracy.
     #     Target y=1 when picking model is at least as good as heuristic (model_ok >= base_ok).
@@ -288,14 +288,14 @@ def print_agreement_and_router(all_rows: list[dict]) -> None:
                 r["model_ok"] if route_model[local_idx] else r["base_ok"]
             )
     router_acc = picked_correct.mean() * 100
-    print("\nWyuczony router (regresja logistyczna, 5-fold):")
+    print("\nLearned router (logistic regression, 5-fold):")
     print(
-        f"  dokladnosc: {router_acc:.1f}%  (heurystyka {base_acc:.1f}%, oracle {oracle:.1f}%)"
+        f"  accuracy: {router_acc:.1f}%  (heuristic {base_acc:.1f}%, oracle {oracle:.1f}%)"
     )
     coef = (
         LogisticRegression(max_iter=1000, class_weight="balanced").fit(Xa, ya).coef_[0]
     )
-    print("  wagi cech (znormalizowane wejscie surowe):")
+    print("  feature weights (unscaled inputs, total_reads as log1p):")
     for name, w in sorted(zip(feat_names, coef), key=lambda t: -abs(t[1])):
         print(f"    {name:>12}: {w:+.3f}")
 

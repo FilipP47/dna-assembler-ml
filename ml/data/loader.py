@@ -52,8 +52,9 @@ class DatasetStats:
         avg_out_degree: Mean ``out_degree``.
         coverage_stats: ``min``, ``mean`` and ``max`` of all non-null
             ``branch_<base>_cov`` values; all 0 when there are none.
-        k_value: Value of the ``k`` column, ``None`` without that column;
-            with several values, the smallest one (and a logged warning).
+        k_value: Smallest positive value of the ``k`` column (0 stands for a
+            missing or invalid value); ``None`` without that column or
+            without a positive value. Several positive values log a warning.
     """
     total_rows:         int
     usable_rows:        int
@@ -241,11 +242,11 @@ def load_training_csv(
 
     k_value: Optional[int] = None
     if "k" in df.columns:
-        k_vals = df["k"].drop_nulls().unique().sort()
-        if len(k_vals) == 1:
-            k_value = int(k_vals[0])
-        elif len(k_vals) > 1:
+        # Missing or invalid k was filled with 0 above; skip it.
+        k_vals = df["k"].filter(df["k"] > 0).unique().sort()
+        if len(k_vals) > 1:
             logger.warning("Multiple k values found in CSV: %s", k_vals.to_list())
+        if len(k_vals) > 0:
             k_value = int(k_vals[0])
 
     stats = DatasetStats(
