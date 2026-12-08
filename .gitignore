@@ -68,6 +68,5 @@ experiments/hpc/logs/
 # Doorstop HTML output
 public/
 
-# doorstop publish output
-requirements-html/
+# pdoc output (docs/scripts.md)
 ml-api-html/
