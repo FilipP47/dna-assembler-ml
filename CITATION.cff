@@ -6,7 +6,7 @@ authors:
     given-names: Filip
 license: MIT
 version: 0.2.0
-date-released: "2026-12-07"
+date-released: "2026-12-08"
 repository-code: "https://github.com/FilipP47/dna-assembler-ml"
 abstract: >-
   A de novo DNA assembler built on a de Bruijn graph (Rust), together with
