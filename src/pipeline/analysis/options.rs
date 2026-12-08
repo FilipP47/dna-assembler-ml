@@ -1,26 +1,31 @@
 //! Fine-grained feature flags for the junction analysis module.
 //!
 //! Each flag controls whether a specific feature category is collected
-//! when the assembler encounters a branching node.
-//!
-//! Flags are independent: you can collect coverage without local graph, etc.
+//! when the assembler encounters a branching node. `MlDataCollector` acts
+//! on `coverage` and `read_count` only; `sequence_context`, `local_graph`
+//! and `local_graph_depth` are reserved: not yet populated by
+//! `MlDataCollector`, so setting them has no effect.
 
 /// Feature-flag set controlling what the junction analyzer records.
 #[derive(Debug, Clone)]
 pub struct AnalysisOptions {
-    /// Per-branch edge coverage at the branching node.
+    /// Per-branch edge coverage at the branching node and the ratio of the
+    /// highest to the total (`cov_A`..`cov_T`, `cov_ratio` in `junctions.csv`).
     pub coverage: bool,
 
-    /// (k-1)-nucleotide sequence context before and after the branching node.
+    /// Reserved: not yet populated by `MlDataCollector`; setting the flag has
+    /// no effect.
     pub sequence_context: bool,
 
-    /// Number of reads that pass through the branching node.
+    /// Sum of the outgoing branch coverages, i.e. k-mer coverage, not a count
+    /// of reads (`reads` in `junctions.csv`).
     pub read_count: bool,
 
-    /// Local subgraph around the branching node (up to `local_graph_depth` hops).
+    /// Reserved: not yet populated by `MlDataCollector`; setting the flag has
+    /// no effect.
     pub local_graph: bool,
 
-    /// How many hops to explore when `local_graph` is true.
+    /// Reserved for `local_graph`; currently unused.
     pub local_graph_depth: usize,
 }
 

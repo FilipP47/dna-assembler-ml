@@ -59,7 +59,7 @@ impl JunctionAnalyzer for MlDataCollector {
             feat.total_read_count = Some(ctx.branch_coverage.iter().flatten().sum());
         }
 
-        // TODO(stage-2): sequence_context, local_graph
+        // sequence_context and local_graph are reserved and not populated.
 
         self.records.push(feat.clone());
         feat

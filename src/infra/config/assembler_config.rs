@@ -9,7 +9,7 @@ use std::path::PathBuf;
 /// Runtime configuration for one assembler run.
 #[derive(Debug, Clone)]
 pub struct AssemblerConfig {
-    /// Path to the reads file (FASTA / future formats via factory).
+    /// Path to the reads file (FASTA: .fa, .fasta, .fna; see `reader_for_path`).
     pub input_path: PathBuf,
 
     /// k-mer length.  Nodes in the de Bruijn graph are (k-1)-mers.

@@ -62,7 +62,11 @@ impl JunctionContext {
 
 /// Feature vector for one analyzed branching node (one row of `junctions.csv`).
 ///
-/// Fields are `Option<>` so absent features are explicit, not zero-filled.
+/// Optional fields are `Option<>` so absent features are explicit, not
+/// zero-filled. `MlDataCollector` fills the degrees, `depth_in_contig`,
+/// `branch_coverage`, `coverage_ratio_max` and `total_read_count`;
+/// `node_sequence`, `local_node_count` and `local_junction_count` are
+/// reserved and always `None`.
 #[derive(Debug, Clone, Default)]
 pub struct JunctionFeatures {
     /// Coverage of each outgoing branch (indices 0-3 -> A/C/G/T).
@@ -71,17 +75,17 @@ pub struct JunctionFeatures {
     /// Ratio of max-branch to total coverage at this branching node.
     pub coverage_ratio_max: Option<f64>,
 
-    /// The (k-1)-mer sequence at the branching node (decoded to String).
+    /// Reserved: not yet populated by `MlDataCollector` (always `None`).
     pub node_sequence: Option<String>,
 
     /// Sum of the coverage of the outgoing branches (`branch_coverage`),
     /// i.e. k-mer coverage, not a count of reads.
     pub total_read_count: Option<u32>,
 
-    /// Number of nodes reachable within `local_graph_depth` hops.
+    /// Reserved: not yet populated by `MlDataCollector` (always `None`).
     pub local_node_count: Option<usize>,
 
-    /// Number of additional branching nodes within `local_graph_depth` hops.
+    /// Reserved: not yet populated by `MlDataCollector` (always `None`).
     pub local_junction_count: Option<usize>,
 
     /// Number of edges (k-mers) traversed in the current contig before this
