@@ -173,4 +173,4 @@ Warianty no_rc i noaug to ctrl z `--no_rc` albo bez `--augment`. Wyniki: [report
 | `--joint_ctx_len`, `--joint_branch_len` | 64, 64 | okna `--joint` (≥ 8) | REQ039 |
 | `--split_by` | `row` | jednostka podziału train/val | REQ034 |
 
-Ustawienia trafiają do `model_hparams` checkpointu; `evaluate` i `export` odtwarzają z nich architekturę, a brakujące klucze oznaczają oryginalne MV1 (REQ033, REQ041). Domyślne wartości dają te same nazwy parametrów, inicjalizację i wyniki co MV1 sprzed wariantów (REQ041).
+Ustawienia trafiają do `model_hparams` checkpointu; `evaluate` i `export` odtwarzają z nich architekturę, a brakujący klucz przyjmuje wartość domyślną, więc checkpoint bez kluczy wariantów daje domyślne MV1 (REQ033, REQ041). Domyślne wartości dają te same nazwy parametrów, inicjalizację i wyniki co zamrożona kopia kodu bez wariantów w `ml/tests/legacy/` (REQ041).

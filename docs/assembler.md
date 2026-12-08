@@ -209,14 +209,14 @@ Sklejanie rekordów FASTA i uproszczenia symulatora: [Znane ograniczenia](#znane
 
 ## Znane ograniczenia
 
-CSV w `data/training/` i wyniki w raportach powstały przed czterema zmianami przejścia grafu. Ponowne wygenerowanie CSV obecnym kodem daje inne pliki.
+CSV w `data/training/` i wyniki w raportach powstały przed czterema zmianami przejścia grafu. Ponowne wygenerowanie CSV kodem z tymi zmianami daje inne pliki.
 
-| Zmiana / REQ | Co się zmieniło | Efekt na H. pylori (k=21, 100x, ziarno 42) |
+| Zmiana / REQ | Zachowanie kodu, który wygenerował CSV | Efekt zmiany na H. pylori (k=21, 100x, ziarno 42) |
 |---|---|---|
-| REQ019: deterministyczne przejście | Wcześniej kolejność, `contig_id` i zbiór zapisanych junctionów zmieniały się między uruchomieniami. | brak pomiaru |
-| REQ046: gałąź startuje od rozgałęzienia | Wcześniej gałęzie za junctionem z in-degree 1 obsługiwało przejście 2; kontig mógł zacząć się w środku gałęzi, a gałąź rozpadała się na kilka kontigów. | kontigi 4473 → 1361, N50 4905 → 7911 bp; zbiór junctionów i etykiet w CSV bez zmian, zmieniły się konteksty i głębokości części wierszy |
-| REQ049: punkty zbiegu po źródłach | Wcześniej punkt zbiegu mógł być startem przed źródłem, z którego prowadzi ścieżka do powtórzenia; kontig zaczynał się wtedy na powtórzeniu, a kontekst był samym powtórzeniem (wiersze `ambiguous` z `repeat_len == depth`). | ten sam CSV 653 wierszy: oznaczone 319 → 540, ambiguous 334 → 113, konteksty < 100 nt 422 → 305; kontigi `cut` 1361 → 1071, N50 7911 → 7957 bp |
-| REQ050: `unknown_successor` | Wcześniej w genomach z kodami IUPAC (H. pylori NC_000915.1 ma 42 pozycje z takim kodem w 40 ciągach: Y 10, N 8, R 7, S 5, W 5, K 4, M 3) kontig w kopii powtórzenia, po której stoi taki kod, przechodził bez decyzji w ogon innej kopii. | chimery: `cut` 2 (784 bp) → 0, `oracle` 3 (3 888 bp) → 0; CSV nadal 653 wiersze: oznaczone 540 → 539, ambiguous 113 → 114, konteksty < 100 nt 305 → 306; genomy bez takich znaków (np. B. subtilis) dają identyczne pliki |
+| REQ019: deterministyczne przejście | Kolejność, `contig_id` i zbiór zapisanych junctionów zmieniały się między uruchomieniami. | brak pomiaru |
+| REQ046: gałąź startuje od rozgałęzienia | Gałęzie za junctionem z in-degree 1 obsługiwało przejście 2; kontig mógł zacząć się w środku gałęzi, a gałąź rozpadała się na kilka kontigów. | kontigi 4473 → 1361, N50 4905 → 7911 bp; zbiór junctionów i etykiet w CSV bez zmian, zmieniły się konteksty i głębokości części wierszy |
+| REQ049: punkty zbiegu po źródłach | Punkt zbiegu mógł być startem przed źródłem, z którego prowadzi ścieżka do powtórzenia; kontig zaczynał się wtedy na powtórzeniu, a kontekst był samym powtórzeniem (wiersze `ambiguous` z `repeat_len == depth`). | ten sam CSV 653 wierszy: oznaczone 319 → 540, ambiguous 334 → 113, konteksty < 100 nt 422 → 305; kontigi `cut` 1361 → 1071, N50 7911 → 7957 bp |
+| REQ050: `unknown_successor` | W genomach z kodami IUPAC (H. pylori NC_000915.1 ma 42 pozycje z takim kodem w 40 ciągach: Y 10, N 8, R 7, S 5, W 5, K 4, M 3) kontig w kopii powtórzenia, po której stoi taki kod, przechodził bez decyzji w ogon innej kopii. | chimery: `cut` 2 (784 bp) → 0, `oracle` 3 (3 888 bp) → 0; CSV nadal 653 wiersze: oznaczone 540 → 539, ambiguous 113 → 114, konteksty < 100 nt 305 → 306; genomy bez takich znaków (np. B. subtilis) dają identyczne pliki |
 
 Pozostałe ograniczenia:
 

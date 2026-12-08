@@ -97,7 +97,7 @@ Konflikty flag kończące się `ValueError` przed zapisem czegokolwiek: `--no_co
 
 ### evaluate
 
-Ocenia checkpoint na całym CSV lub katalogu (bez podziału), np. zero-shot na nowych genomach.
+Ocenia checkpoint na całym CSV lub katalogu (bez podziału), np. zero-shot na genomach spoza treningu.
 
 | Flaga | Domyślnie | Opis |
 |---|---|---|
@@ -236,11 +236,11 @@ Eksport i plik JSON są powtarzalne bit w bit dla tego samego checkpointu i `uv.
 | Katalog | Co |
 |---|---|
 | `tests/data/` | wczytywanie CSV, zbiór danych, warianty zbioru danych, podziały |
-| `tests/models/` | mv1 i warianty, zgodność domyślnego modelu ze starym |
+| `tests/models/` | mv1 i warianty, zgodność domyślnego modelu z kopiami bez wariantów (`tests/legacy/`, `_LegacyMv1`) |
 | `tests/training/` | trening, flagi, harmonogram LR, metryki, ewaluacja, metadane pochodzenia przebiegu, wybór urządzenia, warianty |
 | `tests/analysis/` | `error_analysis.py` |
 | `tests/hpc/` | skrypty z `experiments/hpc/` |
-| `tests/legacy/` | kopie kodu sprzed wariantów (wzorzec dla testów bit w bit), nie testy |
+| `tests/legacy/` | kopie kodu bez `--cov_mode`, `--joint` i `--no_rc` (wzorzec dla testów bit w bit), nie testy |
 
 `tests/conftest.py` dodaje `ml/` do `sys.path`. Uruchomienie: `cd ml && uv run pytest` (wszystko) lub np. `uv run pytest tests/training`.
 
@@ -251,4 +251,4 @@ Eksport i plik JSON są powtarzalne bit w bit dla tego samego checkpointu i `uv.
 - Wynik zależy od modelu GPU: ten sam kod i ziarno dają różne wyniki na różnych węzłach ([reports/transfer-a-b.md](reports/transfer-a-b.md), 7.8). Porównania robi się więc w obrębie jednego węzła.
 - `test_defaults_reproduce_pre_variant_code_bit_for_bit` (`tests/training/test_train_variants.py`, REQ041): bez flag wariantów trening i ewaluacja dają bit w bit te same wagi, `*_metrics.json`, `training_history.csv`, JSON i predykcje co kopia kodu z `tests/legacy/`. Sprawdzane na CPU dla domyślnych flag, `--augment`, `--no_cov`, `--residual --batchnorm` i konfiguracji ctrl.
 - Każdy przebieg zapisuje commit, `git_dirty` i config w checkpoincie i `*_metrics.json`; bez gita commit pochodzi z `GIT_COMMIT` lub ma wartość `unknown` (REQ031).
-- Obecne pliki CSV nie dają się odtworzyć bit w bit obecnym kodem ([assembler.md](assembler.md), sekcja "Znane ograniczenia"); nowe przebiegi asemblera są deterministyczne (REQ019), a trening na ustalonych plikach jest odtwarzalny.
+- Pliki CSV z `data/training/` powstały przed REQ019, REQ046, REQ049 i REQ050 i nie dają się odtworzyć bit w bit kodem z tymi zmianami ([assembler.md](assembler.md), sekcja "Znane ograniczenia"); przejście grafu jest deterministyczne (REQ019), a trening na ustalonych plikach jest odtwarzalny.

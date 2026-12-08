@@ -53,8 +53,8 @@ Co trafia do CSV i do treningu:
 - Kontekst nie sięga więc przed start kontigu. Najkrótszy możliwy to k nt ((k-1)-mer startowy i jedna krawędź), dla k=21 to 21 nt.
 - Długość kontekstu jest zmienna. Krótszy kontekst ma trzy przyczyny:
   - zamierzona: kontig zaczyna się po wcześniejszym rozgałęzieniu, bo graf nie wie, którędy się tam doszło;
-  - artefakt sprzed REQ046, w obecnych CSV: kontig zaczynał się w środku gałęzi przez przejście 2; nowe przebiegi startują gałąź od rozgałęzienia ([assembler.md](assembler.md), sekcja "Znane ograniczenia");
-  - artefakt sprzed REQ049, w obecnych CSV: kontig zaczynał się w punkcie zbiegu powtórzenia, zamiast przejść przez powtórzenie od sekwencji poprzedzającej powtórzenie, więc część wierszy ma kontekst z samego powtórzenia i etykietę `ambiguous`.
+  - artefakt w CSV z `data/training/` (wygenerowanych przed REQ046): kontig zaczynał się w środku gałęzi przez przejście 2; asembler z REQ046 startuje gałąź od rozgałęzienia ([assembler.md](assembler.md), sekcja "Znane ograniczenia");
+  - artefakt w CSV z `data/training/` (wygenerowanych przed REQ049): kontig zaczynał się w punkcie zbiegu powtórzenia, zamiast przejść przez powtórzenie od sekwencji poprzedzającej powtórzenie, więc część wierszy ma kontekst z samego powtórzenia i etykietę `ambiguous`.
 - Loader odrzuca konteksty krótsze niż `min_context_len` = 10 (REQ005); przy k=21 ten próg nigdy nie działa.
 - `JunctionDataset` bierze ostatnie `context_len` zasad; kodowanie one-hot i wyrównanie opisuje [model-mv1.md](model-mv1.md), Kodowanie wejścia.
 
@@ -153,7 +153,7 @@ Oceniane junctiony to suma `n_junctions` z `experiments/hpc/results/eval_group_*
 
 ## Ograniczenia danych
 
-- Rozkład długości kontekstu w cerevisiae i wpływ długości okna na wynik są w [reports/single-organism.md](reports/single-organism.md), sekcje 4.2 i 4.3; dłuższe okno nie zmieniało wyraźnie wyniku mv1 sprzed strojenia, a na modelu po strojeniu (zawsze `--context_len 150`) tego nie testowano.
+- Rozkład długości kontekstu w cerevisiae i wpływ długości okna na wynik są w [reports/single-organism.md](reports/single-organism.md), sekcje 4.2 i 4.3; dłuższe okno nie zmieniało wyraźnie wyniku mv1 w eksperymentach z jednym organizmem, a w konfiguracjach ze strojenia (zawsze `--context_len 150`) tego nie testowano.
 - Kontekst ma zmienną długość (zob. sekcja o kontekście). W cerevisiae 2 291 z 3 965 labeled wierszy (58%) ma `context_seq` < 100 nt; liczba łączy wszystkie przyczyny, a udział kontigów startujących w środku gałęzi nie był mierzony. Dla danych A/B udział krótkich kontekstów nie był liczony.
 - Przy domyślnym kodowaniu i krótkim kontekście junction nie leży na stałej pozycji tensora, a przy `--context_len 150` (eksperymenty A/B) co najmniej 50 pozycji to dopełnienie zerami ([model-mv1.md](model-mv1.md), Kodowanie wejścia; [reports/transfer-a-b.md](reports/transfer-a-b.md), 7.2).
 - Ten sam węzeł w wielu wierszach, często z różnymi etykietami (REQ022).
