@@ -115,7 +115,9 @@ impl BranchResolver for MaxCoverageResolver {
 /// Follows the branch that the reference genome labels as correct, using the
 /// same labeling as the training data (`find_ground_truth` on the last
 /// `context_len` bases of the contig). Cuts when the label is `Ambiguous` or
-/// `NotFound`. An upper bound for any resolver that sees the same context.
+/// `NotFound`. A reference for join correctness given the same context, not
+/// an upper bound for contig-level metrics such as N50 or NGA50 (the oracle's
+/// N50 can be lower than the model's).
 pub struct OracleResolver {
     reference: String,
     min_branch_coverage: u32,
