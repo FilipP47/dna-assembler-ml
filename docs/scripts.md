@@ -119,7 +119,7 @@ Oba można uruchomić lokalnie przed commitem. Testy skryptów z `experiments/hp
 
 - `rust`: instaluje Rust 1.91.1 i sprawdza zgodność z `rust-toolchain.toml`, potem `cargo fmt --check`, `cargo clippy --all-targets --locked -- -D warnings`, `cargo test --locked` i `cargo doc --no-deps --locked` z `RUSTDOCFLAGS=-D warnings`.
 - `rust-ml`: te same kroki co `rust` (bez `fmt`) z `--features ml`.
-- `python`: w `ml/` `uv sync --frozen --group export` (uv 0.11.2; grupa `export` jest potrzebna testom eksportu ONNX), `ruff format --check` i `ruff check` dla `ml/`, `experiments/hpc/*.py` i `experiments/eval_contigs.py`, `pytest`, potem `doorstop --error-all`, `doorstop publish all public` i artefakt `requirements-html`.
+- `python`: w `ml/` `uv sync --frozen --group export` (uv 0.11.2; grupa `export` jest potrzebna testom eksportu ONNX), `ruff format --check` i `ruff check` dla `ml/`, `experiments/hpc/*.py` i `experiments/eval_contigs.py`, `pytest`, potem `doorstop --error-all`, `doorstop publish all public` i artefakt `requirements-html`, a na końcu pdoc i artefakt `ml-api-html` (sekcja [Dokumentacja generowana](#dokumentacja-generowana)).
 - `hpc-scripts`: uruchamia każdy `experiments/hpc/check_*.sh`.
 
 ### Doorstop
@@ -130,5 +130,18 @@ Wymagania są w Doorstopie w `reqs/`: `CAT` (kategorie), `REQ` (wymagania) i `TS
 uv run --project ml doorstop --error-all          # walidacja
 uv run --project ml doorstop review all           # po zatwierdzeniu zmienionej treści
 uv run --project ml doorstop clear all            # po zatwierdzeniu zmienionych linków
-uv run --project ml doorstop publish all ./public # HTML i traceability.csv
 ```
+
+HTML wymagań: sekcja [Dokumentacja generowana](#dokumentacja-generowana).
+
+## Dokumentacja generowana
+
+Dokumentacja API i HTML wymagań powstają z kodu i z `reqs/`; katalogi wyjściowe są w `.gitignore` i nie są commitowane. Polecenia z katalogu głównego repo:
+
+```
+cargo doc --no-deps --locked --features ml                    # rustdoc: target/doc/
+uv run --project ml --no-sync doorstop publish all public     # wymagania i traceability.csv: public/
+cd ml && uv run --frozen --with pdoc==16.0.0 pdoc data models training analysis main -o ../ml-api-html   # API ml/: ml-api-html/
+```
+
+CI wykonuje te same polecenia (sekcja [CI](#ci)): `cargo doc` z `RUSTDOCFLAGS=-D warnings` bez zachowania wyniku, a HTML wymagań i pdoc (ten do katalogu tymczasowego) zachowuje jako artefakty `requirements-html` i `ml-api-html`. pdoc nie jest zależnością w `ml/uv.lock`; `--with` instaluje go tylko na czas polecenia. Błąd importu modułu kończy pdoc kodem 1.

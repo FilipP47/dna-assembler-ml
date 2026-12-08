@@ -1,6 +1,6 @@
 # Odtworzenie wyników
 
-Skrypty, komendy, surowe wyniki i commity, z których powstały wyniki w raportach i w README. Commit to stan kodu, z którego uruchomiono przebieg.
+Skrypty, komendy, surowe wyniki i commity, z których powstały wyniki w raportach i w README. Commit to stan kodu, z którego uruchomiono przebieg. Dokumentacja generowana z kodu i z `reqs/` ([scripts.md](scripts.md), sekcja "Dokumentacja generowana") nie jest częścią wyników.
 
 ## Etap 1-2: jeden organizm i transfer
 
