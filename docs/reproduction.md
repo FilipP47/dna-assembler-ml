@@ -63,7 +63,7 @@ Model w repozytorium i ocena kontigów z [README](../README.md), sekcje "Model w
 | Model wdrożony: przebieg `h32_no_rc_s42` (wiersz `h32_no_rc` zestawu `h32_variants`, ziarno 42; zero-shot 80,27%) | `experiments/hpc/tune_array.sh` (zadanie 3) | checkpoint i `h32_no_rc_s42_metrics.json` w kopii zapasowej poza repo | fbb99b2 (`git_commit` w `h32_no_rc_s42_metrics.json`, `git_dirty=False`) |
 | Eksport ONNX `models/mv1_group_a_farthest.onnx` i zgodność z PyTorch (md5 w README) | `ml/main.py export`, `python3 -m training.golden`; testy `cargo test --features ml` (`golden_scores_match_pytorch`) i `ml/tests/training/test_export.py` | `models/mv1_group_a_farthest.onnx`, `tests/fixtures/mv1_golden.json` (w repo) | 0f20e45 (ostatnia zmiana pliku ONNX) |
 | Ocena kontigów: `cut`, `maxcov`, `model`, `oracle` | `experiments/eval_contigs.py` | `results.tsv`, `summary.tsv`, `model_counters.tsv` w `--out-dir` poza repo | 22fc005 |
-| Analiza progów marginesu `model@0.72`, `model@2.17`, `model@5.63`, `model@11.34` | `experiments/eval_contigs.py --min-margins` | `results_threshold.tsv`, `summary_threshold.tsv`, `model_counters_threshold.tsv` w `--out-dir` poza repo | cf33a87 (asembler); skrypt jak w 7ae026b |
+| Analiza progów marginesu `model@0.72`, `model@2.17`, `model@5.63`, `model@11.34`; progi to kwantyle 10, 25, 50 i 75% rozkładu marginesów na GCF_002587005.1 (zob. „Pochodzenie progów marginesu”) | `experiments/eval_contigs.py --min-margins` | `results_threshold.tsv`, `summary_threshold.tsv`, `model_counters_threshold.tsv` w `--out-dir` poza repo | cf33a87 (asembler); skrypt jak w 7ae026b |
 
 Trening modelu (z `experiments/hpc/`), eksport i zgodność (z `ml/`, grupa zależności `export`; komenda `training.golden`: [ml.md](ml.md), sekcja "Model w repozytorium") oraz ocena kontigów (z korzenia repozytorium):
 
@@ -83,3 +83,13 @@ python3 experiments/eval_contigs.py --quast quast-venv/bin/quast.py --min-margin
 - Główny przebieg używał pliku ONNX sprzed 0f20e45 (md5 `2832e265ae8df506b542af22fe3740e3`); 0f20e45 usuwa tylko metadane debug, a wagi i węzły grafu obu plików są identyczne.
 - Commity po 22fc005 zmieniające kod nie zmieniają wyników: `--min-margin` ma domyślnie 0 (bez progu), `--kmer-length` to nowa nazwa `--k`, `-r` i `--joint` w eksporcie zmieniają tylko obsługę flag, a pozostałe zmiany to komentarze, dokumentacja Rust i numer wersji.
 - Stan drzewa roboczego w czasie przebiegów nie jest znany, bo logi nie zapisują `git_dirty`.
+
+### Pochodzenie progów marginesu
+
+Progi to kwantyle 10, 25, 50 i 75% rozkładu marginesów na GCF_002587005.1: 0,7174, 2,1671, 5,6330 i 11,3419, zaokrąglone do 0,01. Zapisuje je linia `Model:` (`margin p10/p25/p50/p75/p90 0.7174/2.1671/5.6330/11.3419/15.7369`) w logach `margin-check/` z 2026-12-06 i w ponownym przebiegu obecnym kodem z tymi samymi odczytami (k=21, pokrycie 100x, ziarno 42, 1136 decyzji). Odtworzenie z korzenia repozytorium, z referencją pobraną przez `eval_contigs.py`:
+
+```
+cargo build --release --locked --features ml
+./target/release/dna-assembler simulate --reference <out-dir>/genomes/GCF_002587005.1.fna --output reads.fasta --coverage 100 --seed 42
+./target/release/dna-assembler assemble --input reads.fasta --kmer-length 21 --resolver model --model models/mv1_group_a_farthest.onnx --results-dir mq 2>&1 | grep 'Model:'
+```

@@ -155,7 +155,7 @@ Resolver (`src/pipeline/resolver.rs`) dostaje graf, węzeł rozgałęzienia i se
 - Gdy margines jest mniejszy od X, resolver tnie, jak przy mniej niż 2 kandydatach.
 - Remis (margines 0) jest cięty przy każdym X > 0.
 - X = 0 to wartość domyślna, więc przebieg bez opcji to przebieg z X = 0; taki próg nigdy nie tnie (test `tests/cli_pipeline.rs::model_min_margin_cuts_low_margin_decisions`: przy `--min-margin 0` log podaje `min margin 0: cut 0`).
-- Linia `Model:` w logu podaje dodatkowo próg, liczbę decyzji uciętych przez próg (`min margin X: cut N`) i kwantyle 10/25/50/75/90% marginesów wszystkich decyzji.
+- Linia `Model:` w logu podaje dodatkowo próg, liczbę decyzji uciętych przez próg (`min margin X: cut N`) i kwantyle 10/25/50/75/90% marginesów wszystkich decyzji. Progi użyte w ocenie kontigów i ich pochodzenie: [README](../README.md), sekcja "Ocena kontigów (QUAST)".
 - Licznik `differs from maxcov` porównuje argmax modelu z `maxcov` przed sprawdzeniem progu.
 - Liczba decyzji nie zależy od progu. Resolver jest pytany po każdym przejściu krawędzi wchodzącej do junctionu, a każda krawędź trafia do dokładnie jednego kontigu niezależnie od cięć (REQ047). Próg zmienia tylko, ile decyzji kończy się cięciem.
 
