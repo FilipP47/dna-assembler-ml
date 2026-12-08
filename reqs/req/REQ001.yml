@@ -12,6 +12,6 @@ references:
   type: file
 - path: src/pipeline/assembler/simple.rs
   type: file
-reviewed: 1F73trFD8-ssuN8KSg5ozBTMoEO5WYkofZs5sMlrolU=
+reviewed: dg30KAHN49a50Brvu-FdJi-x-b-wf6mcas56kIAmKPM=
 text: |
-  Dla genomu referencyjnego (FASTA) i zadanego --kmer-length (krótko -k, ukryty alias --k) podkomenda `pipeline` symuluje odczyty, buduje graf de Bruijna i zapisuje `<results-dir>/contigs.fasta`. Domyślne k w CLI to 31, eksperymenty używają k=21.
+  Dla genomu referencyjnego (FASTA) i zadanego --kmer-length (krótko -k, ukryty alias --k) podkomenda `pipeline` symuluje odczyty, buduje graf de Bruijna i zapisuje `<results-dir>/contigs.fasta`. Domyślne k w CLI to 31, eksperymenty używają k=21. k spoza zakresu 2..64 kończy się błędem "k must be between 2 and 64" w `pipeline` i `assemble`, bez panic.

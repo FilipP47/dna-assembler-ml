@@ -81,13 +81,18 @@ pub struct DeBruijnGraph {
 impl DeBruijnGraph {
     /// Build the de Bruijn graph from a slice of DNA reads.
     ///
+    /// `k` must be between 2 and 64 (a node is a (k-1)-mer and an edge a
+    /// k-mer, both stored in a 64-base `DnaKey`); other values are an error.
     /// Reads shorter than `k` are silently skipped.
     /// K-mer windows containing non-ACGT bases (e.g. 'N') are skipped; the
     /// (k-1)-mer directly before such a base is flagged `unknown_successor`
     /// when it is a node of the graph, so traversal cuts there instead of
     /// following another copy of that (k-1)-mer.
     pub fn build(reads: &[DnaRead], k: usize) -> Result<Self> {
-        anyhow::ensure!(k >= 2, "k must be at least 2");
+        anyhow::ensure!(
+            (2..=64).contains(&k),
+            "k must be between 2 and 64 (got {k})"
+        );
 
         let mut graph = DeBruijnGraph {
             nodes: HashMap::new(),

@@ -26,7 +26,7 @@ Flagi i wartości domyślne:
 | `--seed` | simulate, pipeline | 42 | ziarno generatora liczb pseudolosowych (REQ004) |
 | `-o, --output` | simulate | `reads.fasta` | plik FASTA z odczytami |
 | `-i, --input` | assemble | wymagana | plik z odczytami |
-| `-k, --kmer-length` | assemble, pipeline | 31 | długość k-meru (eksperymenty: 21, REQ001); `--k`: ukryty alias `--kmer-length` |
+| `-k, --kmer-length` | assemble, pipeline | 31 | długość k-meru, 2..64 (eksperymenty: 21, REQ001); `--k`: ukryty alias `--kmer-length` |
 | `--results-dir` | assemble, pipeline | `results` | katalog wyników |
 | `--analyze` | assemble, pipeline | wyłączona | zapisuje cechy każdego rozgałęzienia, w którym wołany jest analizator (także tych, które nie są junctionami w sensie REQ024), do `<results-dir>/junctions.csv`; kolumny: `depth`, `out_degree`, `in_degree`, `cov_A`…`cov_T`, `cov_ratio`, `reads` (suma pokryć gałęzi, nie liczba odczytów); flagi `sequence_context` i `local_graph` w `AnalysisOptions` nie są jeszcze wypełniane |
 | `--save-reads` | pipeline | wyłączona | zapisuje odczyty do `<results-dir>/reads.fasta` |
@@ -79,7 +79,7 @@ Przykład z eksperymentów:
 - Węzły to (k-1)-mery, krawędzie to k-mery; oba w `HashMap`.
 - Nowy k-mer tworzy krawędź z pokryciem 1, powtórzony zwiększa `coverage` o 1.
 - Węzeł ma tablice `out_edges[4]` i `in_edges[4]` indeksowane zasadą A/C/G/T, więc stopień wynosi najwyżej 4.
-- Odczyty krótsze niż k i okna z zasadą spoza ACGT (np. N albo kod IUPAC) są pomijane; k < 2 to błąd.
+- Odczyty krótsze niż k i okna z zasadą spoza ACGT (np. N albo kod IUPAC) są pomijane; k spoza zakresu 2..64 to błąd (REQ001).
 - (k-1)-mer stojący w odczycie tuż przed zasadą spoza ACGT, jeśli jest węzłem grafu, dostaje flagę `unknown_successor`: jedna z jego kontynuacji jest nieznana, bo jej k-mer pominięto (REQ050).
 
 ### Przejście grafu i cięcie kontigów

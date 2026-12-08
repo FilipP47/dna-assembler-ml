@@ -181,6 +181,34 @@ fn junctions_csv_is_written_only_with_analyze() {
 }
 
 #[test]
+fn k_outside_2_to_64_is_rejected() {
+    let dir = tempfile::tempdir().unwrap();
+    let fasta = dir.path().join("synthetic.fna");
+    write_fasta(&fasta, &genome_with_repeats());
+    for k in ["1", "65", "100"] {
+        for cmd in ["pipeline", "assemble"] {
+            let mut c = cargo_bin_cmd!("dna-assembler");
+            c.arg(cmd);
+            if cmd == "pipeline" {
+                c.arg("--reference").arg(&fasta);
+            } else {
+                c.arg("--input").arg(&fasta);
+            }
+            let output = c
+                .args(["--kmer-length", k])
+                .arg("--results-dir")
+                .arg(dir.path().join("results"))
+                .output()
+                .unwrap();
+            let stderr = String::from_utf8_lossy(&output.stderr);
+            assert!(!output.status.success(), "{cmd} -k {k} succeeded");
+            assert!(stderr.contains("k must be"), "{cmd} -k {k}: {stderr}");
+            assert!(!stderr.contains("panicked"), "{cmd} -k {k}: {stderr}");
+        }
+    }
+}
+
+#[test]
 fn pipeline_default_k_is_31() {
     let dir = tempfile::tempdir().unwrap();
 

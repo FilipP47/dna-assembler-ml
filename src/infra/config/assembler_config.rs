@@ -51,7 +51,7 @@ impl AssemblerConfigBuilder {
         self
     }
 
-    /// Set the k-mer length (default: 31).
+    /// Set the k-mer length (default: 31). `build` rejects k outside 2..=64.
     pub fn k(mut self, k: usize) -> Self {
         self.k = Some(k);
         self
@@ -73,7 +73,7 @@ impl AssemblerConfigBuilder {
     /// Validate all fields and build the final `AssemblerConfig`.
     ///
     /// # Errors
-    /// Returns an error if `input_path` was not set or `k < 2`.
+    /// Returns an error if `input_path` was not set or `k` is outside 2..=64.
     pub fn build(self) -> Result<AssemblerConfig> {
         let input_path = self
             .input_path
@@ -82,8 +82,8 @@ impl AssemblerConfigBuilder {
         let k = self.k.unwrap_or(31);
         let output_dir = self.output_dir.unwrap_or_else(|| PathBuf::from("output"));
 
-        if k < 2 {
-            bail!("k must be at least 2 (got {})", k);
+        if !(2..=64).contains(&k) {
+            bail!("k must be between 2 and 64 (got {})", k);
         }
         // k should be odd to avoid palindrome ambiguity (convention, not hard requirement)
         if k.is_multiple_of(2) {

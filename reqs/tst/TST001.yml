@@ -4,12 +4,12 @@ header: |
   Test integracyjny potoku
 level: 1.1
 links:
-- REQ001: 2jZAUB-g9RtbWO0qL3H85QCm8UxOG_wGK9_Q3ry_a1A=
+- REQ001: 6ETLfyi3cmGGTaIKFTpx_CT9PgVScpFWwrd5f1zMsqQ=
 normative: true
 ref: ''
 references:
 - path: tests/cli_pipeline.rs
   type: file
-reviewed: oSEXco4EKy7Hfy21BDFGu7M2_SSUjfxWVQ6YrKCLsNg=
+reviewed: vBOKQ3OyT-X_vz1qVnbt_r7p3tEQb_gOZkcqHOZj9nA=
 text: |
-  tests/cli_pipeline.rs::pipeline_writes_contigs_and_training_csv_schema (pipeline na syntetycznym genomie 4 kb z powtórzeniem zapisuje niepusty <results-dir>/contigs.fasta z samymi ACGT), ::pipeline_default_k_is_31 (bez --kmer-length w CSV jest k=31 i node_seq ma 30 nt), ::kmer_length_spellings_give_identical_contigs (--kmer-length 21, --k 21 i -k 21 dają identyczny contigs.fasta), ::help_shows_kmer_length_and_hides_k_alias (--help podkomend pipeline i assemble pokazuje -k, --kmer-length i nie pokazuje --k). ::junctions_csv_is_written_only_with_analyze (z --gen-train-data stdout nie wspomina junctions.csv, zawiera "Branching nodes analyzed: " i plik nie powstaje; z --analyze <results-dir>/junctions.csv istnieje).
+  tests/cli_pipeline.rs::pipeline_writes_contigs_and_training_csv_schema (pipeline na syntetycznym genomie 4 kb z powtórzeniem zapisuje niepusty <results-dir>/contigs.fasta z samymi ACGT), ::pipeline_default_k_is_31 (bez --kmer-length w CSV jest k=31 i node_seq ma 30 nt), ::kmer_length_spellings_give_identical_contigs (--kmer-length 21, --k 21 i -k 21 dają identyczny contigs.fasta), ::help_shows_kmer_length_and_hides_k_alias (--help podkomend pipeline i assemble pokazuje -k, --kmer-length i nie pokazuje --k). ::k_outside_2_to_64_is_rejected (pipeline i assemble z -k 1, 65 i 100: kod != 0, stderr zawiera "k must be", bez "panicked"), ::junctions_csv_is_written_only_with_analyze (z --gen-train-data stdout nie wspomina junctions.csv, zawiera "Branching nodes analyzed: " i plik nie powstaje; z --analyze <results-dir>/junctions.csv istnieje).
