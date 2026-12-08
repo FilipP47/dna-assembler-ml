@@ -13,7 +13,7 @@ TEST_DIR = BASE / "data/training/group_a/farthest_test"
 TRAIN_LIST = BASE / "experiments/hpc/data/genomes_ecoli/output/train_90_for_farthest_split.txt"
 DIST_MATRIX = BASE / "experiments/hpc/data/genomes_ecoli/distance_matrix_triangle.txt"
 
-# Znana srednia celnosc per organizm (z collect_repeats.py, 3 seedy, farthest)
+# Mean accuracy per organism from collect_repeats.py (3 seeds, farthest split).
 KNOWN_ACCURACY = {
     "GCF_000618905.3": 65.92,
     "GCF_017639185.1": 68.97,
@@ -27,7 +27,6 @@ KNOWN_ACCURACY = {
     "GCF_041005995.1": 80.60,
 }
 
-# --- 1. Statystyki repeat_len / cov_ratio_max per organizm z CSV ---
 print("=== Statystyki danych per organizm (z CSV testowych) ===")
 csv_stats = {}
 for csv_file in sorted(TEST_DIR.glob("*.csv")):
@@ -51,7 +50,6 @@ for csv_file in sorted(TEST_DIR.glob("*.csv")):
         "mean_ctx_len": mean_ctx_len,
     }
 
-# --- 2. Odleglosc Mash do najblizszego sasiada w train_90 ---
 print("=== Wczytywanie macierzy odleglosci Mash ===")
 train_accs = set(TRAIN_LIST.read_text().split())
 
@@ -63,8 +61,7 @@ def parse_mash_triangle(path):
     mat = [[0.0] * n for _ in range(n)]
     for i, line in enumerate(lines[1:1 + n]):
         parts = line.split("\t")
-        # fix: mash embeduje ORYGINALNA sciezke wejsciowa (fasta/ACC.fna), nie
-        # prefix -o (sketches/ACC) - trzeba wziac .stem, nie .name
+        # mash stores the input path (fasta/ACC.fna), not the -o prefix, so take .stem.
         name = Path(parts[0]).stem
         names.append(name)
         dists = [float(x) for x in parts[1:]]
@@ -87,7 +84,6 @@ for acc in KNOWN_ACCURACY:
     dists_to_train = [matrix[acc][t] for t in train_accs if t in matrix[acc]]
     min_dist[acc] = min(dists_to_train) if dists_to_train else None
 
-# --- 3. Polaczona tabela, posortowana po celnosci ---
 print("\n" + "=" * 100)
 print(f"{'organizm':<20} {'accuracy':>9} {'n':>6} {'%rep=0':>8} {'mean_rep':>9} {'mean_cov':>9} {'%cov<0.55':>10} {'min_dist_train':>15}")
 print("-" * 100)
@@ -99,7 +95,6 @@ for acc, accuracy in sorted(KNOWN_ACCURACY.items(), key=lambda x: x[1]):
           f"{s.get('mean_cov_ratio', 0):>9.3f} {s.get('pct_cov_low', 0):>9.1f}% "
           f"{md if md is not None else '?':>15}")
 
-# --- 4. Korelacje (proste, Pearson) ---
 print("\n=== Korelacje z accuracy (Pearson r) ===")
 import numpy as np
 accs_sorted = sorted(KNOWN_ACCURACY.keys())

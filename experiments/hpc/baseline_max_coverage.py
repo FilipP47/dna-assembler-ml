@@ -14,8 +14,8 @@ from collections import defaultdict
 
 BASES = ["A", "C", "G", "T"]
 
-MIN_CONTEXT_LEN = 10  # domyslne z main.py evaluate
-MIN_BRANCH_LEN  = 5   # domyslne z main.py evaluate
+MIN_CONTEXT_LEN = 10  # main.py evaluate default
+MIN_BRANCH_LEN  = 5   # main.py evaluate default
 
 ROOT = Path(os.environ.get("ROOT", Path(__file__).resolve().parents[2]))
 BASE_DIR = ROOT / "data/training"
@@ -69,7 +69,7 @@ def evaluate_file(csv_path: Path) -> dict:
                 except ValueError:
                     covs[b] = -1.0
 
-            pred = max(BASES, key=lambda b: covs[b])  # tie-break: kolejnosc A,C,G,T
+            pred = max(BASES, key=lambda b: covs[b])  # ties go to the first base in A, C, G, T order
             if pred == gt:
                 correct += 1
 

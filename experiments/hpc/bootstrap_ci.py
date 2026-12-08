@@ -199,9 +199,7 @@ def resample_weights(
             flat = (np.arange(chunk)[:, None] * n + idx).ravel()
             yield np.bincount(flat, minlength=chunk * n).reshape(chunk, n)
         elif level == "genome":
-            # Times each genome is drawn; a genome drawn c times contributes
-            # c independent resamples of its junctions, i.e. one multinomial
-            # draw of c * size over its junctions.
+            # A genome drawn c times gives one multinomial draw of c * size over its junctions.
             picks = rng.multinomial(
                 len(sizes), np.full(len(sizes), 1 / len(sizes)), size=chunk
             )

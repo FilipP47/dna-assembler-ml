@@ -11,7 +11,7 @@ base = ROOT / "results/eval_repeats"
 variants = ["group_a_farthest", "group_a_random", "group_b_farthest", "group_b_random"]
 seeds = [42, 123, 7]
 
-# Krok 1: per-seed, srednia wazona po 10 organizmach (jak w oryginalnej tabeli)
+# Per seed: mean over the organisms weighted by n_junctions.
 per_seed_acc = defaultdict(dict)  # variant -> {seed: weighted_acc}
 per_organism = defaultdict(lambda: defaultdict(list))  # variant -> organism -> [acc_per_seed]
 

@@ -9,13 +9,12 @@ import statistics
 ROOT = Path(os.environ.get("ROOT", Path(__file__).resolve().parents[2]))
 ckpt_dir = ROOT / "results/checkpoints_solo"
 
-# nazwa pliku: mv1_siamese_cnn_solo_<grp>_<acc>_seed<seed>_best.pt
+# File name: mv1_siamese_cnn_solo_<grp>_<acc>_seed<seed>_best.pt
 by_org = defaultdict(list)
 
 for pt_file in sorted(ckpt_dir.glob("*_best.pt")):
     ckpt = torch.load(pt_file, map_location="cpu", weights_only=False)
     name = pt_file.stem.replace("mv1_siamese_cnn_solo_", "").replace("_best", "")
-    # name = "<grp>_<acc>_seed<seed>"
     parts = name.rsplit("_seed", 1)
     org_key = parts[0]  # "<grp>_<acc>"
     val_acc = ckpt.get("val_junction_accuracy")

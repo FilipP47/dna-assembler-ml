@@ -71,7 +71,6 @@ for csv_file in sorted(TEST_DIR.glob("*.csv")):
 
     print(f"  {organism}: {len(dataset)} pary przetworzone")
 
-# junction-level correctness (wszystkie pary danego junctionu musza byc poprawne)
 res_df = pl.DataFrame(all_results, schema=["organism", "junction_id_local", "correct"], orient="row")
 junc_correct = (
     res_df.group_by(["organism", "junction_id_local"])
@@ -80,11 +79,7 @@ junc_correct = (
 
 print(f"\nLaczna liczba unikalnych junctionow ocenionych: {junc_correct.height}")
 
-# Teraz trzeba dolaczyc repeat_len / cov_ratio_max z oryginalnych CSV.
-# junction_id w JunctionDataset to RAW junction_id z CSV (loader offsetuje go
-# TYLKO przy laczeniu wielu plikow w jeden katalog - tu kazdy plik czytany
-# osobno, wiec junction_id_local odpowiada oryginalnemu junction_id z tego
-# jednego pliku CSV organizmu).
+# Each CSV is loaded alone, so junction_id_local is the raw junction_id of that CSV.
 meta_rows = []
 for csv_file in sorted(TEST_DIR.glob("*.csv")):
     organism = csv_file.stem.replace("_training", "")
@@ -105,7 +100,6 @@ meta_df = meta_df.rename({"junction_id": "junction_id_local"})
 merged = junc_correct.join(meta_df, on=["organism", "junction_id_local"], how="inner")
 print(f"Po polaczeniu z metadanymi: {merged.height} junctionow (z {junc_correct.height} ocenionych)")
 
-# --- Rozbicie po repeat_len ---
 print("\n=== Trafnosc wg repeat_len ===")
 bins = [(0, 0), (1, 2), (3, 5), (6, 10), (11, 20), (21, 10**9)]
 for lo, hi in bins:
@@ -117,7 +111,6 @@ for lo, hi in bins:
     label = f"{lo}" if lo == hi else (f">={lo}" if hi >= 10**9 else f"{lo}-{hi}")
     print(f"  repeat_len {label:<8} n={n:5d}  model_acc={acc*100:6.2f}%")
 
-# --- Rozbicie po cov_ratio_max ---
 print("\n=== Trafnosc wg cov_ratio_max ===")
 cov_bins = [(0.0, 0.55), (0.55, 0.60), (0.60, 0.65), (0.65, 0.70), (0.70, 0.80), (0.80, 1.01)]
 for lo, hi in cov_bins:

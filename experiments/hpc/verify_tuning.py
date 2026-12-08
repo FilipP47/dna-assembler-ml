@@ -49,17 +49,14 @@ DEFAULT_TEST_DATA = "group_a/farthest_test"
 EXPECTED_JUNCTIONS = {"group_a/farthest_test": 6345}
 SMOKE_OVERRIDES = {"epochs": 2, "early_stop": 2, "warmup_epochs": 0}
 
-# Expected node (short hostname) and GPU name substring per set; require_log
-# makes a run without a tune_*.out log a problem (glasser runs predate the log).
+# Expected node and GPU substring per set; require_log: a run without tune_*.out is a problem.
 EXPECTED_ENV: dict[str, dict[str, Any]] = {
     "glasser": {"hostname": "glasser", "gpu": None, "require_log": False},
     "h32_variants": {"hostname": "h32", "gpu": "RTX PRO 6000", "require_log": True},
     "h32_confirm": {"hostname": "h32", "gpu": "RTX PRO 6000", "require_log": True},
 }
 
-# main.py train flags the sweep uses: name -> (type, default). bool = store_true
-# (no_cov is the config key main.py's provenance derives from use_cov).
-# context_len defaults to None in argparse and is recorded as 100 for non-joint runs.
+# Sweep flags as stored in config: name -> (type, default); bool = store_true, context_len resolved.
 FLAG_SPECS: dict[str, tuple[type, Any]] = {
     "epochs": (int, 50),
     "early_stop": (int, 10),
@@ -79,8 +76,7 @@ FLAG_SPECS: dict[str, tuple[type, Any]] = {
     "joint_ctx_len": (int, 64),
     "joint_branch_len": (int, 64),
 }
-# Keys added with the model variants: runs trained before them lack the keys,
-# which is fine as long as the expected value is the default.
+# A run without one of these keys passes when the expected value is the default.
 VARIANT_KEYS = {
     "cov_mode",
     "cov_dropout",
@@ -244,7 +240,7 @@ def check_flags(config: dict[str, Any], expected: dict[str, Any]) -> list[str]:
     for key, want in expected.items():
         if key not in config:
             if key in VARIANT_KEYS and want == FLAG_SPECS[key][1]:
-                continue  # trained before the key existed; default behaviour
+                continue  # key absent: default behaviour
             problems.append(f"config bez klucza {key}")
         elif config[key] != want:
             problems.append(f"config {key}={config[key]!r}, oczekiwano {want!r}")
