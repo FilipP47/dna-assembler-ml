@@ -9,10 +9,7 @@
 #SBATCH --mem=8G
 #SBATCH --time=00:15:00
 
-# Build the dna-assembler release binary. Needed before any of the
-# gen_group_a/gen_group_b tasks (they call ./target/release/dna-assembler
-# directly and don't build it themselves). Safe to run both under sbatch
-# and directly (./build.sh) in a local/Docker shell.
+# Build the release binary that the gen_group_a/gen_group_b tasks call; runs under sbatch or directly.
 set -euo pipefail
 [ -f "$HOME/.cargo/env" ] && source "$HOME/.cargo/env"
 HPC_DIR="${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"

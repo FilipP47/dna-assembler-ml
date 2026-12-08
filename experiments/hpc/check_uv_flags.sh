@@ -1,17 +1,8 @@
 #!/bin/bash
-# Static lint for uv invocations, in the style of check_sbatch_paths.sh.
-#
-# Rules (see README.md, section "Kolejnosc uruchamiania"):
-#   - every `uv run` in experiments/hpc/**/*.sh has --no-sync; a plain
-#     `uv run` re-syncs the venv to the default groups (dev + cpu) and swaps
-#     the cu128 torch for the CPU wheel (job 94575),
-#   - every `uv sync` in experiments/hpc/**/*.sh and in the Dockerfile has
-#     --frozen, so uv.lock is installed as is and never re-resolved,
-#   - the Dockerfile sets ENV UV_NO_SYNC=1.
-#
-# Comment lines and `echo` lines are ignored (they only mention the command).
-#
-# Usage: ./check_uv_flags.sh   (exits 1 and prints offending lines on failure)
+# Static lint of uv calls in experiments/hpc/**/*.sh and the Dockerfile (README.md, "Kolejnosc uruchamiania").
+# `uv run` needs --no-sync: a plain run re-syncs the default groups and swaps cu128 torch for the CPU wheel.
+# `uv sync` needs --frozen, the Dockerfile ENV UV_NO_SYNC=1; comment and echo lines are skipped.
+# Usage: ./check_uv_flags.sh (exit 1 and the offending lines on failure).
 set -euo pipefail
 
 HPC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

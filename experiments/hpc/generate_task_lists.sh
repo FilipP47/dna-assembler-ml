@@ -3,7 +3,7 @@ set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 cd "$ROOT"
 
-# --- Lista 1: powtorzenia 4 glownych wariantow transferu (3 seedy kazdy) ---
+# List 1: the 4 main transfer variants x 3 seeds.
 > repeat_variant_tasks.txt
 for variant in group_a_farthest group_a_random group_b_farthest group_b_random; do
     case $variant in
@@ -18,7 +18,7 @@ for variant in group_a_farthest group_a_random group_b_farthest group_b_random; 
 done
 echo "repeat_variant_tasks.txt: $(wc -l < repeat_variant_tasks.txt) zadan"
 
-# --- Lista 2: solo baseline (5 seedow x kazdy unikalny organizm z A i B) ---
+# List 2: solo baseline, 5 seeds x each held-out organism of A and B.
 > solo_tasks.txt
 for grp in a b; do
     outdir="experiments/hpc/data/genomes_ecoli"

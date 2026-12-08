@@ -1,5 +1,5 @@
 #!/bin/bash
-# Odpalic PO zakonczeniu generacji (na wezle loginowym, lekkie - tylko symlinki)
+# Run on the login node after data generation finishes; it only creates symlinks.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 cd "$ROOT"

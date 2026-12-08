@@ -24,8 +24,7 @@ if [ ! -f "$HPC_DIR/config.sh" ]; then
 fi
 source "$HPC_DIR/config.sh"
 
-# Per-task venv: array tasks run concurrently on a shared filesystem, so
-# each gets its own uv-managed environment instead of racing on one.
+# Per-task venv: concurrent array tasks on a shared filesystem would race on one.
 export UV_PROJECT_ENVIRONMENT="$SLURM_SUBMIT_DIR/venv-train-${SLURM_ARRAY_JOB_ID}-${SLURM_ARRAY_TASK_ID}"
 uv sync --frozen --project "$ROOT/ml" $UV_SYNC_EXTRA_ARGS
 echo "[$(date +%T)] Zaleznosci gotowe."

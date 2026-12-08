@@ -1,23 +1,7 @@
 #!/bin/bash
-# Static lint: catches the job-91700 bug class before it hits the queue.
-#
-# Under sbatch, SLURM copies the submitted script into a spool directory
-# (/var/spool/slurmd/job<ID>/...) before running it, so a script that
-# resolves its own location via `dirname "${BASH_SOURCE[0]}"` no longer
-# finds the repo - "No such file or directory" when it then tries to
-# source a sibling file (job 91700, smoke_test_train.sh:17 at the time).
-#
-# The fix is $SLURM_SUBMIT_DIR as the primary source, with BASH_SOURCE
-# only as a fallback for direct (non-sbatch) execution, e.g.:
-#   HPC_DIR="${SLURM_SUBMIT_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)}"
-#
-# So this check does NOT ban `dirname "${BASH_SOURCE` outright (the
-# fallback above still needs it) - it flags any line in a #SBATCH script
-# that uses that pattern WITHOUT also mentioning SLURM_SUBMIT_DIR on the
-# same line, which is exactly the unguarded form that broke job 91700.
-#
-# Usage: ./check_sbatch_paths.sh   (exits 1 and prints offending lines on
-# failure; intended to run in CI / before committing a new *_array.sh).
+# Static lint: in a #SBATCH script, `dirname "${BASH_SOURCE` must share its line with SLURM_SUBMIT_DIR.
+# Under sbatch the script runs from a spool copy, so BASH_SOURCE alone does not reach the repo.
+# Usage: ./check_sbatch_paths.sh (exit 1 and the offending lines on failure).
 set -euo pipefail
 
 HPC_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

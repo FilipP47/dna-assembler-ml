@@ -10,8 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # rust-toolchain.toml overrides `rustup default`, so install exactly the
-      # version it names and fail if the two drift apart.
+      # rust-toolchain.toml overrides `rustup default`: install its version and fail on drift.
       - name: Install Rust 1.91.1 (rust-toolchain.toml)
         run: |
           rustup toolchain install 1.91.1 --profile minimal --component rustfmt,clippy
@@ -59,8 +58,7 @@ jobs:
           version: "0.11.2"
       - name: uv sync (dev + cpu + export, from uv.lock)
         run: uv sync --frozen --group export
-      # Legacy files are listed in [tool.ruff.lint/format] exclude in ml/pyproject.toml
-      # (ml/, including ml/tests/hpc) and in experiments/hpc/ruff.toml (experiments/hpc).
+      # Files skipped by ruff: exclude lists in ml/pyproject.toml and experiments/hpc/ruff.toml.
       - name: ruff format --check
         run: uv run --no-sync ruff format --check . ../experiments/hpc/*.py ../experiments/eval_contigs.py
       - name: ruff check
@@ -82,8 +80,7 @@ jobs:
         with:
           name: requirements-html
           path: public/
-      # API docs of ml/ from the docstrings; pdoc is pinned here, not in uv.lock.
-      # An import error in any module fails the step.
+      # pdoc is pinned here, not in uv.lock; an import error in any module fails the step.
       - name: pdoc
         run: uv run --frozen --with pdoc==16.0.0 pdoc data models training analysis main -o "$RUNNER_TEMP/ml-api-html"
       - name: upload ML API docs
@@ -96,8 +93,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # Static checks of experiments/hpc/ scripts; they need only bash, grep
-      # and find, no HPC cluster.
+      # Static checks of experiments/hpc/ scripts: bash, grep and find only, no cluster.
       - name: experiments/hpc/check_*.sh
         run: |
           for script in experiments/hpc/check_*.sh; do

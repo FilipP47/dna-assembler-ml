@@ -1,15 +1,7 @@
 #!/bin/bash
-# End-to-end smoke test for the Docker image: generate -> train (2 epochs)
-# -> evaluate, on 3 small local genomes. Deliberately does not touch NCBI
-# or any other network service - uses genomes/*.fna copied into the image
-# from the build context (not tracked in git, see README.md for where to
-# download them), so this also works with `docker run --network none`.
-#
-# Run from the host:
-#   docker run --rm -v "$PWD/work:/work" dna-assembler-ml \
-#       experiments/hpc/smoke_test_docker.sh
-#
-# Writes everything under $ROOT/work (bind-mount target), nothing outside it.
+# Docker smoke test without network: generate, train 2 epochs and evaluate on 3 genomes copied into the image.
+# Run from the host: docker run --rm -v "$PWD/work:/work" dna-assembler-ml experiments/hpc/smoke_test_docker.sh
+# Writes only under $ROOT/work.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 

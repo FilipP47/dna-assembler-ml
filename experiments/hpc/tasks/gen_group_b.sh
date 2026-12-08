@@ -1,10 +1,6 @@
 #!/bin/bash
-# Task body: generate training-data CSV for one Enterobacteriaceae
-# (group B) genome. Portable: called by groupB_full_gen_array.sh (SLURM)
-# and run_local.sh gen_group_b 100. Requires the Rust binary already built.
-#
-# Requires: ROOT set, SLURM_ARRAY_TASK_ID is a 1-based line number into
-# data/genomes_enterobacteriaceae/full_pool_100.txt.
+# Training CSV for one group B genome; needs the release binary (build.sh).
+# Called by groupB_full_gen_array.sh and run_local.sh; SLURM_ARRAY_TASK_ID is a line of full_pool_100.txt.
 set -euo pipefail
 
 POOL_FILE="$ROOT/experiments/hpc/data/genomes_enterobacteriaceae/full_pool_100.txt"

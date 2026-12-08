@@ -1,10 +1,6 @@
 #!/bin/bash
-# Task body for zero-shot evaluation of the 4 main group A/B transfer
-# checkpoints, each against every held-out organism in its test split.
-# Portable: called by evaluate_zero_shot.sh (SLURM) and
-# run_local.sh eval_zero_shot 4.
-#
-# Requires: ROOT set, SLURM_ARRAY_TASK_ID in 1..4.
+# Zero-shot evaluation of the 4 main transfer checkpoints on each test organism of their split.
+# Called by evaluate_zero_shot.sh (SLURM) and run_local.sh; requires ROOT, SLURM_ARRAY_TASK_ID in 1..4.
 set -euo pipefail
 
 case "$SLURM_ARRAY_TASK_ID" in

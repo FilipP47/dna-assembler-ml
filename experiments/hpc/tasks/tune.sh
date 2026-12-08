@@ -1,18 +1,8 @@
 #!/bin/bash
-# Task body for the tuning sweeps. Configurations come from
-# experiments/hpc/tuning_sets.tsv (columns set, name, train_flags, eval_flags
-# and the optional train_data, test_data); TUNE_SET picks the rows.
-# train_data/test_data are directories under data/training; an empty or
-# missing value means group_a/farthest_train / group_a/farthest_test.
-# Array index 1..N*3 maps to (config, seed):
-# config = (idx-1) % N, seed = SEEDS[(idx-1) / N].
-#
-# Required: TUNE_SET, SLURM_ARRAY_TASK_ID.
-# Optional: DEVICE (default cuda), DRY_RUN=1 (print the train/evaluate
-# commands and exit), SMOKE=1 (2 epochs, evaluate on the first test CSV only,
-# results under results/tuning_smoke/).
-# The repo root is `git rev-parse --show-toplevel` of SLURM_SUBMIT_DIR (or of
-# this script's directory when not under SLURM); an inherited ROOT is ignored.
+# Tuning sweep task: rows of tuning_sets.tsv with set = TUNE_SET (REQ043, experiments/hpc/README.md).
+# Array index 1..3N maps to config (idx-1) % N and seed SEEDS[(idx-1) / N].
+# Optional: DEVICE (default cuda), DRY_RUN=1 (print the commands), SMOKE=1 (2 epochs, results/tuning_smoke/).
+# The repo root is git's top level of SLURM_SUBMIT_DIR or of this script; an inherited ROOT is ignored.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

@@ -1,9 +1,6 @@
 #!/bin/bash
-# Task body for evaluating the 3-seed repeat-variant checkpoints. Portable:
-# called by evaluate_repeats.sh (SLURM) and run_local.sh eval_repeats <n>.
-#
-# Requires: ROOT, DEVICE set, SLURM_ARRAY_TASK_ID is a 1-based line number
-# into repeat_variant_tasks.txt.
+# Evaluate the repeat-variant checkpoints; called by evaluate_repeats.sh (SLURM) and run_local.sh.
+# Requires ROOT and DEVICE; SLURM_ARRAY_TASK_ID is a 1-based line of repeat_variant_tasks.txt.
 set -euo pipefail
 
 TASKS_FILE="$ROOT/repeat_variant_tasks.txt"

@@ -1,10 +1,6 @@
 #!/bin/bash
-# Task body for the 4-way group A/B x farthest/random training run.
-# Portable: no #SBATCH, no module load, no venv setup. Called by both
-# train_full_array.sh (under SLURM, one task per array index) and
-# run_local.sh train_full 4 (plain loop, same SLURM_ARRAY_TASK_ID contract).
-#
-# Requires: ROOT, DEVICE set (see config.sh) and SLURM_ARRAY_TASK_ID in 1..4.
+# Training of the 4 main variants (group A/B x farthest/random), no SLURM-specific code.
+# Called by train_full_array.sh and run_local.sh; requires ROOT, DEVICE and SLURM_ARRAY_TASK_ID in 1..4.
 set -euo pipefail
 
 case "$SLURM_ARRAY_TASK_ID" in

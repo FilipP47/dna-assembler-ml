@@ -9,13 +9,8 @@
 #SBATCH --cpus-per-task=8
 #SBATCH --mem=32G
 #SBATCH --time=10:00:00
-# Tuning sweep, one array task per (config, seed); see tasks/tune.sh and
-# tuning_sets.tsv. Submit from experiments/hpc/ (logs/ must exist), e.g.
-#   mkdir -p logs
-#   sbatch --export=ALL,TUNE_SET=glasser --array=1-27%2 tune_array.sh
-#   sbatch --export=ALL,TUNE_SET=h32_variants --nodelist=h32 --array=1-21 tune_array.sh
-#   sbatch --export=ALL,TUNE_SET=h32_confirm --nodelist=h32 --array=1-27 tune_array.sh
-# --nodelist, --time and --array given to sbatch override the defaults above.
+# Tuning sweep, one array task per (config, seed), see tasks/tune.sh; sbatch commands in docs/reproduction.md.
+# Submit from experiments/hpc/ with logs/ present; sbatch --nodelist, --time and --array override the defaults.
 
 set -euo pipefail
 export PYTHONUNBUFFERED=1

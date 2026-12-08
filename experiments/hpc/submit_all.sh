@@ -1,16 +1,7 @@
 #!/bin/bash
-# Chain the whole group A/B pipeline on SLURM with sbatch --dependency=afterok,
-# so each stage only starts once the previous one has actually succeeded.
-# This only makes sense under SLURM; the local/Docker equivalent is running
-# the matching run_local.sh calls by hand in the same order (see README.md).
-#
-# Order: download+mash -> split -> generate CSVs -> train -> eval zero-shot
-#        -> repeat-variant training -> solo baseline -> eval repeats.
-#
-# Usage: ./submit_all.sh
-#   Optional: SKIP_DOWNLOAD=1 to start from an existing genome pool (the
-#   repo already ships output/*.txt, full_pool_100.txt, solo_organisms.txt
-#   from a prior run - see config.sh and README.md "Reproducibility").
+# Chain the group A/B pipeline on SLURM with sbatch --dependency=afterok; locally run run_local.sh by hand.
+# Order: download+mash, split, CSVs, train, eval zero-shot, repeat variants, solo baseline, eval repeats.
+# Usage: ./submit_all.sh; SKIP_DOWNLOAD=1 starts from the genome lists shipped in the repo.
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/config.sh"
 cd "$HPC_DIR"
@@ -31,11 +22,7 @@ else
     JOB_B_DL=""
 fi
 
-# select_split.py and the login-node helper scripts run directly (not via
-# sbatch - they're meant to be cheap enough for the login node). If the
-# download jobs are running, sbatch --dependency on a *script*, not these,
-# doesn't apply; in that case run step [2] by hand once [1] finishes and
-# re-invoke this script with SKIP_DOWNLOAD=1 to continue from step [3].
+# Step 2 runs on the login node without sbatch, so after download jobs rerun with SKIP_DOWNLOAD=1.
 if [ -n "$JOB_A_DL$JOB_B_DL" ]; then
     echo "NOTE: download jobs submitted (A=$JOB_A_DL, B=$JOB_B_DL)."
     echo "      Once both finish, run select_split.py for A and B, then"
@@ -64,9 +51,7 @@ echo "[6/8] repeat-variant training (3 seeds x 4 variants)"
 JOB_REPEAT=$(sbatch --dependency=afterok:"$JOB_EVAL" repeat_variant_array.sh | sbatch_id)
 
 echo "[7/8] solo baseline (5 seeds x held-out organisms)"
-# Solo baseline doesn't actually need the repeat-variant checkpoints; chained
-# after JOB_REPEAT anyway to match the requested submission order and avoid
-# saturating the queue with everything at once.
+# Solo baseline does not need JOB_REPEAT; chaining it keeps the queue from filling at once.
 JOB_SOLO=$(sbatch --dependency=afterok:"$JOB_REPEAT" solo_train_array.sh | sbatch_id)
 
 echo "[8/8] evaluate repeat-variant checkpoints"
