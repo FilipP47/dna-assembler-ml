@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: ml/data/loader.py
   type: file
-reviewed: 8IMNNByznFyJZYT7kzUQ86k1FfiENs3_pD-Fr6iP--0=
+reviewed: HfZPfFNb_utZUNqBYMXoEutlkSuA6k2mDZ0LI29j8RA=
 text: |
-  Loader wymaga 19 kolumn z REQUIRED_COLS i konczy sie ValueError, gdy ktorejs brakuje. Kolumny k i repeat_len sa opcjonalne, bo starsze CSV ich nie maja. Wartosci NA, na, NaN, nan i puste sa traktowane jako null. Niepoprawne liczby calkowite sa bez bledu zamieniane na 0, a niepoprawne pokrycia i cov_ratio_max na null.
+  Loader wymaga 19 kolumn z REQUIRED_COLS i kończy się ValueError, gdy którejś brakuje. Kolumny k i repeat_len są opcjonalne, bo starsze CSV ich nie mają. Wartości NA, na, NaN, nan i puste są traktowane jako null. Niepoprawne liczby całkowite są bez błędu zamieniane na 0, a niepoprawne pokrycia i cov_ratio_max na null.

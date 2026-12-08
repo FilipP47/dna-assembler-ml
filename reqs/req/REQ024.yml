@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Filtr pokrycia galezi
+  Filtr pokrycia gałęzi
 level: 1.7
 links:
 - CAT001: CLBzIpVE1ZI5HK7DW2j6G1mDBjz9JF4Og_PbwvnFJD4=
@@ -12,6 +12,6 @@ references:
   type: file
 - path: src/pipeline/junction_features.rs
   type: file
-reviewed: 5Kku7NXOfDgpiO0nJVugG9ZGGu7D8Bt9PbnMViuhXY4=
+reviewed: ih96OVMGJYwDURS8-IrKEFGkN0SgVXn-qn7_gkv7iNw=
 text: |
-  Galezie z pokryciem krawedzi ponizej min_branch_coverage = 2 sa pomijane (sekwencja i pokrycie NA). Jesli po filtrze zostaja mniej niz 2 galezie, wiersz nie jest zapisywany.
+  Gałęzie z pokryciem krawędzi poniżej min_branch_coverage = 2 są pomijane (sekwencja i pokrycie NA). Jeśli po filtrze zostają mniej niż 2 gałęzie, wiersz nie jest zapisywany.

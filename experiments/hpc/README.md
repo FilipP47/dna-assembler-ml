@@ -48,7 +48,7 @@ Pliki `assembly_summary*.txt` (w `.gitignore`) użyte w faktycznym przebiegu:
 
 NCBI aktualizuje `assembly_summary` na bieżąco, więc losowanie od zera z nowego pliku da inną pulę. Do odtworzenia wyników służą zapisane listy (`filtered_accessions.txt`, `full_pool_100.txt`, `output/*.txt`, a dla grupy B także `sampled_pool.tsv`).
 
-Podział robi `data/genomes_ecoli/select_split.py` (wymagany argument `--triangle` z macierzą Mash). Jego argumenty domyślne odpowiadają raportowi: `--pool-size 100`, `--dedup-threshold 0.0005`, `--n-test 10`, `--seed 42`. Dla grupy B dochodzi `--genus-map accession_to_genus.tsv`.
+Podział robi `data/genomes_ecoli/select_split.py` (wymagany argument `--triangle` z macierzą Mash). Argumenty faktycznego wywołania `select_split.py` nie zostały zapisane; zakładamy wartości domyślne (`--pool-size 100`, `--dedup-threshold 0.0005`, `--n-test 10`, `--seed 42`), zgodne z raportem, ale tego nie potwierdzono. Dla grupy B dochodzi `--genus-map accession_to_genus.tsv`.
 
 ### Docker (bez SLURM i bez konta na HPC)
 

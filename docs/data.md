@@ -119,7 +119,7 @@ Kroki (`select_split.py`):
 5. random: 10 losowych genomów (ziarno `--seed` + 1).
 6. Reszta to train: `train_90_for_<wariant>_split.txt`; listy rozłączne i razem dają pulę (REQ012).
 
-- Faktyczne argumenty wywołania `select_split.py` nie zostały zapisane (REQ021).
+- Argumenty faktycznego wywołania `select_split.py` nie zostały zapisane; zakładamy wartości domyślne (`--pool-size 100`, `--dedup-threshold 0.0005`, `--n-test 10`, `--seed 42`), zgodne z raportem, ale tego nie potwierdzono (REQ021).
 - `organize_splits.sh` (A) i `organize_splits_B.sh` (B) tworzą z list symlinki w `data/training/group_{a,b}/{farthest,random}_{train,test}/` (REQ017). Podziały nie są losowane od nowa.
 
 ## Liczebności testu

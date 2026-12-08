@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Okna kontekstu i galezi
+  Okna kontekstu i gałęzi
 level: 1.8
 links:
 - CAT001: CLBzIpVE1ZI5HK7DW2j6G1mDBjz9JF4Og_PbwvnFJD4=
@@ -12,6 +12,6 @@ references:
   type: file
 - path: src/pipeline/junction_features.rs
   type: file
-reviewed: 6nRTZxOzt7S-5GmwTGnZ3H_-P_UVSMcoImDHcEQXDnY=
+reviewed: QGoZ5nt2f91ngO-juFgsRdvTfLvsWBtkz9bCsn8Z7fk=
 text: |
-  context_seq to ostatnie do 100 nt sekwencji contigu zbudowanej do junctionu, wlacznie z wezlem junctionu. Sekwencja galezi ma do 100 nt: generator idzie wzdluz galezi i konczy wczesniej na martwym koncu albo na wezle z out_degree != 1. Obie dlugosci pochodza z TrainingDataConfig::default().
+  context_seq to ostatnie do 100 nt sekwencji kontigu zbudowanej do junctionu, włącznie z węzłem junctionu. Sekwencja gałęzi ma do 100 nt: generator idzie wzdłuż gałęzi i kończy wcześniej na martwym końcu albo na węźle z out_degree != 1. Obie długości pochodzą z TrainingDataConfig::default().

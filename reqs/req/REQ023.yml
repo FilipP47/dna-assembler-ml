@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Zalozenia symulatora
+  Założenia symulatora
 level: 1.6
 links:
 - CAT001: CLBzIpVE1ZI5HK7DW2j6G1mDBjz9JF4Og_PbwvnFJD4=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: src/pipeline/simulator/random.rs
   type: file
-reviewed: h5uZ-4Mhtky2wcFrjRulhfrBN7Zik0aHGBOqi8xYNVQ=
+reviewed: YN7CUWPXUwqT0lSC-UmGPCTKsT2xjzog023vJchMdxY=
 text: |
-  Symulator losuje start kazdego odczytu z rozkladu jednostajnego na [0, dlugosc_genomu - read_length]. Odczyty maja stala dlugosc read_length, pochodza tylko z nici prostej i nie maja bledow sekwencjonowania (sa dokladnymi podciagami referencji). Liczba odczytow to ceil(dlugosc_genomu * coverage / read_length). Genom krotszy niz read_length konczy sie bledem.
+  Symulator losuje start każdego odczytu z rozkładu jednostajnego na [0, długość_genomu - read_length]. Odczyty mają stałą długość read_length, pochodzą tylko z nici prostej i nie mają błędów sekwencjonowania (są dokładnymi podciągami referencji). Liczba odczytów to ceil(długość_genomu * coverage / read_length). Genom krótszy niż read_length kończy się błędem.

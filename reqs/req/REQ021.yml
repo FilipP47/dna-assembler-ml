@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Proces: usuwanie near-duplikatow (Mash)
+  Proces: usuwanie prawie identycznych genomów (Mash)
 level: 3.4
 links: []
 normative: false
@@ -9,6 +9,6 @@ ref: ''
 references:
 - path: experiments/hpc/data/genomes_ecoli/select_split.py
   type: file
-reviewed: yDPV33bHwbdOG_AWiF0YeHQWuXOv2dOwVSmqXHOWQBQ=
+reviewed: n4H4OxzAPfIW-A9nyDgnbjROXbcOGP7pv7XA3LO-UNc=
 text: |
-  select_split.py usuwa near-duplikaty zachlannie: genom jest odrzucany, gdy jego odleglosc Mash do ktoregos z juz zachowanych jest mniejsza niz --dedup-threshold (domyslnie 0.0005). Pule 100 genomow losuje dopiero z zachowanych (seed 42). Argumenty faktycznego wywolania nie zostaly zapisane, wiec uzycie wartosci domyslnej nie jest potwierdzone.
+  select_split.py usuwa prawie identyczne genomy zachłannie: genom jest odrzucany, gdy jego odległość Mash do któregoś z już zachowanych jest mniejsza niż --dedup-threshold (domyślnie 0.0005). Pulę 100 genomów losuje dopiero z zachowanych (ziarno 42). Argumenty faktycznego wywołania nie zostały zapisane; zakładamy wartości domyślne, zgodne z raportem, ale tego nie potwierdzono.

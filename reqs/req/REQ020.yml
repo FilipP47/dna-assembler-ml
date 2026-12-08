@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: ml/training/metrics.py
   type: file
-reviewed: Q7oOnVtm7pk-VXydwxZKpq2nkGUuDlsJNoDJuuQYg4M=
+reviewed: 0uMfFEdkQHlFwgZe35pxEM3ywsDfKZn6_5Q9s2n2pGY=
 text: |
-  Junction jest liczony jako poprawny tylko wtedy, gdy wszystkie jego pary (grupowane po junction_id, takze gdy sa rozlozone na kilka batchy) sa sklasyfikowane poprawnie. junction_accuracy to odsetek takich junctionow, pair_accuracy to odsetek poprawnych par.
+  Junction jest liczony jako poprawny tylko wtedy, gdy wszystkie jego pary (grupowane po junction_id, także gdy są rozłożone na kilka partii) są sklasyfikowane poprawnie. junction_accuracy to odsetek takich junctionów, pair_accuracy to odsetek poprawnych par.

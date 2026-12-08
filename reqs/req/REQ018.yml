@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Odtwarzalnosc wyniku A farthest
+  Odtwarzalność wyniku A farthest
 level: 4.6
 links:
 - CAT004: iKzGZq_bCGG_-zxLSEA-oj_FAoG5YMbCR_aVM7ddLrE=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: experiments/hpc/README.md
   type: file
-reviewed: D0QBE_XQGot9EkvP-imsfeffKtH2BZfPE1jtkLxkUqg=
+reviewed: RISUlASDYdfUFrbqsXOLWzFaXryh3yx1vJ52aliFBGY=
 text: |
-  Ponowny trening A farthest z seedem 42 w srodowisku z uv.lock daje srednia junction_accuracy wazona n_junctions na 10 genomach testowych w przedziale [69,98%; 73,98%], czyli 71,98% +/- 2 pp. Kryterium jest srednia wazona; zwykla srednia referencji to 72,59%. Procedura: experiments/hpc/README.md, sekcja "Odtworzenie wyniku A farthest (seed 42)". Tolerancja wynika z obserwowanego rozrzutu: odchylenia wzgledem oryginalu (81587, trening h32) to +1,29 pp na h32 (99076 i 108011, oba przebiegi) i -0,4 pp na glasser (94577 i 99133), a rozrzut miedzy GPU przy tym samym kodzie to 1,69 pp (glasser 71,58%, h32 73,27%). Ograniczenie: n=4 przebiegi daja tylko 2 unikalne wyniki (h32 i glasser), wiec granica 2 pp jest oszacowaniem, a nie przedzialem ufnosci; zrodlo odchylenia +1,29 pp wzgledem oryginalu jest nieustalone (docs/reports/transfer-a-b.md, sekcja 7.8). Wyniki per genom moga roznic sie o kilka pp i nie sa objete kryterium.
+  Ponowny trening A farthest z ziarnem 42 w środowisku z uv.lock daje średnią junction_accuracy ważoną n_junctions na 10 genomach testowych w przedziale [69,98%; 73,98%], czyli 71,98% +/- 2 pp; zwykła średnia referencji (72,59%) nie jest kryterium. Procedura: experiments/hpc/README.md, sekcja "Determinizm i odtworzenie wyniku A farthest"; joby i uzasadnienie tolerancji: docs/reports/transfer-a-b.md, sekcja 7.8. Ograniczenie: granica 2 pp jest oszacowaniem z obserwowanego rozrzutu, a nie przedziałem ufności, a źródło odchylenia wyniku na h32 od oryginału jest nieustalone.

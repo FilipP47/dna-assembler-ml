@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Blad przy braku junctionow
+  Błąd przy braku junctionów
 level: 1.9
 links:
 - CAT001: CLBzIpVE1ZI5HK7DW2j6G1mDBjz9JF4Og_PbwvnFJD4=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: src/main.rs
   type: file
-reviewed: US_joIBEqIqN8YmRrhixmLPu3K8gLncjzV7ADZq43YA=
+reviewed: dfHhVcDMkqwYw5osUiBwdi4Pe97v-0ORExaeJftyTrM=
 text: |
-  `pipeline --gen-train-data` konczy sie bledem, gdy graf nie ma zadnego junctionu, z podpowiedzia, zeby obnizyc k albo zwiekszyc pokrycie.
+  `pipeline --gen-train-data` kończy się błędem, gdy graf nie ma żadnego junctionu, z podpowiedzią, żeby obniżyć k albo zwiększyć pokrycie.

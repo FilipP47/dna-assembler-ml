@@ -1,12 +1,12 @@
 active: true
 derived: false
 header: |
-  Uwaga: wiersze CSV dziela wezly grafu
+  Uwaga: wiersze CSV dzielą węzły grafu
 level: 2.8
 links: []
 normative: false
 ref: ''
 references: []
-reviewed: DDe0iOAwKjmVVwK4_vK8Zxmk_zL1Ejp6cRn8PWAVlj4=
+reviewed: KIFQmepPctP657lu-YVVDigQRAHQkDo5BOHGQWtD6JM=
 text: |
-  Ten sam wezel grafu moze byc zapisany w kilku wierszach, gdy contigi z roznych sciezek wejsciowych koncza sie na tym samym junctionie. W cerevisiae_training.csv (k=21, 100x) 2824 z 3965 oznaczonych wierszy (71%) dzieli node_seq i identyczne sekwencje galezi z innym wierszem, a w 1303 z 1387 takich grup etykiety sa rozne. Podzial po wierszach (REQ009) moze rozdzielic takie wiersze miedzy train i val. W eksperymentach A/B test jest rozdzielony po genomach, wiec dotyczy to tylko walidacji i early stoppingu. Domyslny podzial (--split_by row) sie nie zmienia, dlatego README oznacza walidacje przy nim jako zawyzona; --split_by node_seq lub genome (REQ034) trzyma takie wiersze po jednej stronie.
+  Ten sam węzeł grafu może być zapisany w kilku wierszach, gdy kontigi z różnych ścieżek wejściowych kończą się na tym samym junctionie. W cerevisiae_training.csv (k=21, 100x), wygenerowanym przed REQ046, REQ049 i REQ050, 2824 z 3965 oznaczonych wierszy (71%) dzieli node_seq i identyczne sekwencje gałęzi z innym wierszem, a w 1303 z 1387 takich grup etykiety są różne. Podział po wierszach (REQ009) może rozdzielić takie wiersze między train i val. W eksperymentach A/B test jest rozdzielony po genomach, więc dotyczy to tylko walidacji i early stoppingu. Domyślny podział (--split_by row) się nie zmienia, dlatego README oznacza walidację przy nim jako zawyżoną; --split_by node_seq lub genome (REQ034) trzyma takie wiersze po jednej stronie.

@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Deterministyczne przejscie grafu
+  Deterministyczne przejście grafu
 level: 1.5
 links:
 - CAT001: CLBzIpVE1ZI5HK7DW2j6G1mDBjz9JF4Og_PbwvnFJD4=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: src/core/graph/debruijn.rs
   type: file
-reviewed: QmvB3MIXeyEVXA4mosCt89xFZDIkAOd-5T1lRH_5EQc=
+reviewed: de8UnCpUR_Fu8IE4DY31YaDGB463L2XFZn2uGnMF-fA=
 text: |
-  Przejscie grafu nie zalezy od kolejnosci iteracji HashMap: starty przejscia 1 (w kazdej grupie: zrodla, punkty zbiegu, REQ049) i przejscia 2 (nieodwiedzone krawedzie) sa sortowane wedlug klucza. Dla tych samych odczytow i k asembler zapisuje identyczny contigs.fasta (te same kontigi, contig_id i kolejnosc) i identyczny CSV treningowy. CSV wygenerowane przed ta zmiana powstaly przy kolejnosci zaleznej od HashMap i nie sa odtwarzalne bit w bit.
+  Przejście grafu nie zależy od kolejności iteracji HashMap: starty przejścia 1 (w każdej grupie: źródła, punkty zbiegu, REQ049) i przejścia 2 (nieodwiedzone krawędzie) są sortowane według klucza. Dla tych samych odczytów i k asembler zapisuje identyczny contigs.fasta (te same kontigi, contig_id i kolejność) i identyczny CSV treningowy. CSV wygenerowane przed tą zmianą powstały przy kolejności zależnej od HashMap i nie są odtwarzalne bit w bit.

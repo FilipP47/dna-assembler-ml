@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Smoke test w Dockerze bez sieci
+  Test dymny w Dockerze bez sieci
 level: 4.4
 links:
 - CAT004: iKzGZq_bCGG_-zxLSEA-oj_FAoG5YMbCR_aVM7ddLrE=
@@ -12,6 +12,6 @@ references:
   type: file
 - path: experiments/hpc/smoke_test_docker.sh
   type: file
-reviewed: noc9fLtjbsq09An2YEZRJEDLBDaZBmxukYjnDk4B2iI=
+reviewed: _-PGPgGalG-wreP8icA1tbDpnYyY0_IG0cp4tNPjMCE=
 text: |
-  Zbudowany obraz Docker przechodzi experiments/hpc/smoke_test_docker.sh (generacja CSV dla 3 lokalnych genomow, trening 2 epoki, ewaluacja) przy `docker run --network none`. Budowa obrazu wymaga sieci.
+  Zbudowany obraz Docker przechodzi experiments/hpc/smoke_test_docker.sh (generacja CSV dla 3 lokalnych genomów, trening 2 epoki, ewaluacja) przy `docker run --network none`. Budowa obrazu wymaga sieci.
