@@ -240,7 +240,7 @@ Pozostałe ograniczenia:
   - argmax z pierwszym maksimum;
   - kodowanie zgodne kolumna po kolumnie z `tests/fixtures/mv1_golden.json`;
   - okna modelu zgodne z plikiem;
-  - oceny tract zgodne z PyTorch w tolerancji z pliku (1e-4) i ten sam wybór gałęzi (REQ052);
+  - oceny tract zgodne z PyTorch w tolerancji z pliku i ten sam wybór gałęzi (REQ052);
   - margines i cięcie poniżej `--min-margin` (REQ054).
 - `src/pipeline/resolver.rs`: `cut` nigdy nie łączy; `maxcov` wybiera wyższe pokrycie, tnie przy remisie i poniżej progu pokrycia; `oracle` łączy powtórzenie z ogonem tej samej kopii (także gdy punkt zbiegu sortuje się przed źródłem, REQ049) i tnie dla kontekstu w samym powtórzeniu (REQ047).
 - `src/core/graph/debruijn.rs`: determinizm przejścia (REQ019), gałąź za junctionem jako jeden kontig (REQ046), punkty zbiegu po źródłach (REQ049), brak przejścia przez zasadę spoza ACGT do innej kopii powtórzenia (REQ050), każda krawędź w dokładnie jednym kontigu i powtarzalność dla każdego resolvera, z `--features ml` także `model` (REQ047, REQ052).

@@ -223,7 +223,7 @@ def synthetic_cases() -> list[dict[str, Any]]:
 
 
 def build(
-    model_path: Path, onnx_path: Path, csv_path: Path, tolerance: float = TOLERANCE
+    model_path: Path, onnx_path: Path, csv_path: Path
 ) -> tuple[dict[str, Any], float, bool]:
     """Score all cases with PyTorch and ONNX Runtime and assemble the JSON.
 
@@ -231,8 +231,6 @@ def build(
         model_path: Source ``.pt`` checkpoint.
         onnx_path: Exported scorer (``training/export.py``).
         csv_path: Training CSV to take rows from.
-        tolerance: Value stored in ``meta.tolerance``; :func:`main`
-            checks the scores against :data:`TOLERANCE`.
 
     Returns:
         ``(document, max_abs_diff, argmax_agrees)``: the largest absolute
@@ -300,7 +298,7 @@ def build(
             "branch_len": branch_len,
             "cov_feat_dim": hparams["cov_feat_dim"],
             "min_branch_coverage": MIN_BRANCH_COVERAGE,
-            "tolerance": tolerance,
+            "tolerance": TOLERANCE,
             "encoding": (
                 "rows A,C,G,T; context: last context_len bases, left-aligned, zero columns on the right "
                 "(right-aligned for joint models); branch: first branch_len bases, zero columns on the "
