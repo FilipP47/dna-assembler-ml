@@ -1,11 +1,10 @@
-"""Metrics for evaluating junction-resolution model quality.
+"""Pair and junction metrics of one pass, and the per-epoch history of a run.
 
-Tracks three levels of accuracy:
-
-1. **Pair accuracy** - fraction of ``(branch_correct, branch_wrong)`` pairs
-   classified correctly.
-2. **Junction accuracy** - fraction of junctions where *all* pairs are correct.
-3. **F1 / Precision / Recall** - standard binary classification metrics.
+Pair accuracy and junction accuracy follow REQ020 (definitions:
+docs/glossary.md). Both count the samples the caller passes in: on an
+augmented training set every augmented variant is a separate sample, and a
+junction is correct only when all its samples are. Precision, recall and F1
+treat label 0 (correct branch on position A) as the positive class.
 """
 
 from __future__ import annotations
@@ -24,16 +23,18 @@ class EpochMetrics:
     """Aggregated metrics for a single training or evaluation epoch.
 
     Attributes:
-        loss: Mean cross-entropy loss over all batches.
-        pair_accuracy: Fraction of branch pairs classified correctly.
-        junction_accuracy: Fraction of junctions where every pair is correct.
-        precision: Binary precision (positive class = branch index 0).
-        recall: Binary recall.
-        f1: Binary F1 score.
-        tp: True positive count.
-        fp: False positive count.
-        tn: True negative count.
-        fn: False negative count.
+        loss: Mean of the per-batch mean losses (batches are not weighted
+            by size).
+        pair_accuracy: Correct samples / all samples.
+        junction_accuracy: Junctions with every sample correct / junctions
+            with at least one sample.
+        precision: ``tp / (tp + fp)``, 0 when the denominator is 0.
+        recall: ``tp / (tp + fn)``, 0 when the denominator is 0.
+        f1: Harmonic mean of precision and recall, 0 when both are 0.
+        tp: Predicted 0, label 0.
+        fp: Predicted 0, label 1.
+        tn: Predicted 1, label 1.
+        fn: Predicted 1, label 0.
     """
     loss:              float = 0.0
     pair_accuracy:     float = 0.0
@@ -70,10 +71,11 @@ class MetricsTracker:
     """
 
     def __init__(self):
+        """Start with no accumulated batches."""
         self.reset()
 
     def reset(self) -> None:
-        """Clear all accumulated state in preparation for a new epoch."""
+        """Drop all accumulated predictions, labels and losses."""
         self._all_preds:        list[int] = []
         self._all_labels:       list[int] = []
         self._all_junction_ids: list[int] = []
@@ -90,11 +92,13 @@ class MetricsTracker:
         """Accumulate predictions and loss from a single batch.
 
         Args:
-            preds: Predicted branch indices of shape ``(B,)``, values 0 or 1.
+            preds: Predicted branch indices of shape ``(B,)``, values 0 or 1;
+                tie handling is the caller's (the trainer and evaluation use
+                argmax, so a tie gives 0).
             labels: Ground-truth branch indices of shape ``(B,)``, values 0 or 1.
             junction_ids: Junction identifiers of shape ``(B,)`` used for
                 junction-level accuracy aggregation.
-            loss: Scalar batch loss value.
+            loss: Mean loss of the batch.
         """
         self._all_preds.extend(preds.cpu().numpy().tolist())
         self._all_labels.extend(labels.cpu().numpy().tolist())
@@ -103,11 +107,10 @@ class MetricsTracker:
         self._n_batches  += 1
 
     def compute(self) -> EpochMetrics:
-        """Compute and return epoch-level metrics from all accumulated data.
+        """Compute the metrics of all accumulated batches.
 
         Returns:
-            An :class:`EpochMetrics` instance.  Returns a zeroed instance if
-            no data has been accumulated.
+            The metrics; all zero when nothing was accumulated.
         """
         if not self._all_preds:
             return EpochMetrics()
@@ -155,7 +158,7 @@ class MetricsTracker:
 
 @dataclass
 class TrainingHistory:
-    """Container for per-epoch train and validation metrics across a full run.
+    """Per-epoch train and validation metrics of a run.
 
     Attributes:
         train: List of :class:`EpochMetrics` for the training set.
@@ -175,19 +178,22 @@ class TrainingHistory:
         self.val.append(val_m)
 
     def best_val_epoch(self, metric: str = "f1") -> int:
-        """Return the zero-based index of the epoch with the highest validation metric.
+        """Return the zero-based index of the first epoch with the highest validation metric.
 
         Args:
             metric: Attribute name of :class:`EpochMetrics` to maximise.
 
         Returns:
             Zero-based epoch index.
+
+        Raises:
+            ValueError: If the history is empty.
         """
         values = [getattr(m, metric) for m in self.val]
         return int(np.argmax(values))
 
     def print_summary(self) -> None:
-        """Print a summary of the best validation epoch to stdout."""
+        """Print the epoch with the highest val ``junction_accuracy`` and its val metrics."""
         best_ep = self.best_val_epoch("junction_accuracy")
         best    = self.val[best_ep]
         print(f"\nBest epoch: {best_ep + 1}")
@@ -197,11 +203,11 @@ class TrainingHistory:
         print(f"  Val loss:              {best.loss:.4f}")
 
     def to_csv(self, path) -> None:
-        """Write the full training history to a CSV file.
+        """Write one row per epoch with loss, pair and junction accuracy and F1 of train and val.
 
         Args:
-            path: Destination file path.  Parent directories are created
-                automatically.
+            path: Destination file; parent directories are created. An empty
+                history raises ``IndexError``.
         """
         import csv, pathlib
         pathlib.Path(path).parent.mkdir(parents=True, exist_ok=True)

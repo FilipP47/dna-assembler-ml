@@ -1,4 +1,9 @@
-"""Evaluation pipeline for trained junction-resolution checkpoints."""
+"""``main.py evaluate``: metrics of a checkpoint on a CSV file or directory.
+
+Writes the metrics JSON of REQ010 to ``--output_json`` and the per-junction
+predictions of :mod:`training.predictions` (REQ035). Flags: docs/ml.md,
+section "evaluate".
+"""
 
 from __future__ import annotations
 
@@ -36,8 +41,8 @@ def window_lengths(args, checkpoint: dict) -> tuple[int, int]:
     an explicit value must equal the training value stored in the
     checkpoint's ``config`` (when it stores one); a value that is not given
     is taken from that ``config``. A checkpoint without the value (no
-    provenance, REQ031) falls back to
-    :data:`DEFAULT_WINDOW_LEN` with a warning.
+    provenance, REQ031) falls back to :data:`DEFAULT_WINDOW_LEN` with a
+    warning (REQ039).
 
     Args:
         args: Parsed ``main.py evaluate`` arguments; ``None`` (or a missing
@@ -95,25 +100,33 @@ def window_lengths(args, checkpoint: dict) -> tuple[int, int]:
 
 
 def evaluate_model(args) -> dict:
-    """Load a checkpoint and evaluate it on a CSV file.
+    """Evaluate a checkpoint on a CSV file or a directory of CSV files.
 
-    Evaluates on the entire CSV (no train/val split) - intended for
-    cross-organism evaluation where the model has never seen this organism.
-
-    Per-junction predictions (all label types, see
-    :mod:`training.predictions`) go to ``output_predictions``, or to
-    ``<output_json without .json>_predictions.csv`` when only
-    ``output_json`` is set. The JSON itself is unchanged.
+    The architecture comes from the checkpoint's ``model_hparams``. Metrics
+    use the labeled rows left after the length filters (REQ005), one pair per
+    wrong branch, without augmentation and with ``pair_seed = 0`` (REQ006);
+    there is no train/val split. Per-junction predictions cover all rows
+    left after the length filters, labeled or not (REQ035), and are written
+    to ``output_predictions`` or, when only ``output_json`` is set, to
+    :func:`training.predictions.default_predictions_path`. Without both
+    paths nothing is written.
 
     Args:
-        args: Namespace with: ``model_path``, ``test_csv``,
-            ``output_json`` (optional), ``output_predictions`` (optional),
-            ``context_len``, ``branch_len`` (see :func:`window_lengths`),
-            ``min_context_len``, ``min_branch_len``, ``batch_size``,
-            ``num_workers``, ``device``.
+        args: Namespace with ``model_path`` and ``test_csv``; optional
+            ``output_json``, ``output_predictions``, ``context_len``,
+            ``branch_len`` (see :func:`window_lengths`), ``min_context_len``,
+            ``min_branch_len``, ``batch_size``, ``num_workers`` and
+            ``device``, with the ``main.py evaluate`` defaults when missing.
 
     Returns:
-        Dict with evaluation metrics.
+        The dict written to the JSON (REQ010). ``organism`` is the stem of
+        ``test_csv`` without ``_training``; ``n_junctions`` counts the
+        distinct ``junction_id`` of the labeled rows and ``n_pairs`` the
+        evaluated pairs.
+
+    Raises:
+        ValueError: From :func:`window_lengths`.
+        RuntimeError: ``cuda`` requested but not available (REQ013).
     """
     ckpt_path = Path(args.model_path)
     checkpoint = torch.load(ckpt_path, map_location="cpu", weights_only=False)

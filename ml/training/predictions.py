@@ -1,33 +1,30 @@
-"""Per-junction predictions written next to the evaluation JSON.
+"""Per-junction predictions of ``main.py evaluate`` (REQ035, REQ042).
 
-``main.py evaluate`` writes one row per junction to a separate CSV (the JSON
-format is unchanged). Every junction left after the length filters is
-included, not only the labeled ones, so the file also covers ``Ambiguous`` and
-``NotFound`` junctions; for those only the predicted branch is known, and
-``correct`` / ``baseline_correct`` are empty. ``ml/analysis/error_analysis.py``
-reads these files.
+One row per junction left after the length filters, labeled or not;
+``ml/analysis/error_analysis.py`` reads these files. Columns, in file order
+(:data:`PREDICTION_COLUMNS`):
 
-Columns:
-
-- ``organism``, ``junction_id``: source CSV stem and junction id.
-- ``label_type``: ``Known`` (ground truth is a base), ``Ambiguous``
-  (``ground_truth == "ambiguous"``) or ``NotFound`` (ground truth missing),
-  as in ``src/pipeline/training_data/ground_truth.rs``.
+- ``organism``, ``junction_id``: name from the evaluated path and junction id.
+- ``label_type``: ``Known`` (``ground_truth`` is a base), ``Ambiguous``
+  (``ground_truth == "ambiguous"``) or ``NotFound`` (anything else, also
+  empty), as in ``src/pipeline/training_data/ground_truth.rs``.
 - ``ground_truth``: the CSV value (a base, ``ambiguous`` or empty).
-- ``n_branches``, ``out_degree``, ``repeat_len``, ``k``, ``cov_ratio_max``,
-  ``total_reads``: copied from the CSV (``repeat_len`` and ``k`` are empty
-  for CSVs without those columns).
-- ``cov_tie``: the two highest branch coverages are equal.
-- ``predicted_branch``: base with the highest model score.
-- ``score_A`` .. ``score_T`` (last columns): the model score of each branch,
-  empty for absent branches. It is the path score the model gives that branch
-  (``sim_a`` with the branch on position A; see :func:`score_branches`), so
-  files from runs with different seeds can be averaged per branch.
-- ``correct``: ``1`` if every (correct, wrong) pair of the junction was
-  classified correctly, the same definition as ``junction_accuracy`` in the
-  JSON; empty for junctions without a pair.
-- ``baseline_branch``, ``baseline_correct``: max-coverage baseline, ties
-  broken in A, C, G, T order as in ``experiments/hpc/baseline_max_coverage.py``.
+- ``n_branches``: branches with a sequence (``n_active_branches`` of the
+  loader).
+- ``out_degree``, ``repeat_len``, ``k``, ``cov_ratio_max``, ``total_reads``:
+  copied from the CSV (``repeat_len`` and ``k`` are empty for CSVs without
+  those columns).
+- ``cov_tie``: the two highest non-null branch coverages are equal.
+- ``predicted_branch``: base with the highest score, the first in A, C, G, T
+  order on a tie.
+- ``correct``: 1 when every (correct, wrong) pair of the junction was
+  classified correctly, 0 otherwise (the definition of ``junction_accuracy``);
+  empty for ``Ambiguous`` and ``NotFound`` rows and for junctions without a
+  pair, e.g. with one branch.
+- ``baseline_branch``, ``baseline_correct``: max-coverage baseline
+  (docs/glossary.md); ``baseline_correct`` is empty unless ``Known``.
+- ``score_A`` .. ``score_T``: score of each branch (see
+  :func:`score_branches`), empty for branches without a sequence.
 """
 
 from __future__ import annotations
@@ -74,7 +71,8 @@ def default_predictions_path(output_json: str | Path) -> Path:
         output_json: Path given to ``--output_json``.
 
     Returns:
-        Path of the predictions CSV in the same directory.
+        Path of the predictions CSV in the same directory; the last suffix
+        is dropped, whatever it is.
     """
     path = Path(output_json)
     return path.with_name(f"{path.stem}_predictions.csv")
@@ -82,6 +80,9 @@ def default_predictions_path(output_json: str | Path) -> Path:
 
 def label_type(ground_truth: str | None) -> str:
     """Map a ``ground_truth`` CSV value to ``Known``, ``Ambiguous`` or ``NotFound``.
+
+    A base in either case is ``Known``; ``None`` and any other value are
+    ``NotFound``.
 
     Args:
         ground_truth: Value of the ``ground_truth`` column (``None`` for NA).
@@ -97,7 +98,7 @@ def label_type(ground_truth: str | None) -> str:
 
 
 def _active_branches(row: dict) -> dict[str, str]:
-    """Return ``{base: sequence}`` for the branches present in a row."""
+    """Return ``{base: sequence}`` for the branches with a sequence, in A, C, G, T order."""
     out = {}
     for base in BASES:
         seq = row.get(f"branch_{base}_seq")
@@ -107,7 +108,7 @@ def _active_branches(row: dict) -> dict[str, str]:
 
 
 def _coverages(row: dict) -> dict[str, float]:
-    """Return per-base coverage, ``-1`` when missing (as the baseline script)."""
+    """Return per-base coverage, ``-1`` when null (as ``baseline_max_coverage.py``)."""
     covs = {}
     for base in BASES:
         cov = row.get(f"branch_{base}_cov")
@@ -116,7 +117,10 @@ def _coverages(row: dict) -> dict[str, float]:
 
 
 def baseline_branch(row: dict) -> str:
-    """Pick the max-coverage branch, ties broken in A, C, G, T order.
+    """Pick the max-coverage base, ties broken in A, C, G, T order.
+
+    Null coverage counts as -1, so a base without coverage is picked only
+    when no base has one.
 
     Args:
         row: Row dict from ``pl.DataFrame.iter_rows(named=True)``.
@@ -152,18 +156,19 @@ def score_branches(
     cov_mode: str = "legacy",
     right_align_context: bool = False,
 ) -> list[dict[str, float]]:
-    """Score every active branch of every row with the model's scorer.
+    """Score every branch with a sequence in every row.
 
-    The scorer of a Siamese model treats each branch on its own, so the
-    score of ``branch`` is ``model(context, branch, branch, cov)[0]``. Inputs
-    are encoded as in :class:`data.dataset.JunctionDataset` (last
-    ``context_len`` context bases, first ``branch_len`` branch bases).
+    The score of ``branch`` is ``model(context, branch, branch, cov)[0]``,
+    i.e. ``sim_a`` with the branch on position A, so scores of runs with
+    different seeds can be averaged per branch (REQ042). Inputs are encoded
+    as in :class:`data.dataset.JunctionDataset` (last ``context_len`` context
+    bases, first ``branch_len`` branch bases).
 
     In ``pair`` and ``logit`` mode ``cov`` is
     ``[cov_own, cov_other, total_reads, cov_ratio_max]`` with ``cov_own`` the
     branch's own ``branch_<base>_cov`` and ``cov_other`` the highest coverage
-    among the other active branches (0 without one). For a two-branch
-    junction this equals the evaluation pair; ``logit`` does not use
+    among the other branches with a sequence (0 without one). For a
+    two-branch junction this is the evaluation pair; ``logit`` does not use
     ``cov_other``.
 
     Args:
@@ -178,7 +183,8 @@ def score_branches(
         right_align_context: Right-align the context (``--joint`` models).
 
     Returns:
-        One ``{base: score}`` dict per row, in ``df`` order.
+        One ``{base: score}`` dict per row, in ``df`` order; empty for a row
+        without a branch sequence.
     """
     items: list[tuple[int, str, torch.Tensor, torch.Tensor, torch.Tensor]] = []
     encode_context = one_hot_right if right_align_context else one_hot
@@ -216,14 +222,14 @@ def build_predictions(
     junction_correct: dict[int, bool],
     organism: str,
 ) -> pl.DataFrame:
-    """Assemble the per-junction predictions table.
+    """Build the predictions table, one row per row of ``df``.
 
     Args:
         df: All rows after the length filters (labeled or not).
         scores: Output of :func:`score_branches` for ``df``.
         junction_correct: ``junction_id -> all pairs correct`` from the
             evaluation loop (labeled junctions only).
-        organism: Organism name written to every row.
+        organism: Value of the ``organism`` column.
 
     Returns:
         DataFrame with :data:`PREDICTION_COLUMNS`.
