@@ -29,7 +29,17 @@ Każde `uv run` w tym katalogu ma `--no-sync`. Środowisko buduje raz `uv sync -
 
 `./submit_all.sh` wysyła cały łańcuch przez `sbatch --dependency=afterok`: pobranie i Mash, podział (na węźle logowania, bez `sbatch`), build i generacja CSV, trening, ewaluacja zero-shot, powtórzenia (3 ziarna), trening solo, ewaluacja powtórzeń. Komentarze w `submit_all.sh` mówią, które kroki działają na węźle logowania, a które przez `sbatch`; `SKIP_DOWNLOAD=1` wznawia łańcuch po pobraniu.
 
-Repo ma gotową pulę genomów i podziały z faktycznego przebiegu (`data/genomes_*/full_pool_100.txt`, `data/genomes_*/output/*.txt`, `data/genomes_*/solo_organisms.txt`); `submit_all.sh` z `SKIP_DOWNLOAD=1` z nich korzysta zamiast losować pulę od zera. Losowanie od zera to osobna, opcjonalna ścieżka: `data/genomes_ecoli/groupA_download_and_mash.sh` oraz `data/genomes_enterobacteriaceae/groupB_filter_and_sample.sh` i `groupB_download_and_mash.sh` (losowanie z ziarnem 42).
+Repo ma gotową pulę genomów i podziały z faktycznego przebiegu (`data/genomes_*/full_pool_100.txt`, `data/genomes_*/output/*.txt`, `data/genomes_*/solo_organisms.txt`); `submit_all.sh` z `SKIP_DOWNLOAD=1` z nich korzysta zamiast losować pulę od zera. Losowanie od zera to osobna, opcjonalna ścieżka: `data/genomes_ecoli/groupA_download_and_mash.sh` (losowanie 200 kandydatów z ziarnem 42 i pobranie) oraz `data/genomes_enterobacteriaceae/groupB_filter_and_sample.sh` (losowanie z ziarnem 42) i `groupB_download_and_mash.sh` (pobranie).
+
+Na świeżym klonie najpierw trzeba pobrać pliki FASTA (`data/genomes_*/fasta/<akcesja>.fna`, w `.gitignore`): `tasks/gen_group_a.sh` i `tasks/gen_group_b.sh` czytają je z dysku i ich nie pobierają, a `submit_all.sh` z `SKIP_DOWNLOAD=1` zakłada, że są. Dla grupy B `groupB_download_and_mash.sh` pobiera je bez losowania, po akcesjach i adresach z `sampled_pool.tsv` w repo (200 genomów; pula 100 jest ich podzbiorem). Potem liczy Mash (potrzebny `MASH_BIN`) i nadpisuje śledzone pliki `accession_to_genus.tsv`, `download_manifest.tsv`, `filtered_accessions.txt`, `genome_sizes.tsv`, `sketch_list.txt` i `distance_matrix_triangle.txt`, więc po jobie przywraca się je z gita:
+
+```
+cd experiments/hpc
+sbatch data/genomes_enterobacteriaceae/groupB_download_and_mash.sh
+git restore data/genomes_enterobacteriaceae/   # po zakończeniu jobu
+```
+
+Dla grupy A takiej ścieżki nie ma ([docs/data.md](../../docs/data.md), sekcja "Ograniczenia danych").
 
 Pliki `assembly_summary*.txt` (w `.gitignore`) użyte w faktycznym przebiegu:
 
