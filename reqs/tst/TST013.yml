@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Blad --device cuda
+  Błąd --device cuda
 level: 4.1
 links:
 - REQ013: IvKiCxCpvhqaLoMiLZDLR2ylbcUU59u1mWpP7qJ1DQE=

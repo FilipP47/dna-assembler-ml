@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Lint sciezek SLURM
+  Lint ścieżek SLURM
 level: 4.2
 links:
 - REQ014: nKlpUXYY_L73Uc0Hy89SGmzxOicvBDh-uVMrQ2n5V5U=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: experiments/hpc/check_sbatch_paths.sh
   type: file
-reviewed: hgKmghKTQfiFx9i_GmyOrlxqX8_ubTbn_qTKxO4rH0g=
+reviewed: COwmWmC3O3POvHgp3Rx8jtt-4jbNUom2umkzVz6Ackc=
 text: |
-  experiments/hpc/check_sbatch_paths.sh (kod wyjscia 1 przy niechronionym BASH_SOURCE w skrypcie z #SBATCH).
+  experiments/hpc/check_sbatch_paths.sh (kod wyjścia 1 przy niechronionym BASH_SOURCE w skrypcie z #SBATCH).

@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: ml/tests/data/test_dataset.py
   type: file
-reviewed: 3eyKib5kzQzeZ_0gKVGJWg5B2dd4TBMNUtjdsB8sAag=
+reviewed: mY3V7ddUP8lr6ig3UwPsQ-dIB5LlyzOdnF-5-83TyQE=
 text: |
-  ml/tests/data/test_dataset.py::test_augment_true_is_exactly_balanced_and_full_coverage (4 probki na pare, etykiety 0, 0, 1, 1).
+  ml/tests/data/test_dataset.py::test_augment_true_is_exactly_balanced_and_full_coverage (4 próbki na parę, etykiety 0, 0, 1, 1).

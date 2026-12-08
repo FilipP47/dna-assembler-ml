@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Deterministyczne przejscie grafu
+  Deterministyczne przejście grafu
 level: 1.5
 links:
 - REQ019: d6TcfMFcOSyY5yUOOjT_ivtMsX6GNbWRPTnhdIT0-dc=
@@ -12,6 +12,6 @@ references:
   type: file
 - path: tests/cli_pipeline.rs
   type: file
-reviewed: D9OJIzXuBNK7s8HI6Mn91JWKJKKIPquKZbM-erWtoWM=
+reviewed: 8FTqDS0pB1KgNMun1IFkukVdlDpW1FYuZvCBoHRBYCI=
 text: |
-  src/core/graph/debruijn.rs::tests::traversal_is_deterministic_across_graph_builds: genom z 60 bp powtorzeniem w trzech kopiach, 11 budow grafu z tych samych odczytow (kazda z nowym RandomState) daje te same kontigi z tymi samymi contig_id i w tej samej kolejnosci. tests/cli_pipeline.rs::pipeline_output_is_identical_across_runs: dwa uruchomienia `pipeline --gen-train-data` przy k=21 w osobnych procesach daja identyczny contigs.fasta i CSV treningowy.
+  src/core/graph/debruijn.rs::tests::traversal_is_deterministic_across_graph_builds: genom z 60 bp powtórzeniem w trzech kopiach, 11 budów grafu z tych samych odczytów (każda z nowym RandomState) daje te same kontigi z tymi samymi contig_id i w tej samej kolejności. tests/cli_pipeline.rs::pipeline_output_is_identical_across_runs: dwa uruchomienia `pipeline --gen-train-data` przy k=21 w osobnych procesach dają identyczny contigs.fasta i CSV treningowy.

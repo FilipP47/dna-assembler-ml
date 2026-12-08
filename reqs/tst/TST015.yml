@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: experiments/hpc/check_uv_flags.sh
   type: file
-reviewed: tylc_KFIVVBzOZpsir5hNyDX-MmQr1-PRoNg4INcH9c=
+reviewed: 2RKwhUV891X-mFF89E4uVhmdkS5l7lYXDaIgfcbSvgc=
 text: |
-  experiments/hpc/check_uv_flags.sh (kod wyjscia 1 przy uv run bez --no-sync, uv sync bez --frozen albo braku UV_NO_SYNC=1 w Dockerfile).
+  experiments/hpc/check_uv_flags.sh (kod wyjścia 1 przy uv run bez --no-sync, uv sync bez --frozen albo braku UV_NO_SYNC=1 w Dockerfile).

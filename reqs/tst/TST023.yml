@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Zalozenia symulatora
+  Założenia symulatora
 level: 1.6
 links:
 - REQ023: waPXF-DDCGQ7ESNRHA16z7tjZmteIcDKzX9NLdeiYJs=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: src/pipeline/simulator/random.rs
   type: file
-reviewed: wJWKVS7RbCoUdw1PlEcBx8u6o4tGWAkM28jiUdhrzQk=
+reviewed: mz11HtpJe8Ds8UO-3u26vomAipgYdQ-FHp_wu3HLYcI=
 text: |
-  random.rs::tests: correct_read_length, approximate_coverage, reads_are_substrings_of_reference, genome_shorter_than_read_errors. Tylko nic prosta nie jest osobno testowana. Uruchomienie: cargo test.
+  random.rs::tests: correct_read_length, approximate_coverage, reads_are_substrings_of_reference, genome_shorter_than_read_errors. Testy nie sprawdzają rozkładu jednostajnego startów ani dokładnego wzoru ceil(długość_genomu * coverage / read_length) (approximate_coverage dopuszcza odchyłkę do 10 zasad), a reads_are_substrings_of_reference nie odróżnia nici prostej od komplementarnej, bo referencja testowa (powtórzone ACGT) jest swoim własnym reverse complement. Uruchomienie: cargo test.

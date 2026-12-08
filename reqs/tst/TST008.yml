@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Wejscie modelu przy --no_cov
+  Wejście modelu przy --no_cov
 level: 2.6
 links:
 - REQ008: _hF-fKZWNSK_Jdd3mbwANNXm8w8v_Sil7fe-WJhuZ74=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: ml/tests/training/test_train.py
   type: file
-reviewed: 5BAG1R-lzHrQxxpsAjeFa84iT6vFQyvGOrZ4gd6_BkQ=
+reviewed: 4yOpr8RvaAHuBQF7-ood6yRkIYNWCfXoKELPLqptTP8=
 text: |
-  ml/tests/training/test_train.py::test_no_cov_flag_disables_coverage_features, ::test_no_cov_dataset_has_empty_cov_feat, ::test_no_cov_output_ignores_repeat_len_and_coverage (zmiana repeat_len, cov_ratio_max, total_reads i pokryc nie zmienia wyjscia modelu), ::test_repeat_len_is_not_an_input_with_coverage_on, ::test_train_no_cov_saves_cov_feat_dim_zero (cov_feat_dim = 0 w model_hparams, z ktorego czyta evaluate).
+  ml/tests/training/test_train.py::test_no_cov_flag_disables_coverage_features, ::test_no_cov_dataset_has_empty_cov_feat, ::test_no_cov_output_ignores_repeat_len_and_coverage (zmiana repeat_len, cov_ratio_max, total_reads i pokryć nie zmienia wyjścia modelu), ::test_repeat_len_is_not_an_input_with_coverage_on, ::test_train_no_cov_saves_cov_feat_dim_zero (cov_feat_dim = 0 w model_hparams, z którego czyta evaluate).

@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Obecnosc i spojnosc list
+  Obecność i spójność list
 level: 4.5
 links:
 - REQ017: Rj30OOcubulGDLcKsxzPj1geIBPkbE5ocxNA_9mVCsQ=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: ml/tests/hpc/test_split_lists.py
   type: file
-reviewed: QClqh6Btm4fmivDQPxKqpokp5f_19g8AY00bZHR8OSo=
+reviewed: rKKmyCrGvsJLzEDQLImC3ZGz9JC5pmcEa8ugQcLgdSA=
 text: |
-  ml/tests/hpc/test_split_lists.py: listy istnieja w experiments/hpc/data/genomes_*/output/ i sa spojne z full_pool_100.txt.
+  ml/tests/hpc/test_split_lists.py: listy istnieją w experiments/hpc/data/genomes_*/output/ i są spójne z full_pool_100.txt.

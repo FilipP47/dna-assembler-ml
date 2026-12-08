@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Filtr pokrycia galezi
+  Filtr pokrycia gałęzi
 level: 1.7
 links:
 - REQ024: pqfgbPNFtn7I1peEuUZEngIjNhZRXdAgwCn-eg9BXrI=
@@ -12,6 +12,6 @@ references:
   type: file
 - path: src/pipeline/junction_features.rs
   type: file
-reviewed: DRrkERqCs1Ta_Qo_NjVvRnM1ZPqTPYqJESXxaSZ_Dpk=
+reviewed: EH1IDYmp92m8rWiz5d7lwCZsti0VbOga2o12RzqslAU=
 text: |
-  src/pipeline/training_data/generator.rs tests::branch_below_min_coverage_is_na (galezie o pokryciu 3, 2, 1: ta z 1 ma NA, granica 2 jest przyjmowana), ::junction_with_fewer_than_two_covered_branches_is_not_written, ::default_config_matches_requirements. src/pipeline/junction_features.rs tests::covered_branches_filters_by_coverage_in_base_order (pokrycia 3, 2, 1 przy progu 2: dwie galezie w kolejnosci A, T, jedna pominieta), ::coverage_summary_matches_definition.
+  src/pipeline/training_data/generator.rs tests::branch_below_min_coverage_is_na (gałęzie o pokryciu 3, 2, 1: ta z 1 ma NA, pokrycie 2 przechodzi filtr (próg >= 2)), ::junction_with_fewer_than_two_covered_branches_is_not_written, ::default_config_matches_requirements. src/pipeline/junction_features.rs tests::covered_branches_filters_by_coverage_in_base_order (pokrycia 3, 2, 1 przy progu 2: dwie gałęzie w kolejności A, T, jedna pominięta), ::coverage_summary_matches_definition.

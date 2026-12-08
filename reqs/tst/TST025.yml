@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Okna kontekstu i galezi
+  Okna kontekstu i gałęzi
 level: 1.8
 links:
 - REQ025: V1XqFTyZHEt51fFxrIbX9J9KRUnA0wp1Qvkg5OQEhAY=
@@ -12,6 +12,6 @@ references:
   type: file
 - path: src/pipeline/junction_features.rs
   type: file
-reviewed: ykPnbvB7YY1pg3V-7wQISRwBL5959ruPvUg1fITlxhg=
+reviewed: aLY3bhdFOz9kbRUlGvlGxXSjJVDCx9hkEdvKj_M26-A=
 text: |
-  src/pipeline/training_data/generator.rs tests::context_is_last_100_nt_including_junction_node (pelny traverse: kontekst = ostatnie 100 nt konczace sie node_seq, galaz 130 nt obcieta do 100, galaz 40 nt konczy sie na martwym koncu), ::short_context_is_kept_whole, ::branch_stops_at_downstream_junction, ::default_config_matches_requirements. src/pipeline/junction_features.rs tests::branch_sequence_is_cut_at_branch_len_and_starts_with_branch_base, ::branch_sequence_stops_at_dead_end, ::branch_sequence_stops_after_reaching_next_junction.
+  src/pipeline/training_data/generator.rs tests::context_is_last_100_nt_including_junction_node (pełne przejście grafu: kontekst = ostatnie 100 nt kończące się node_seq, gałąź 130 nt obcięta do 100, gałąź 40 nt kończy się na martwym końcu), ::short_context_is_kept_whole, ::branch_stops_at_downstream_junction, ::default_config_matches_requirements. src/pipeline/junction_features.rs tests::branch_sequence_is_cut_at_branch_len_and_starts_with_branch_base, ::branch_sequence_stops_at_dead_end, ::branch_sequence_stops_after_reaching_next_junction.

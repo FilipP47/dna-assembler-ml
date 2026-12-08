@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Test filtrow loadera
+  Test filtrów loadera
 level: 2.1
 links:
 - REQ005: _ng-jCvMJQUaA3RN728vBYTyJAghfWH0hGoMLqP_f9k=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: ml/tests/data/test_loader.py
   type: file
-reviewed: 7TKMeMU8EJrv1I2FpKNZBKS1n3zgC1fXpTGx_VO5Hj8=
+reviewed: xhm3cdFGSfDqitP0axSAWqFoeWGN6dIxfODaT7fu6UQ=
 text: |
-  ml/tests/data/test_loader.py::test_length_filters_drop_short_context_and_short_branches, ::test_custom_length_thresholds, ::test_only_labeled_drops_ambiguous_and_na, ::test_no_upper_length_limit_and_truncation_at_encoding (granice 10/5, only_labeled, brak gornej granicy, kontekst zachowuje ostatnie bazy takze w wariancie RC, galaz pierwsze).
+  ml/tests/data/test_loader.py::test_length_filters_drop_short_context_and_short_branches, ::test_custom_length_thresholds, ::test_only_labeled_drops_ambiguous_and_na, ::test_no_upper_length_limit_and_truncation_at_encoding (granice 10/5, only_labeled, brak górnej granicy, kontekst zachowuje ostatnie zasady także w wariancie RC, gałąź pierwsze).

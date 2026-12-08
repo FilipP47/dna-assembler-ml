@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: ml/tests/training/test_evaluate.py
   type: file
-reviewed: b9zhvVCM0gBaaKcycQlo8JSyfydO17HpdItlImSP3WM=
+reviewed: u2l6vVAz9nLAnW4d_7j9Hx25iFoghBeTVR54g7zA-Ic=
 text: |
-  ml/tests/training/test_evaluate.py::test_output_json_keys_with_new_checkpoint, ::test_old_checkpoint_without_provenance_still_loads (dokladny zestaw kluczy JSON).
+  ml/tests/training/test_evaluate.py::test_output_json_keys_with_new_checkpoint, ::test_old_checkpoint_without_provenance_still_loads (dokładny zestaw kluczy JSON).

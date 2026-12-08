@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Odtworzenie A farthest (reczny)
+  Odtworzenie A farthest (ręczny)
 level: 4.6
 links:
 - REQ018: T4EqSt2kPb3J_voBlRVP28RiB2Y8Y1xf0mhpKmDezjE=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: experiments/hpc/compare_reproduction.py
   type: file
-reviewed: Q-b4br0D6TgAcVXddfV0N7lsVVxP5PPO7vhPMNzH1yk=
+reviewed: iX4EqWfz7BHwQ0XIOKjNJiJBhvP2bawv5jyLrcxJegI=
 text: |
-  Test reczny na klastrze wedlug experiments/hpc/README.md; wynik ocenia experiments/hpc/compare_reproduction.py --variant group_a_farthest (kod wyjscia 0, gdy srednia wazona miesci sie w domyslnej tolerancji --tolerance 2 pp wzgledem referencji 71,98%).
+  Test ręczny na klastrze według experiments/hpc/README.md; wynik ocenia experiments/hpc/compare_reproduction.py --variant group_a_farthest (kod wyjścia 0, gdy średnia ważona mieści się w domyślnej tolerancji --tolerance 2 pp względem referencji 71,98%).
