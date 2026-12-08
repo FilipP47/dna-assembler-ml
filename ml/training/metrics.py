@@ -177,7 +177,7 @@ class TrainingHistory:
         self.train.append(train_m)
         self.val.append(val_m)
 
-    def best_val_epoch(self, metric: str = "f1") -> int:
+    def best_val_epoch(self, metric: str = "junction_accuracy") -> int:
         """Return the zero-based index of the first epoch with the highest validation metric.
 
         Args:

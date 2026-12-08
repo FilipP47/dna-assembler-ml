@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 import torch
 
-from training.metrics import MetricsTracker
+from training.metrics import EpochMetrics, MetricsTracker, TrainingHistory
 
 
 def test_junction_correct_only_when_all_pairs_correct() -> None:
@@ -35,3 +35,14 @@ def test_junction_pairs_split_across_batches() -> None:
     tracker.update(torch.tensor([1]), torch.tensor([0]), torch.tensor([7]), loss=0.1)
 
     assert tracker.compute().junction_accuracy == pytest.approx(0.0)
+
+
+def test_best_val_epoch_defaults_to_junction_accuracy() -> None:
+    """Without an argument the epoch with the highest val junction_accuracy wins, not f1."""
+    history = TrainingHistory()
+    history.append(EpochMetrics(), EpochMetrics(junction_accuracy=0.5, f1=0.9))
+    history.append(EpochMetrics(), EpochMetrics(junction_accuracy=0.7, f1=0.1))
+    history.append(EpochMetrics(), EpochMetrics(junction_accuracy=0.7, f1=0.2))
+
+    assert history.best_val_epoch() == 1
+    assert history.best_val_epoch("f1") == 0

@@ -12,6 +12,6 @@ references:
   type: file
 - path: experiments/hpc/tasks/eval_zero_shot.sh
   type: file
-reviewed: O4CfF0msXIc1tkUd1rslBtKTsPoGym28eh0nqkkknDA=
+reviewed: QLqRma53yEUy71-WzTvq1D62MOkcmqCwPXO58wQM0P4=
 text: |
-  `main.py evaluate --output_json <plik>` zapisuje JSON z kluczami checkpoint, git_commit (z checkpointu, null dla checkpointów sprzed REQ031), eval_csv, organism, junction_accuracy, pair_accuracy, f1, precision, recall, loss, n_junctions, n_pairs. Plik na organizm powstaje dlatego, że tasks/eval_zero_shot.sh wywołuje evaluate osobno dla każdego CSV z katalogu testowego.
+  `main.py evaluate --output_json <plik>` zapisuje JSON z kluczami checkpoint, git_commit (z checkpointu; null, gdy checkpoint nie ma klucza git_commit z REQ031), eval_csv, organism, junction_accuracy, pair_accuracy, f1, precision, recall, loss, n_junctions, n_pairs. Plik na organizm powstaje dlatego, że tasks/eval_zero_shot.sh wywołuje evaluate osobno dla każdego CSV z katalogu testowego.
