@@ -4,7 +4,8 @@
 //!   `--kmer-length`, `-k` and the hidden alias `--k` set the same k.
 //! - REQ002: the training CSV has the 21-column schema, one row per junction
 //!   with at least 2 branches of coverage >= 2.
-//! - REQ027: `--gen-train-data` fails on a graph without junctions.
+//! - REQ027: `--gen-train-data` fails on a graph without branching nodes.
+//! - `junctions.csv` is written with `--analyze` only, not with `--gen-train-data`.
 //! - REQ019: two runs with the same inputs write identical contigs and CSV.
 //! - REQ047: `--resolver maxcov|oracle` runs and is repeatable.
 //! - REQ048: `--gen-train-data` needs `--resolver cut`; `oracle` needs a reference
@@ -133,6 +134,50 @@ fn pipeline_writes_contigs_and_training_csv_schema() {
         field("cov_ratio_max").parse::<f64>().unwrap();
         field("repeat_len").parse::<usize>().unwrap();
     }
+}
+
+#[test]
+fn junctions_csv_is_written_only_with_analyze() {
+    let dir = tempfile::tempdir().unwrap();
+    let fasta = dir.path().join("synthetic.fna");
+    write_fasta(&fasta, &genome_with_repeats());
+
+    let run = |name: &str, flags: &[&std::ffi::OsStr]| {
+        let results = dir.path().join(name);
+        let output = cargo_bin_cmd!("dna-assembler")
+            .arg("pipeline")
+            .arg("--reference")
+            .arg(&fasta)
+            .args(["--kmer-length", "21"])
+            .args(flags)
+            .arg("--results-dir")
+            .arg(&results)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{output:?}");
+        (
+            results,
+            String::from_utf8_lossy(&output.stdout).into_owned(),
+        )
+    };
+
+    let train = dir.path().join("train");
+    let gen_flags = [
+        "--gen-train-data".as_ref(),
+        "--train-data-dir".as_ref(),
+        train.as_os_str(),
+    ];
+    let (results, stdout) = run("gen", &gen_flags);
+    assert!(!stdout.contains("junctions.csv"), "stdout: {stdout}");
+    assert!(
+        stdout.contains("Branching nodes analyzed: "),
+        "stdout: {stdout}"
+    );
+    assert!(!results.join("junctions.csv").exists());
+
+    let (results, stdout) = run("analyze", &["--analyze".as_ref()]);
+    assert!(stdout.contains("junctions.csv"), "stdout: {stdout}");
+    assert!(results.join("junctions.csv").exists());
 }
 
 #[test]

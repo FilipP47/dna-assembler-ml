@@ -42,7 +42,8 @@ impl Assembler for SimpleAssembler {
 
 impl SimpleAssembler {
     /// Assemble contigs, write them to `output_dir/contigs.fasta`, and optionally
-    /// export the analyzer's records to `output_dir/junctions.csv`.
+    /// export the analyzer's records to `output_dir/junctions.csv` (only for
+    /// analyzers whose `exports_csv` is true, i.e. `--analyze`).
     pub fn run(
         &self,
         graph: &DeBruijnGraph,
@@ -64,7 +65,9 @@ impl SimpleAssembler {
         println!("Contigs written -> {}", fasta_path.display());
 
         if let Some(ref a) = analyzer {
-            if a.junction_count() > 0 {
+            if !a.exports_csv() {
+                println!("Branching nodes analyzed: {}", a.junction_count());
+            } else if a.junction_count() > 0 {
                 let csv = output_dir.join("junctions.csv");
                 a.export(&csv)?;
                 println!("Junctions ({}) -> {}", a.junction_count(), csv.display());

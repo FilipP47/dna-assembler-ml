@@ -28,6 +28,13 @@ pub trait JunctionAnalyzer {
     /// training-data generator also counts nodes dropped by the coverage
     /// filter). The assembler writes `junctions.csv` only when it is > 0.
     fn junction_count(&self) -> usize;
+
+    /// Whether `export` writes a file. `false` for analyzers that write their
+    /// output elsewhere during traversal (the training-data generator), so
+    /// the assembler does not report a `junctions.csv` that is never created.
+    fn exports_csv(&self) -> bool {
+        true
+    }
 }
 
 /// A zero-overhead placeholder used when `--analyze` is not passed.

@@ -277,6 +277,10 @@ impl crate::pipeline::analysis::JunctionAnalyzer for TrainingDataGenerator {
     fn junction_count(&self) -> usize {
         self.stats.total_branching_nodes
     }
+
+    fn exports_csv(&self) -> bool {
+        false
+    }
 }
 
 #[cfg(test)]
