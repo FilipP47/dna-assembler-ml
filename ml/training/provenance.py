@@ -1,10 +1,9 @@
 """Run provenance: which code and which config produced a training run.
 
 Every training run records the git commit, whether the tracked files had
-uncommitted changes, and the full CLI config (REQ031). Collecting this must
-never break training: without git (e.g. inside the Docker image, where
-``.git/`` is excluded) the commit falls back to the ``GIT_COMMIT``
-environment variable, then to ``"unknown"``.
+uncommitted changes, and the full CLI config (REQ031). A missing git does not
+stop training: in the Docker image, which has no ``.git/``, the commit comes
+from the ``GIT_COMMIT`` build argument.
 """
 
 from __future__ import annotations
@@ -52,7 +51,9 @@ def get_git_info(repo_dir: Path | None = None) -> tuple[str, bool | None]:
 
     When git is missing or ``repo_dir`` is not inside a repository, the
     commit is taken from the ``GIT_COMMIT`` environment variable, or
-    ``"unknown"`` when that is unset, and the dirty flag is ``None``.
+    ``"unknown"`` when that is unset, and the dirty flag is ``None``. The
+    dirty flag is also ``None`` when ``git diff`` exits with a code other
+    than 0 or 1.
 
     Args:
         repo_dir: Directory inside the repository. Defaults to the directory
@@ -60,7 +61,7 @@ def get_git_info(repo_dir: Path | None = None) -> tuple[str, bool | None]:
             the caller's working directory.
 
     Returns:
-        Tuple ``(commit, dirty)``. ``dirty`` is ``None`` when unknown.
+        Tuple ``(commit, dirty)``.
     """
     repo_dir = repo_dir or _DEFAULT_REPO_DIR
     try:

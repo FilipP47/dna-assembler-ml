@@ -1,16 +1,9 @@
-"""Architecture-agnostic training loop for junction-resolution models.
+"""Training loop for a :class:`models.base.BaseJunctionModel`.
 
-Accepts any model implementing :class:`~models.base.BaseJunctionModel`.
-
-Training strategy:
-
-- Loss: CrossEntropy on ``(sim_a, sim_b)`` treated as logits.
-- Optimiser: Adam. LR schedule ``plateau`` (``ReduceLROnPlateau`` on val
-  junction accuracy, the default), ``cosine`` (cosine decay to 0 over the
-  remaining epochs) or ``constant``; optional linear warm-up before it.
-- Early stopping on validation ``junction_accuracy``.
-- Best-model checkpoint saved automatically.
-- Optional Weights & Biases logging.
+Cross-entropy on the logits ``(sim_a, sim_b)``, Adam with gradient-norm
+clipping, the LR schedule of :func:`scheduled_lr` (REQ032), early stopping and
+checkpointing on val ``junction_accuracy``, optional Weights & Biases logging.
+Output files: docs/ml.md, section "Trening".
 """
 
 from __future__ import annotations
@@ -34,6 +27,7 @@ from training.metrics import EpochMetrics, MetricsTracker, TrainingHistory
 logger = logging.getLogger(__name__)
 
 LR_SCHEDULES = ("constant", "cosine", "plateau")
+"""Values of ``--lr_schedule``."""
 
 
 def scheduled_lr(
@@ -48,8 +42,8 @@ def scheduled_lr(
     - ``cosine``: ``base_lr * 0.5 * (1 + cos(pi * t / T))`` with
       ``t = epoch - warmup_epochs - 1`` and ``T = epochs - warmup_epochs``,
       so the first post-warm-up epoch uses ``base_lr``.
-    - ``plateau``: ``None``; ``ReduceLROnPlateau`` owns the rate (on the
-      first post-warm-up epoch the rate is reset to ``base_lr``).
+    - ``plateau``: ``None``; ``ReduceLROnPlateau`` owns the rate. With
+      warm-up, the first post-warm-up epoch sets ``base_lr``.
 
     Args:
         base_lr: Initial learning rate (``--lr``).
@@ -75,7 +69,7 @@ def scheduled_lr(
 
 
 class Trainer:
-    """Train a junction-resolution model and manage checkpoints.
+    """Train a junction model, keep the best checkpoint and write the run metrics.
 
     Example::
 
@@ -103,7 +97,9 @@ class Trainer:
         lr_schedule:    str   = "plateau",
         warmup_epochs:  int   = 0,
     ):
-        """Initialise the trainer, optimiser, scheduler, and optional W&B run.
+        """Move the model to the device and set up Adam, the scheduler and W&B.
+
+        Logs the device, the model name and its parameter count.
 
         Args:
             model: Model implementing :class:`~models.base.BaseJunctionModel`.
@@ -111,21 +107,26 @@ class Trainer:
             learning_rate: Initial Adam learning rate.
             weight_decay: L2 regularisation coefficient for Adam (``weight_decay``).
             epochs: Maximum number of training epochs.
-            early_stop: Number of epochs without improvement before stopping.
+            early_stop: Epochs without an improvement of val
+                ``junction_accuracy`` before stopping.
             lr_patience: Epochs without improvement before LR is reduced
-                (``plateau`` schedule only).
+                (``plateau`` schedule only; no CLI flag).
             lr_factor: Multiplicative factor for LR reduction (``plateau``
-                schedule only).
-            grad_clip: Max gradient norm for clipping (disabled when ``<= 0``).
-            device: Compute device (``"cuda"``, ``"mps"``, or ``"cpu"``).
-                Auto-detected when ``None``.
+                schedule only; no CLI flag).
+            grad_clip: Max gradient norm for clipping (disabled when ``<= 0``;
+                no CLI flag).
+            device: ``--device`` value, resolved by
+                :func:`training.device.resolve_device`.
             use_wandb: Enable Weights & Biases logging.
             wandb_project: W&B project name.
             wandb_config: Extra key-value pairs logged to the W&B run config.
-            run_name: Optional suffix for the checkpoint and metrics file names.
-            provenance: Optional dict with ``git_commit``, ``git_dirty`` and
-                ``config`` (see :mod:`training.provenance`), stored in every
-                checkpoint and in the final metrics JSON.
+            run_name: Part of the output file names:
+                ``<model_name>_<run_name>_best.pt`` and
+                ``<run_name>_metrics.json``; ``None`` gives
+                ``<model_name>_best.pt`` and ``<model_name>_metrics.json``.
+            provenance: Dict with ``git_commit``, ``git_dirty`` and
+                ``config`` (:func:`training.provenance.collect_provenance`),
+                stored in every checkpoint and in the metrics JSON.
             lr_schedule: ``"plateau"`` (default),
                 ``"cosine"`` or ``"constant"``; see :func:`scheduled_lr`.
             warmup_epochs: Linear warm-up epochs before the schedule.
@@ -133,6 +134,7 @@ class Trainer:
 
         Raises:
             ValueError: Unknown ``lr_schedule`` or negative ``warmup_epochs``.
+            RuntimeError: ``cuda`` requested but not available (REQ013).
         """
         if lr_schedule not in LR_SCHEDULES:
             raise ValueError(f"lr_schedule must be one of {LR_SCHEDULES}, got {lr_schedule!r}")
@@ -170,9 +172,11 @@ class Trainer:
             self._init_wandb(wandb_project, learning_rate, wandb_config or {})
 
     def _init_wandb(self, project: str, lr: float, extra_config: dict) -> None:
-        """Initialise a Weights & Biases run and attach gradient logging.
+        """Start a Weights & Biases run and log gradients every 50 steps.
 
-        Falls back gracefully to no-op logging if ``wandb`` is not installed.
+        The run config holds the trainer settings, ``model.hparams()`` and
+        ``extra_config``. When ``wandb`` cannot be imported, logs a warning and
+        turns W&B logging off.
 
         Args:
             project: W&B project name.
@@ -207,6 +211,8 @@ class Trainer:
     def _wandb_log(self, epoch: int, train: EpochMetrics, val: EpochMetrics, lr: float) -> None:
         """Log per-epoch train/val metrics to Weights & Biases.
 
+        An error is logged at DEBUG level and does not stop training.
+
         Args:
             epoch: Current epoch number (1-based).
             train: Training metrics for this epoch.
@@ -236,7 +242,9 @@ class Trainer:
             logger.debug("W&B epoch log failed", exc_info=True)
 
     def _wandb_log_best(self, epoch: int, val: EpochMetrics, ckpt_path: Path) -> None:
-        """Update W&B run summary and upload the best checkpoint as an artifact.
+        """Update the W&B run summary and upload the best checkpoint as an artifact.
+
+        An error is logged at DEBUG level and does not stop training.
 
         Args:
             epoch: Epoch number of the new best checkpoint.
@@ -264,11 +272,14 @@ class Trainer:
         train_loader: DataLoader,
         val_loader:   DataLoader,
     ) -> TrainingHistory:
-        """Run the full training loop and return the metric history.
+        """Train for up to ``epochs`` epochs and write the run files.
 
-        Saves the best checkpoint whenever ``val junction_accuracy`` improves.
-        Applies early stopping when no improvement is seen for
-        ``early_stop_patience`` consecutive epochs.
+        Each epoch sets the scheduled LR, trains, validates and logs both
+        passes. A checkpoint is written when val ``junction_accuracy`` is
+        strictly higher than the best so far (starting from 0). Training
+        stops after ``early_stop`` epochs without such an improvement. At the
+        end it writes ``training_history.csv`` and the metrics JSON. The model
+        in memory keeps the weights of the last epoch, not of the best one.
 
         Args:
             train_loader: DataLoader for the training set.
@@ -340,11 +351,15 @@ class Trainer:
         return history
 
     def _run_epoch(self, loader: DataLoader, training: bool) -> EpochMetrics:
-        """Execute one pass over a DataLoader and return aggregated metrics.
+        """Run one pass over ``loader`` and return its metrics.
+
+        The predicted branch is the argmax of ``(sim_a, sim_b)``; a tie gives
+        branch_a.
 
         Args:
             loader: DataLoader to iterate over.
-            training: When ``True``, runs backpropagation and gradient clipping.
+            training: Train mode with backpropagation and gradient clipping;
+                otherwise eval mode without gradients.
 
         Returns:
             :class:`~training.metrics.EpochMetrics` for this pass.
@@ -379,7 +394,11 @@ class Trainer:
         return tracker.compute()
 
     def _save_best(self, epoch: int, metrics: EpochMetrics) -> Path:
-        """Save a checkpoint for the current best model.
+        """Save the model to ``<model_name>[_<run_name>]_best.pt``.
+
+        Besides ``model_state`` and ``model_name`` the checkpoint holds
+        ``epoch``, ``val_junction_accuracy``, ``val_f1``, ``model_hparams``
+        and the provenance keys.
 
         Args:
             epoch: Current epoch number (used as metadata in the checkpoint).
@@ -401,10 +420,11 @@ class Trainer:
         return path
 
     def _save_final_metrics(self, history: TrainingHistory) -> Path:
-        """Write the final metrics and run provenance to ``<run_name>_metrics.json``.
+        """Write the run metrics and provenance to ``<run_name>_metrics.json`` (REQ037).
 
         The file name uses the model name when no ``run_name`` was given.
-        ``training_history.csv`` is left unchanged.
+        ``best_epoch`` is the first epoch with the highest val
+        ``junction_accuracy``, i.e. the epoch of the saved checkpoint.
 
         Args:
             history: Per-epoch metrics of the finished run.

@@ -8,10 +8,11 @@ import torch
 def resolve_device(device: str | None) -> torch.device:
     """Turn a ``--device`` value into a usable ``torch.device``.
 
-    With ``None`` the best available backend is picked (cuda, then mps,
-    then cpu). An explicitly requested ``cuda`` is checked up front, so a
-    CPU-only torch build fails here with a hint instead of with an
-    ``AssertionError`` deep inside ``model.to()``.
+    With ``None`` the first available of cuda, mps and cpu is picked. A
+    requested ``cuda`` without CUDA raises an error naming the cause: a
+    CPU-only torch build (with the command that installs the ``cu128``
+    group) or no visible GPU (REQ013). Other requested devices are not
+    checked.
 
     Args:
         device: ``"cuda"``, ``"mps"``, ``"cpu"`` (optionally with an index,

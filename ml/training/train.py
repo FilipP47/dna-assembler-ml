@@ -1,7 +1,6 @@
-"""End-to-end training pipeline.
+"""``main.py train``: data, split, datasets and model for :class:`training.trainer.Trainer`.
 
-Loads data, builds the model, and runs :class:`~training.trainer.Trainer`.
-Called from ``main.py`` via ``train_model(args)``.
+Output files and their contents: docs/ml.md, section "Trening".
 """
 
 from __future__ import annotations
@@ -34,10 +33,13 @@ DEFAULT_BRANCH_LEN = 100
 def model_variant(args) -> dict:
     """Resolve the --cov_mode/--joint/--no_rc flags into dataset and model settings.
 
-    Missing attributes fall back to the defaults (legacy coverage,
-    separate encoders, reverse-complement augmentation on). ``context_len`` /
-    ``branch_len`` of ``None`` mean "not given" and resolve to
-    :data:`DEFAULT_CONTEXT_LEN` / :data:`DEFAULT_BRANCH_LEN`.
+    Missing attributes other than ``use_cov`` fall back to the ``main.py
+    train`` defaults. ``context_len`` / ``branch_len`` of ``None`` mean "not
+    given" and resolve to :data:`DEFAULT_CONTEXT_LEN` /
+    :data:`DEFAULT_BRANCH_LEN`. With ``--joint`` the windows are
+    ``--joint_ctx_len`` / ``--joint_branch_len``, the context is right-aligned
+    and the RC variants are off (REQ039); ``--no_rc`` turns them off too
+    (REQ040).
 
     Args:
         args: Parsed ``main.py train`` arguments.
@@ -106,6 +108,7 @@ def model_variant(args) -> dict:
 
 
 def _set_seed(seed: int) -> None:
+    """Seed random, numpy, torch and CUDA and make cuDNN deterministic (REQ028)."""
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -115,28 +118,39 @@ def _set_seed(seed: int) -> None:
 
 
 def train_model(args) -> TrainingHistory:
-    """Run the full training pipeline from parsed CLI arguments.
+    """Train MV1 from parsed ``main.py train`` arguments.
 
-    Loads the training CSV, splits it into train/val sets, builds
-    :class:`~models.mv1.Mv1JunctionModel`, and runs
-    :class:`~training.trainer.Trainer`.
+    In order: seeds the run (REQ028); checks the flag combination, so a
+    conflict fails before anything is written; logs the provenance (REQ031);
+    loads the labeled rows (REQ005); splits them by ``--split_by`` (REQ009,
+    REQ034); builds the datasets, with ``--augment`` only on the training set
+    (REQ007) and ``pair_seed = --seed`` (REQ006); builds
+    :class:`models.mv1.Mv1JunctionModel`; with ``--init_checkpoint`` loads its
+    ``model_state`` and, with ``--freeze_context_encoder``, freezes
+    ``context_encoder``; then runs :class:`training.trainer.Trainer`.
 
     Args:
-        args: Namespace returned by ``argparse``  (see ``main.py`` for
-            the full list of expected attributes: ``data_path``,
-            ``min_context_len``, ``min_branch_len``, ``val_split``,
-            ``seed``, ``context_len``, ``branch_len``, ``augment``,
-            ``use_cov``, ``batch_size``, ``num_workers``, ``embed_dim``,
-            ``hidden_dim``, ``ckpt_dir``, ``lr``, ``epochs``,
-            ``early_stop``, ``device``, ``wandb``, ``wandb_project``,
-            ``split_by``, ``lr_schedule``, ``warmup_epochs``,
-            ``width_mult``, ``n_blocks``, ``residual``, ``batchnorm``,
-            ``cov_mode``, ``cov_dropout``, ``joint``, ``joint_ctx_len``,
-            ``joint_branch_len``, ``no_rc``).
-            Missing tuning attributes fall back to the defaults.
+        args: Parsed ``main.py train`` arguments. Required: ``seed``,
+            ``use_cov``, ``data_path``, ``min_context_len``,
+            ``min_branch_len``, ``val_split``, ``augment``, ``batch_size``,
+            ``num_workers``, ``embed_dim``, ``hidden_dim``, ``ckpt_dir``,
+            ``lr``, ``epochs``, ``early_stop``, ``device``. Optional, with
+            the ``main.py`` defaults when missing: ``context_len``,
+            ``branch_len``, ``split_by``, ``cov_mode``, ``cov_dropout``,
+            ``joint``, ``joint_ctx_len``, ``joint_branch_len``, ``no_rc``,
+            ``dropout``, ``width_mult``, ``n_blocks``, ``residual``,
+            ``batchnorm``, ``init_checkpoint``, ``freeze_context_encoder``,
+            ``weight_decay``, ``lr_schedule``, ``warmup_epochs``, ``wandb``,
+            ``wandb_project``, ``run_name``. Without ``--joint``,
+            ``context_len`` and ``branch_len`` are overwritten with the
+            resolved values.
 
     Returns:
-        :class:`~training.metrics.TrainingHistory` with per-epoch metrics.
+        Per-epoch train and val metrics.
+
+    Raises:
+        ValueError: A flag conflict from :func:`model_variant`, or
+            ``--freeze_context_encoder`` with ``--joint``.
     """
     _set_seed(args.seed)
 
