@@ -1,30 +1,28 @@
-"""Accuracy breakdown of zero-shot predictions.
+"""Accuracy breakdown of zero-shot predictions (REQ036).
 
 Reads the per-junction predictions written by ``main.py evaluate``
-(``<organism>_predictions.csv``, see :mod:`training.predictions`) and reports
-model and max-coverage baseline accuracy per:
+(``*_predictions.csv``, see :mod:`training.predictions`) and reports model
+and max-coverage baseline accuracy per:
 
 - ``label_type``: Known / Ambiguous / NotFound (accuracy only for Known;
   the other two have no ground truth and are reported as counts),
 - ``n_branches``: number of branches at the junction,
-- ``repeat_len``: ``< threshold`` and ``>= threshold`` (default 21),
+- ``repeat_len``: below and at or above ``--repeat_threshold``,
 - ``cov_tie``: the two highest branch coverages are equal or not,
-- ``cov_ratio_max``: share of the dominant branch in total coverage, binned,
-- ``organism``: per source genome.
+- ``cov_ratio_max``: share of the dominant branch in total coverage, in the
+  bins of :data:`COV_RATIO_LABELS`,
+- ``organism``: value of the ``organism`` column.
 
-Junctions of all organisms are pooled, so ``overall`` equals the mean of the
-per-genome ``junction_accuracy`` weighted by ``n_junctions``. Accuracies are
-computed on the junctions that have ``correct`` set (the ones counted in the
-evaluation JSON); the baseline is scored on the same junctions.
-
-Usage::
-
-    cd ml
-    uv run python3 analysis/error_analysis.py ../results/eval_group_a_farthest \\
-        --out_csv ../results/error_analysis_group_a_farthest.csv
+A null value in a dimension column gives the bucket ``missing``. Junctions
+of all files are pooled, so ``overall`` equals the mean of the per-genome
+``junction_accuracy`` weighted by the ``n_junctions`` of the evaluation
+JSON. Accuracies are computed on the junctions that have ``correct`` set
+(the ones counted in the evaluation JSON); the baseline is scored on the
+same junctions.
 
 Writes the table to ``--out_csv`` and a short text summary to
-``<out_csv without .csv>_summary.txt`` (also logged).
+``<out_csv without .csv>_summary.txt`` (also logged). Command line:
+``docs/ml.md``, section "Skrypt error_analysis".
 """
 
 from __future__ import annotations
@@ -38,9 +36,16 @@ import polars as pl
 logger = logging.getLogger(__name__)
 
 PREDICTIONS_GLOB = "*_predictions.csv"
+"""File pattern searched in a directory argument."""
+
 LABEL_TYPES = ["Known", "Ambiguous", "NotFound"]
+
 COV_RATIO_BREAKS = [0.5, 0.6, 0.75]
+"""Bin edges of ``cov_ratio_max``; a bin includes its lower edge."""
+
 COV_RATIO_LABELS = ["0.00-0.50", "0.50-0.60", "0.60-0.75", "0.75-1.00"]
+"""Bucket names of the bins of :data:`COV_RATIO_BREAKS`."""
+
 TABLE_COLUMNS = [
     "dimension",
     "bucket",
@@ -51,6 +56,7 @@ TABLE_COLUMNS = [
     "baseline_acc",
     "delta_pp",
 ]
+"""Columns of the table returned by :func:`accuracy_table`."""
 
 
 def find_prediction_files(paths: list[Path]) -> list[Path]:
@@ -60,7 +66,8 @@ def find_prediction_files(paths: list[Path]) -> list[Path]:
         paths: Prediction CSV files and/or directories that contain them.
 
     Returns:
-        Sorted list of prediction files.
+        The files in argument order; the files of a directory sorted by
+        name.
 
     Raises:
         FileNotFoundError: If a path does not exist or nothing is found.
@@ -85,7 +92,12 @@ def load_predictions(paths: list[Path]) -> pl.DataFrame:
         paths: Prediction CSV files and/or directories.
 
     Returns:
-        One DataFrame with the rows of all files.
+        One DataFrame with the rows of all files; a column missing from a
+        file is null in its rows. ``ground_truth`` and ``organism`` are
+        read as strings.
+
+    Raises:
+        FileNotFoundError: See :func:`find_prediction_files`.
     """
     files = find_prediction_files(paths)
     logger.info("Reading %d prediction file(s)", len(files))
@@ -100,7 +112,7 @@ def load_predictions(paths: list[Path]) -> pl.DataFrame:
 
 
 def _bucket_expressions(repeat_threshold: int) -> dict[str, pl.Expr]:
-    """Return one bucket expression per dimension."""
+    """Return one bucket expression per dimension, in table order."""
     repeat = (
         pl.when(pl.col("repeat_len").is_null())
         .then(pl.lit("missing"))
@@ -133,7 +145,8 @@ def accuracy_table(df: pl.DataFrame, repeat_threshold: int = 21) -> pl.DataFrame
         repeat_threshold: Boundary for the ``repeat_len`` buckets.
 
     Returns:
-        DataFrame with :data:`TABLE_COLUMNS`. ``n_junctions`` counts all
+        DataFrame with :data:`TABLE_COLUMNS`, one row per bucket, buckets
+        sorted as strings within a dimension. ``n_junctions`` counts all
         rows in the bucket, ``n_evaluated`` those with ``correct`` set;
         accuracies are fractions over ``n_evaluated`` (null when 0) and
         ``delta_pp`` is ``(model_acc - baseline_acc) * 100``.
@@ -181,7 +194,8 @@ def format_summary(table: pl.DataFrame) -> str:
         table: Output of :func:`accuracy_table`.
 
     Returns:
-        Multi-line summary, one block per dimension.
+        One block per dimension and a closing note on pooling and on
+        junctions without ground truth.
     """
     lines: list[str] = []
     for dimension in table["dimension"].unique(maintain_order=True).to_list():
@@ -210,6 +224,9 @@ def run(paths: list[Path], out_csv: Path, repeat_threshold: int = 21) -> pl.Data
 
     Returns:
         The accuracy table.
+
+    Raises:
+        FileNotFoundError: See :func:`find_prediction_files`.
     """
     table = accuracy_table(load_predictions(paths), repeat_threshold)
     out_csv.parent.mkdir(parents=True, exist_ok=True)
@@ -223,14 +240,13 @@ def run(paths: list[Path], out_csv: Path, repeat_threshold: int = 21) -> pl.Data
 
 
 def build_parser() -> argparse.ArgumentParser:
-    """Build the command-line parser.
+    """Build the parser for :func:`main`.
 
     Returns:
-        Parser for :func:`main`.
+        The parser.
     """
     parser = argparse.ArgumentParser(
         description="Accuracy breakdown of per-junction zero-shot predictions",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
     )
     parser.add_argument(
         "paths",
@@ -248,13 +264,13 @@ def build_parser() -> argparse.ArgumentParser:
         "--repeat_threshold",
         type=int,
         default=21,
-        help="repeat_len bucket boundary (< and >=)",
+        help="repeat_len bucket boundary (< and >=; default: %(default)s)",
     )
     return parser
 
 
 def main(argv: list[str] | None = None) -> None:
-    """Command-line entry point.
+    """Configure logging, parse the arguments and call :func:`run`.
 
     Args:
         argv: Arguments without the program name (``sys.argv`` when ``None``).

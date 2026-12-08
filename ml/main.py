@@ -1,13 +1,22 @@
-"""Command-line interface for the DNA Assembler ML module.
+"""Command-line interface of the ML module.
 
-Available sub-commands:
+Sub-commands:
 
-- ``train``    - train the Siamese CNN on junction data from the Rust pipeline.
+- ``train`` - train the MV1 Siamese CNN on training CSVs from the Rust
+  pipeline (:func:`training.train.train_model`).
 - ``evaluate`` - evaluate a checkpoint on a CSV file or directory and write
-  metrics (JSON) and per-junction predictions (CSV).
-- ``export``   - export a checkpoint to ONNX as a single-branch scorer
-  with fixed window lengths (``training/export.py``). Needs the optional
-  ``export`` dependency group (``uv sync --group export``).
+  metrics (JSON) and per-junction predictions (CSV)
+  (:func:`training.evaluate.evaluate_model`).
+- ``export`` - export a checkpoint to ONNX as a single-branch scorer
+  (:func:`training.export.export_to_onnx`). Needs the optional ``export``
+  dependency group (``uv sync --group export``).
+
+Flags and defaults: ``docs/ml.md`` and ``--help`` of each sub-command. The
+error breakdown is a separate script, :mod:`analysis.error_analysis`.
+
+Importing the module sets the root logger to INFO with timestamps. Exit
+status: 0 on success, 2 for invalid arguments (argparse), 1 with a
+traceback for any error raised by a sub-command.
 
 Example::
 
@@ -37,27 +46,36 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 
 
+class _HelpFormatter(argparse.ArgumentDefaultsHelpFormatter):
+    """Show defaults in ``--help``, except ``None`` ("not given")."""
+
+    def _get_help_string(self, action: argparse.Action) -> str | None:
+        if action.default is None:
+            return action.help
+        return super()._get_help_string(action)
+
+
 def build_parser() -> argparse.ArgumentParser:
-    """Build and return the top-level argument parser with all sub-commands.
+    """Build the parser with the ``train``, ``export`` and ``evaluate`` sub-commands.
 
     Returns:
-        Configured :class:`argparse.ArgumentParser` instance.
+        The top-level parser.
     """
     parser = argparse.ArgumentParser(
         description="DNA Junction Resolver - ML pipeline",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        formatter_class=_HelpFormatter,
     )
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_train = sub.add_parser(
         "train",
-        help="Train the siamese CNN network",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        help="Train the MV1 Siamese CNN",
+        formatter_class=_HelpFormatter,
     )
 
     g_data = p_train.add_argument_group("data")
-    g_data.add_argument("--data_path",       default="../data/training", help="Path to training CSV file or folder (default: ../data/training/)")
-    g_data.add_argument("--ckpt_dir",        default="../results/checkpoints", help="Directory to save checkpoints")
+    g_data.add_argument("--data_path",       default="../data/training", help="Training CSV file or directory of CSVs")
+    g_data.add_argument("--ckpt_dir",        default="../results/checkpoints", help="Output directory of the run (checkpoint, metrics JSON, training_history.csv)")
     # default=None marks "not given" (an error with --joint); train.py resolves it to 100.
     g_data.add_argument("--context_len",     type=int, default=None, help="Context window length (nt): a longer context keeps its last bases, a shorter one is zero-padded; 100 when not given. Not allowed with --joint")
     g_data.add_argument("--branch_len",      type=int, default=None, help="Branch window length (nt): a longer branch keeps its first bases, a shorter one is zero-padded; 100 when not given. Not allowed with --joint")
@@ -87,8 +105,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Training only: probability of zeroing the coverage input of a whole row "
                              "(the w*log1p term with --cov_mode logit); > 0 with --no_cov is an error")
     g_data.add_argument("--init_checkpoint", default=None,
-                        help="Path to a .pt checkpoint to initialise weights from (fine-tuning). "
-                             "If None, train from random initialisation.")
+                        help="Checkpoint (.pt) to initialise the weights from (fine-tuning); "
+                             "random initialisation when not given")
     g_data.add_argument("--freeze_context_encoder", action="store_true",
                         help="Freeze context_encoder weights after loading --init_checkpoint "
                              "(only branch_encoder + scorer are updated). Ignored without --init_checkpoint")
@@ -121,33 +139,35 @@ def build_parser() -> argparse.ArgumentParser:
                             "'constant' = --lr throughout")
     g_opt.add_argument("--warmup_epochs", type=int,   default=0,    help="Linear LR warm-up epochs (lr * epoch / warmup_epochs)")
     g_opt.add_argument("--seed",        type=int,   default=42,   help="Random seed for training, train/val split and A/B branch position sampling")
-    g_opt.add_argument("--device",        type=str,   default=None,               help="Device: cuda / mps / cpu (auto-detect if None)")
+    g_opt.add_argument("--device",        type=str,   default=None,               help="cuda, mps or cpu; detected when not given")
     g_opt.add_argument("--num_workers",   type=int,   default=0,                  help="DataLoader worker processes")
     g_opt.add_argument("--wandb",         action="store_true",                    help="Enable Weights & Biases logging")
     g_opt.add_argument("--wandb_project", type=str,   default="dna-assembler-ml", help="W&B project name")
-    g_opt.add_argument("--run_name",      type=str,   default=None,               help="Optional suffix added to checkpoint filename, e.g. 'ecoli' -> mv1_siamese_cnn_ecoli_best.pt")
+    g_opt.add_argument("--run_name",      type=str,   default=None,               help="Run name: checkpoint mv1_siamese_cnn_<run_name>_best.pt and <run_name>_metrics.json")
 
     p_export = sub.add_parser(
         "export",
-        help="Export trained model to ONNX",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        help="Export a checkpoint to ONNX as a single-branch scorer",
+        formatter_class=_HelpFormatter,
     )
-    p_export.add_argument("--model_path",   required=True,         help="Path to best_model.pt checkpoint")
+    p_export.add_argument("--model_path",   required=True,         help="Checkpoint (.pt), e.g. mv1_siamese_cnn_<run_name>_best.pt")
     p_export.add_argument("--output_onnx",  default="model.onnx",  help="Output path for the .onnx file")
-    p_export.add_argument("--context_len",  type=int, default=None, help="Context window; default: the checkpoint's training value")
-    p_export.add_argument("--branch_len",   type=int, default=None, help="Branch window; default: the checkpoint's training value")
-    # Fallback architecture args - used only when checkpoint has no model_hparams
-    p_export.add_argument("--embed_dim",    type=int, default=64,  help="(fallback) CNN embedding size")
-    p_export.add_argument("--hidden_dim",   type=int, default=64,  help="(fallback) MLP hidden size")
-    p_export.add_argument("--cov_feat_dim", type=int, default=6,   help="(fallback) coverage feature dim")
+    p_export.add_argument("--context_len",  type=int, default=None, help="Context window length (nt). Default: the training value stored in the checkpoint "
+                        "(100 with a warning when it stores none); an explicit value must match it")
+    p_export.add_argument("--branch_len",   type=int, default=None, help="Branch window length (nt). Default: the training value stored in the checkpoint "
+                        "(100 with a warning when it stores none); an explicit value must match it")
+    # Fallback architecture args - used only for keys missing from model_hparams
+    p_export.add_argument("--embed_dim",    type=int, default=64,  help="CNN embedding size when the checkpoint stores none")
+    p_export.add_argument("--hidden_dim",   type=int, default=64,  help="MLP hidden size when the checkpoint stores none")
+    p_export.add_argument("--cov_feat_dim", type=int, default=6,   help="Coverage feature width when the checkpoint stores none")
 
     p_eval = sub.add_parser(
         "evaluate",
-        help="Evaluate a trained model on a CSV and write metrics to JSON",
-        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+        help="Evaluate a checkpoint on a CSV file or directory",
+        formatter_class=_HelpFormatter,
     )
-    p_eval.add_argument("--model_path",     required=True, help="Path to .pt checkpoint")
-    p_eval.add_argument("--test_csv",       required=True, help="Path to evaluation CSV")
+    p_eval.add_argument("--model_path",     required=True, help="Checkpoint (.pt)")
+    p_eval.add_argument("--test_csv",       required=True, help="Evaluation CSV file or directory of CSVs")
     p_eval.add_argument("--output_json",    default=None,  help="Write metrics to this JSON file")
     p_eval.add_argument("--output_predictions", default=None,
                         help="Write per-junction predictions to this CSV. Default: "
@@ -159,17 +179,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_eval.add_argument("--branch_len",     type=int, default=None, help="Branch window length (nt). Default: the training value stored in the "
                         "checkpoint (100 with a warning when it stores none); an explicit value must match it. "
                         "Not allowed for a --joint checkpoint")
-    p_eval.add_argument("--min_context_len",type=int, default=10,  help="Min context length filter")
-    p_eval.add_argument("--min_branch_len", type=int, default=5,   help="Min branch length filter")
+    p_eval.add_argument("--min_context_len",type=int, default=10,  help="Discard junctions with shorter context")
+    p_eval.add_argument("--min_branch_len", type=int, default=5,   help="Discard junctions with shorter branches")
     p_eval.add_argument("--batch_size",     type=int, default=64,  help="Evaluation batch size")
-    p_eval.add_argument("--num_workers",    type=int, default=0,   help="DataLoader workers")
-    p_eval.add_argument("--device",         type=str, default=None,help="Device: cuda/mps/cpu (auto)")
+    p_eval.add_argument("--num_workers",    type=int, default=0,   help="DataLoader worker processes")
+    p_eval.add_argument("--device",         type=str, default=None,help="cuda, mps or cpu; detected when not given")
 
     return parser
 
 
 def main() -> None:
-    """Parse CLI arguments and dispatch to the appropriate sub-command handler."""
+    """Parse ``sys.argv`` and run the chosen sub-command."""
     args = build_parser().parse_args()
 
     if args.command == "train":

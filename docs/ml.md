@@ -127,7 +127,7 @@ Architektura pochodzi z `model_hparams` checkpointu. Checkpoint bez zapisanych o
 | `--model_path` | wymagana | checkpoint `.pt` |
 | `--output_onnx` | `model.onnx` | plik wyjściowy |
 | `--context_len`, `--branch_len` | z `config` checkpointu | jawna wartość musi być równa treningowej, jak w `evaluate` |
-| `--embed_dim`, `--hidden_dim`, `--cov_feat_dim` | 64, 64, 6 | tylko dla checkpointu bez `model_hparams` |
+| `--embed_dim`, `--hidden_dim`, `--cov_feat_dim` | 64, 64, 6 | tylko dla kluczy, których brak w `model_hparams` checkpointu |
 
 `training/golden.py` (`uv run --no-sync python3 -m training.golden ...`) tworzy wejścia wzorcowe:
 
