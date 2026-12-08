@@ -1,4 +1,5 @@
-//! File I/O subsystem: reading and writing DNA reads in multiple formats.
+//! File I/O subsystem: reading and writing DNA reads in FASTA format (other
+//! formats can be added through the `ReadParser`/`ReadWriter` traits).
 //!
 //! Public surface:
 //!   - `DnaRead`          - the core data type

@@ -1,8 +1,8 @@
 //! Core data type for a single DNA read and the `ReadParser` trait that all
 //! format-specific readers must implement.
 //!
-//! New formats (FASTQ, plain-text, ...) are added by implementing `ReadParser`
-//! without touching any other module - Open/Closed Principle.
+//! A new input format means a new `ReadParser` implementation and one more
+//! extension arm in `reader_for_path` (`factory.rs`).
 
 use anyhow::Result;
 use std::path::Path;
@@ -10,9 +10,10 @@ use std::path::Path;
 /// A single DNA read as returned by any `ReadParser` implementation.
 #[derive(Debug, Clone)]
 pub struct DnaRead {
-    /// Original header line from the file (without the leading `>` or `@`).
+    /// Original header line from the file (without the leading `>`).
     pub header: String,
-    /// Raw nucleotide sequence (only A/C/G/T characters, upper-case).
+    /// Nucleotide sequence, upper-case; bases outside ACGT are stored as `N`
+    /// by `FastaReader`.
     pub sequence: String,
 }
 

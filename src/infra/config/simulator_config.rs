@@ -16,7 +16,7 @@ pub struct SimulatorConfig {
     pub read_length: usize,
 
     /// Target sequencing depth (X-fold coverage).
-    /// `num_reads = (genome_length x coverage) / read_length`
+    /// `num_reads = ceil(genome_length * coverage / read_length)` (REQ023).
     pub coverage: usize,
 
     /// PRNG seed - fixes the random start positions for reproducibility.

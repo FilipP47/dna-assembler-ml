@@ -3,10 +3,14 @@
 //! FASTA format rules handled here:
 //!   - Header line starts with `>`; everything after `>` is the header string.
 //!   - Sequence may span multiple lines; they are concatenated.
-//!   - Lines starting with `;` are comments - skipped.
-//!   - Bases are upper-cased; any non-ACGT character is replaced with 'N'
-//!     and a warning is emitted (so corrupt files don't silently break assembly).
-//!   - Empty records (header with no sequence) are skipped.
+//!   - Blank lines and lines starting with `;` (comments) are skipped.
+//!   - Bases are upper-cased; any non-ACGT character (e.g. an IUPAC code) is
+//!     replaced with `N`, without a warning.
+//!   - Empty records (header with no sequence) are skipped. Sequence lines
+//!     before the first header are prepended to the first record (dropped
+//!     when the file has no header).
+//!   - Each record becomes a separate `DnaRead`; `main.rs` concatenates all
+//!     records of a reference FASTA with no separator (REQ029).
 
 use anyhow::{Context, Result};
 use std::{
