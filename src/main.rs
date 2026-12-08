@@ -1,14 +1,18 @@
 //! CLI entry point for the DNA assembler.
 //!
-//! Three subcommands:
-//!   simulate   - generate synthetic reads from a reference genome
-//!   assemble   - build de Bruijn graph and extract contigs from reads
-//!   pipeline   - simulate + assemble in one step
+//! Subcommands:
+//!
+//! - `simulate`: generate synthetic reads from a reference genome.
+//! - `assemble`: build the de Bruijn graph from reads and extract contigs.
+//! - `pipeline`: `simulate` and `assemble` in one step.
 //!
 //! Output layout:
-//!   results/<genome>/   - assembly artefacts (contigs, optional reads)
-//!   data/training/      - training CSVs accumulated across genomes (default,
-//!                         overridable per run via --train-data-dir)
+//!
+//! - `<results-dir>/` (default `results`): assembly artifacts (`contigs.fasta`,
+//!   optional `junctions.csv` and `reads.fasta`), written directly into this
+//!   directory with no per-genome subdirectory.
+//! - `<train-data-dir>/<genome>_training.csv` (default `data/training`):
+//!   training CSVs accumulated across genomes.
 
 use anyhow::Result;
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -38,10 +42,10 @@ struct Cli {
     command: Commands,
 }
 
-/// What the assembler does at a junction (`--resolver`).
+/// What the assembler does at a branching node (`--resolver`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 enum ResolverArg {
-    /// Cut the contig at every junction (classic assembler, baseline).
+    /// Cut the contig at every branching node (classic assembler, baseline).
     Cut,
     /// Follow the branch with the highest coverage; cut on a tie.
     Maxcov,
@@ -124,7 +128,8 @@ fn parse_min_margin(s: &str) -> Result<f32, String> {
     }
 }
 
-/// Load a reference FASTA as one sequence string.
+/// Load a reference FASTA as one sequence string; all records are
+/// concatenated with no separator (REQ029).
 fn load_reference_string(path: &Path) -> Result<String> {
     String::from_utf8(load_reference(path)?)
         .map_err(|_| anyhow::anyhow!("Reference sequence is not valid UTF-8"))
@@ -134,10 +139,8 @@ fn load_reference_string(path: &Path) -> Result<String> {
 ///
 /// `Commands::Pipeline` has two `PathBuf` fields (`results_dir`,
 /// `train_data_dir`) and three `bool` fields (`analyze`, `save_reads`,
-/// `gen_train_data`) - passing them as positional function arguments makes
-/// it easy to silently transpose two same-typed neighbours at the call site
-/// (compiles fine, wrong behavior at runtime). Building this struct with
-/// field-init shorthand instead makes such a transposition a compile error.
+/// `gen_train_data`); as positional arguments two same-typed neighbors could
+/// be swapped silently, while field-init shorthand makes a swap a compile error.
 struct PipelineArgs {
     k: usize,
     results_dir: PathBuf,
@@ -202,7 +205,7 @@ enum Commands {
         #[arg(long)]
         analyze: bool,
 
-        /// What to do at a junction: cut, follow the max-coverage branch,
+        /// What to do at a branching node: cut, follow the max-coverage branch,
         /// follow the branch labeled by the reference (oracle), or follow the
         /// model's choice
         #[arg(long, value_enum, default_value = "cut")]
@@ -244,7 +247,8 @@ enum Commands {
         #[arg(long)]
         save_reads: bool,
 
-        /// Generate ML training data; CSV written to data/training/<genome>_training.csv
+        /// Generate ML training data; CSV written to
+        /// <train-data-dir>/<genome>_training.csv (default data/training)
         #[arg(long)]
         gen_train_data: bool,
 
@@ -252,7 +256,7 @@ enum Commands {
         #[arg(long, default_value = TRAINING_DATA_DIR, requires = "gen_train_data")]
         train_data_dir: PathBuf,
 
-        /// What to do at a junction: cut, follow the max-coverage branch, or
+        /// What to do at a branching node: cut, follow the max-coverage branch,
         /// follow the branch labeled by the reference (oracle), or follow the
         /// model's choice; training data can only be generated with cut
         #[arg(long, value_enum, default_value = "cut")]
@@ -330,7 +334,8 @@ fn main() -> Result<()> {
     }
 }
 
-/// Load and decode a reference genome FASTA into a byte vector.
+/// Load a reference genome FASTA into a byte vector; all records are
+/// concatenated with no separator (REQ029).
 fn load_reference(path: &Path) -> Result<Vec<u8>> {
     println!("Loading reference: {}", path.display());
     let ref_reads = FastaReader.parse(path)?;

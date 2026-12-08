@@ -1,5 +1,5 @@
 //! De novo DNA assembler on a de Bruijn graph, with an optional CNN branch
-//! resolver at graph junctions.
+//! resolver at branching nodes (out-degree >= 2).
 //!
 //! The `dna-assembler` binary (`src/main.rs`) simulates reads from a
 //! reference, builds the graph, walks it into contigs and can write one
@@ -25,7 +25,7 @@
 //!
 //! Two reads share the prefix `ACGTT` and then differ, so node `GTT` has
 //! out-degree 2. [`CutResolver`] cuts there, and each branch starts at the
-//! junction node:
+//! branching node:
 //!
 //! ```
 //! use dna_assembler::infra::io::DnaRead;
