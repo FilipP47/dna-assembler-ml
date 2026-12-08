@@ -1,8 +1,10 @@
 """Repeat-length distribution: does labeled == short repeat, ambiguous == long repeat?
 
-Loads the full cerevisiae k=21 CSV (``--data``; labeled + ambiguous) and compares the distribution
-of `repeat_len` (backward distance from the junction to the upstream in-junction, i.e. how
-many bases of shared repeat precede the branch point) between the two groups. The hypothesis
+Loads the CSV given in ``--data`` (default: the cerevisiae k=21 CSV) with the
+length filters but without the label filter, and compares the distribution of
+``repeat_len`` (steps back from the junction to a node with in-degree >= 2 or
+a source, capped at 300: the length of the repeat shared before the junction)
+between labeled and ambiguous rows. The hypothesis
 from the report: `Known` labels have their disambiguating flank inside the 100 bp context
 window (short repeats), while `Ambiguous` junctions sit inside repeats longer than the window.
 """
@@ -18,7 +20,7 @@ import polars as pl
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from data.loader import load_training_csv  # noqa: E402
+from data.loader import load_training_csv
 
 DATA = (
     Path(__file__).resolve().parent.parent.parent
@@ -28,6 +30,12 @@ DATA = (
 
 
 def summarize(name: str, vals: np.ndarray) -> None:
+    """Print one line with n, mean, median, p75, p90, p95 and max of ``vals``.
+
+    Args:
+        name: Row label, e.g. ``labeled``.
+        vals: ``repeat_len`` values; an empty array prints ``no rows``.
+    """
     if len(vals) == 0:
         print(f"{name:>12}: no rows")
         return
@@ -49,6 +57,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main() -> None:
+    """Print the row count and k, the distribution of ``repeat_len`` per group,
+    the share of rows with ``repeat_len`` below 50 and 100, and counts per
+    ``repeat_len`` bin.
+
+    Without a ``repeat_len`` column it prints a message and returns.
+    """
     args = parse_args()
     df, stats = load_training_csv(args.data, only_labeled=False)
     print(f"Rows after the length filters: {df.height}, k={stats.k_value}")

@@ -13,8 +13,8 @@ Uses a pure-sequence model (use_cov=False) to isolate sequence signal.
 
 from __future__ import annotations
 
-import random
 import argparse
+import random
 import sys
 import tempfile
 from pathlib import Path
@@ -26,10 +26,10 @@ from torch.utils.data import DataLoader
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from data.dataset import JunctionDataset, collate_junction_batch  # noqa: E402
-from data.loader import kfold_splits, load_training_csv  # noqa: E402
-from models.mv1 import Mv1JunctionModel  # noqa: E402
-from training.trainer import Trainer  # noqa: E402
+from data.dataset import JunctionDataset, collate_junction_batch
+from data.loader import kfold_splits, load_training_csv
+from models.mv1 import Mv1JunctionModel
+from training.trainer import Trainer
 
 DATA = (
     Path(__file__).resolve().parent.parent.parent
@@ -43,6 +43,28 @@ CTX, USE_COV = 150, False
 
 
 def train_and_predict(df_train, df_val, seed: int = 42) -> list[dict]:
+    """Train MV1 on one fold and score the held-out rows against the heuristic.
+
+    Seeds random, numpy and torch, trains with ``augment=True``, context 150,
+    branch 100, no coverage, lr 1e-3, weight decay 1e-4, up to 100 epochs with
+    early stopping after 15, and reloads the best checkpoint from a temporary
+    directory. A junction is correct for the model when all its pairs are
+    correct; the heuristic picks the branch with the highest coverage (first
+    in A, C, G, T order on a tie). Rows without any positive branch coverage
+    are skipped.
+
+    Args:
+        df_train: Labeled rows for training (output of ``load_training_csv``).
+        df_val: Held-out labeled rows.
+        seed: Seed of the run.
+
+    Returns:
+        One dict per held-out junction with ``junction_id``, ``cov_ratio``
+        (``cov_ratio_max``), ``out_degree``, ``context_len``, ``total_reads``,
+        ``repeat_len``, ``margin_min`` and ``margin_mean`` (smallest and mean
+        ``|score_a - score_b|`` over its pairs), ``model_ok`` and ``base_ok``
+        (1 when correct).
+    """
     random.seed(seed)
     np.random.seed(seed)
     torch.manual_seed(seed)
@@ -145,10 +167,18 @@ def train_and_predict(df_train, df_val, seed: int = 42) -> list[dict]:
 
 
 def print_bins(all_rows: list[dict]) -> None:
+    """Print model and heuristic accuracy per ``cov_ratio`` bin and in total.
+
+    Empty bins are not printed.
+
+    Args:
+        all_rows: Rows returned by :func:`train_and_predict` for all folds.
+    """
     edges = [0.0, 0.55, 0.60, 0.65, 0.70, 0.80, 1.01]
     lbls = ["<0.55", "0.55-0.60", "0.60-0.65", "0.65-0.70", "0.70-0.80", ">=0.80"]
 
     def which(r: float) -> str:
+        """Return the label of the bin that holds ``r``."""
         for lo, hi, lb in zip(edges[:-1], edges[1:], lbls):
             if lo <= r < hi:
                 return lb
@@ -180,10 +210,18 @@ def print_bins(all_rows: list[dict]) -> None:
 
 
 def print_repeat_bins(all_rows: list[dict]) -> None:
+    """Print model and heuristic accuracy and mean ``cov_ratio`` per ``repeat_len`` bin.
+
+    Empty bins are not printed.
+
+    Args:
+        all_rows: Rows returned by :func:`train_and_predict` for all folds.
+    """
     edges = [0, 1, 3, 6, 11, 21, 10_000]
     lbls = ["0", "1-2", "3-5", "6-10", "11-20", ">=21"]
 
     def which(rl: int) -> str:
+        """Return the label of the bin that holds ``rl``."""
         for lo, hi, lb in zip(edges[:-1], edges[1:], lbls):
             if lo <= rl < hi:
                 return lb
@@ -214,6 +252,18 @@ def print_repeat_bins(all_rows: list[dict]) -> None:
 
 
 def print_agreement_and_router(all_rows: list[dict]) -> None:
+    """Print the agreement of model and heuristic and test two routers.
+
+    Prints the four agreement counts; the accuracy of always choosing the
+    heuristic, always the model and the oracle (correct when either is); the
+    5-fold AUC of a logistic regression that predicts, on junctions where
+    exactly one method is correct, whether it is the model; the 5-fold
+    accuracy of a logistic-regression router that picks the model or the
+    heuristic on every junction; and the router weights fitted on all rows.
+
+    Args:
+        all_rows: Rows returned by :func:`train_and_predict` for all folds.
+    """
     n = len(all_rows)
     both = sum(1 for r in all_rows if r["model_ok"] and r["base_ok"])
     only_m = sum(1 for r in all_rows if r["model_ok"] and not r["base_ok"])
@@ -248,6 +298,7 @@ def print_agreement_and_router(all_rows: list[dict]) -> None:
     ]
 
     def feats(r: dict) -> list[float]:
+        """Return the router features of one row, in the order of ``feat_names``."""
         return [
             r["cov_ratio"],
             float(r["out_degree"]),
@@ -310,6 +361,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main() -> None:
+    """Run the 5-fold out-of-fold analysis, write ``oof_predictions.csv`` and print the tables."""
     args = parse_args()
     labeled, stats = load_training_csv(args.data, only_labeled=True)
     print(f"Labeled: {labeled.height}, k={stats.k_value}", flush=True)
