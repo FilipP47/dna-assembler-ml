@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Resolvery galezi w junctionie
+  Resolvery gałęzi w rozgałęzieniu
 level: 1.12
 links:
 - CAT001: CLBzIpVE1ZI5HK7DW2j6G1mDBjz9JF4Og_PbwvnFJD4=
@@ -12,6 +12,6 @@ references:
   type: file
 - path: src/core/graph/debruijn.rs
   type: file
-reviewed: 6AIzZ4XJcB3P24xn_NT0rKCq1Q_QCuraseSETes7zJI=
+reviewed: cxPNDNA8ADYItzGJIWMarU_8PJYpS4m9_sWvAjEWfQ0=
 text: |
-  W kazdym junctionie przejscie po wywolaniu analizatora pyta BranchResolver o galaz: Some(zasada) przedluza kontig ta galezia, None go tnie; junction i tak trafia do kolejki rozgalezien, a galaz wybrana przez resolver nie jest przechodzona drugi raz, wiec kazda krawedz grafu jest w dokladnie jednym kontigu. Resolvery biora pod uwage tylko galezie z pokryciem >= min_branch_coverage i tna, gdy zostaja mniej niz 2. --resolver cut (domyslny) zawsze tnie; maxcov wybiera galaz o najwyzszym pokryciu i tnie przy remisie na maksimum; oracle wybiera galaz z etykiety find_ground_truth dla ostatnich context_len = 100 nt kontigu i tnie przy Ambiguous i NotFound. Wynik kazdego resolvera jest powtarzalny dla tych samych odczytow.
+  W każdym rozgałęzieniu przejście po wywołaniu analizatora pyta BranchResolver o gałąź: Some(zasada) przedłuża kontig tą gałęzią, None go tnie; rozgałęzienie i tak trafia do kolejki rozgałęzień, a gałąź wybrana przez resolver nie jest przechodzona drugi raz, więc każda krawędź grafu jest w dokładnie jednym kontigu. Resolvery biorą pod uwagę tylko gałęzie z pokryciem >= min_branch_coverage i tną, gdy zostają mniej niż 2. --resolver cut (domyślny) zawsze tnie; maxcov wybiera gałąź o najwyższym pokryciu i tnie przy remisie na maksimum; oracle wybiera gałąź z etykiety find_ground_truth dla ostatnich context_len = 100 nt kontigu i tnie przy Ambiguous i NotFound. Wynik każdego resolvera jest powtarzalny dla tych samych odczytów.

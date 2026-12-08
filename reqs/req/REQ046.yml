@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Galaz za junctionem startuje od junctionu
+  Gałąź za rozgałęzieniem startuje od rozgałęzienia
 level: 1.11
 links:
 - CAT001: CLBzIpVE1ZI5HK7DW2j6G1mDBjz9JF4Og_PbwvnFJD4=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: src/core/graph/debruijn.rs
   type: file
-reviewed: Nvgo91F3soKarJmh8b8dv7qEj3jagKgcssVv-f6En6w=
+reviewed: 4d6stRNKU8pc1m8JmMtLSRDrJ7BBfb1tv-MZqmC6YnM=
 text: |
-  Kazdy junction (wezel z out_degree >= 2), do ktorego dotarl kontig, trafia do kolejki FIFO, takze gdy resolver wybral galaz i kontig idzie dalej (REQ047). Kolejka jest oprozniana po startach ze zrodel, po kazdym starcie z punktu zbiegu (REQ049) i w przejsciu 2 po kazdym kontigu. Kazdy junction z kolejki startuje po jednym kontigu na kazda nieodwiedzona krawedz wychodzaca, w kolejnosci zasad A, C, G, T; galaz wybrana przez resolver jest juz odwiedzona i zostaje pominieta. Kazda pozostala galaz jest przechodzona od pierwszej krawedzi i zaczyna sie (k-1)-merem junctionu, a nie w srodku galezi. Przejscie 2 obsluguje tylko krawedzie, do ktorych nie prowadzi zaden start ani junction (czyste cykle).
+  Każde rozgałęzienie (węzeł z out_degree >= 2), do którego dotarł kontig, trafia do kolejki rozgałęzień FIFO, także gdy resolver wybrał gałąź i kontig idzie dalej (REQ047). Kolejka jest opróżniana po startach ze źródeł, po każdym starcie z punktu zbiegu (REQ049) i w przejściu 2 po każdym kontigu. Każde rozgałęzienie z kolejki startuje po jednym kontigu na każdą nieodwiedzoną krawędź wychodzącą, w kolejności zasad A, C, G, T; gałąź wybrana przez resolver jest już odwiedzona i zostaje pominięta. Każda pozostała gałąź jest przechodzona od pierwszej krawędzi i zaczyna się (k-1)-merem rozgałęzienia, a nie w środku gałęzi. Przejście 2 obsługuje tylko krawędzie, do których nie prowadzi żaden start ani rozgałęzienie (czyste cykle).

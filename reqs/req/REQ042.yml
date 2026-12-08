@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Wynik kazdej galezi w predykcjach dla wariantow
+  Wynik każdej gałęzi w predykcjach dla wariantów
 level: 3.7
 links:
 - CAT003: 7pZtYOlcEcSgFDN53hRsQfGWxZSp97w5j7feRm4XfaE=
@@ -12,6 +12,6 @@ references:
   type: file
 - path: ml/training/evaluate.py
   type: file
-reviewed: -YctXD9E_tUtS_QBQ9b2fXJ5TXHVjRsLzAqZ6Wyv4sA=
+reviewed: 8lwnGsXBSnkCFC-y9HeQer8D7yBSJd9PrPuGmH7Cx5g=
 text: |
-  Kolumny score_A..score_T z REQ035 (na koncu pliku predykcji, istniejace kolumny bez zmian) zawieraja wynik sciezki danej galezi takze dla modeli z --cov_mode pair/logit i --joint, tak aby predykcje z kilku seedow mozna bylo usredniac per galaz. Wynik galezi to sim_a z ta galezia na pozycji A; w pair i logit cov_own to jej branch_<zasada>_cov, a cov_other najwyzsze pokrycie sposrod pozostalych aktywnych galezi (0 bez nich), wiec dla skrzyzowan z dwiema galeziami jest to ta sama para co w ewaluacji i predicted_branch jest poprawny dokladnie wtedy, gdy correct = 1.
+  Kolumny score_A..score_T z REQ035 (na końcu pliku predykcji, istniejące kolumny bez zmian) zawierają wynik ścieżki danej gałęzi także dla modeli z --cov_mode pair/logit i --joint, tak aby predykcje z kilku ziaren można było uśredniać per gałąź. Wynik gałęzi to sim_a z tą gałęzią na pozycji A; w pair i logit cov_own to jej branch_<zasada>_cov, a cov_other najwyższe pokrycie spośród pozostałych aktywnych gałęzi (0 bez nich), więc dla junctionów z dwiema gałęziami jest to ta sama para co w ewaluacji i predicted_branch jest poprawny dokładnie wtedy, gdy correct = 1.

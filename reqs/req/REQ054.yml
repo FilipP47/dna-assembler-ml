@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Prog pewnosci resolvera modelu
+  Próg pewności resolvera modelu
 level: 1.18
 links:
 - CAT001: CLBzIpVE1ZI5HK7DW2j6G1mDBjz9JF4Og_PbwvnFJD4=
@@ -12,6 +12,6 @@ references:
   type: file
 - path: src/main.rs
   type: file
-reviewed: bvaIKpgayIaOObJ_SbR30DDVV_d5N-WkM_mSpH9fA5I=
+reviewed: AM2zfEOJB8UduOLYLw0D0iSK3bUjmmvRuKnMsm6RsOI=
 text: |
-  assemble i pipeline przyjmuja --min-margin X (liczba >= 0, domyslnie 0; liczba ujemna albo nie-liczba konczy sie bledem argumentu bez panic). ModelResolver liczy margines jako roznice miedzy najwyzsza a druga ocena modelu wsrod kandydatow (surowe score, te same co w argmax) i przy marginesie mniejszym od X tnie, jak przy mniej niz 2 kandydatach; remis (margines 0) jest ciety przy kazdym X > 0. X = 0 nigdy nie tnie: contigs.fasta jest identyczny co do bajtu jak bez opcji. Po przejsciu linia Model: zawiera prog i liczbe decyzji ucietych przez prog ("min margin X: cut N") oraz kwantyle 10/25/50/75/90% marginesow wszystkich decyzji. Licznik decyzji rozne od maxcov porownuje argmax przed sprawdzeniem progu.
+  assemble i pipeline przyjmują --min-margin X (liczba >= 0, domyślnie 0; liczba ujemna albo nie-liczba kończy się błędem argumentu bez panic). ModelResolver liczy margines jako różnicę między najwyższą a drugą oceną modelu wśród kandydatów (surowe score, te same co w argmax) i przy marginesie mniejszym od X tnie, jak przy mniej niż 2 kandydatach; remis (margines 0) jest cięty przy każdym X > 0. X = 0 nigdy nie tnie: contigs.fasta jest identyczny co do bajtu jak bez opcji. Po przejściu linia Model: zawiera próg i liczbę decyzji uciętych przez próg ("min margin X: cut N") oraz kwantyle 10/25/50/75/90% marginesów wszystkich decyzji. Licznik decyzji różnych od maxcov porównuje argmax przed sprawdzeniem progu.

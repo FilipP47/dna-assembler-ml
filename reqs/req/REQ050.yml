@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Ciecie przed zasada spoza ACGT
+  Cięcie przed zasadą spoza ACGT
 level: 1.15
 links:
 - CAT001: CLBzIpVE1ZI5HK7DW2j6G1mDBjz9JF4Og_PbwvnFJD4=
@@ -12,6 +12,6 @@ references:
   type: file
 - path: src/core/graph/node.rs
   type: file
-reviewed: qqPcLTHqPrIw8PSKRQLnG2kRTJnP2mJVPOImmVMf7SA=
+reviewed: EVf6Fn5BvLSu02VHnPJOz92FRuOwojE0zPL7MIl9KrU=
 text: |
-  DeBruijnGraph::build pomija k-mery z zasada spoza ACGT, a (k-1)-mer stojacy w odczycie tuz przed taka zasada, jesli jest wezlem grafu, oznacza flaga unknown_successor. Przejscie zawsze tnie kontig docierajacy do takiego wezla, bez wolania analizatora i resolvera (nie jest to junction w sensie REQ024), i wstawia wezel do kolejki junctionow, wiec jego znane krawedzie startuja od niego. Kontig nie przechodzi przez miejsce z nieznana kontynuacja w ogon innej kopii powtorzenia; kazda krawedz zostaje w dokladnie jednym kontigu.
+  DeBruijnGraph::build pomija k-mery z zasadą spoza ACGT, a (k-1)-mer stojący w odczycie tuż przed taką zasadą, jeśli jest węzłem grafu, oznacza flagą unknown_successor. Przejście zawsze tnie kontig docierający do takiego węzła, bez wołania analizatora i resolvera (nie jest to junction w sensie REQ024), i wstawia węzeł do kolejki rozgałęzień, więc jego znane krawędzie startują od niego. Kontig nie przechodzi przez miejsce z nieznaną kontynuacją w ogon innej kopii powtórzenia; każda krawędź zostaje w dokładnie jednym kontigu.

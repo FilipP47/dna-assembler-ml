@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Bootstrapowe przedzialy ufnosci sweepu
+  Bootstrapowe przedziały ufności sweepu
 level: 4.11
 links:
 - CAT004: iKzGZq_bCGG_-zxLSEA-oj_FAoG5YMbCR_aVM7ddLrE=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: experiments/hpc/bootstrap_ci.py
   type: file
-reviewed: GojW6jiPvTtSF7G8wwazDnQw6SHXX5TX4_XkjCt1d2w=
+reviewed: HiEi_ikNCBcWtaE1OUDKGoftzuJ0J_fhC3QQiH6CrZs=
 text: |
-  experiments/hpc/bootstrap_ci.py <root> --set <set> [--pair A B] [--seed N] [--n-boot 10000] [--rng-seed 0] [--csv <path>] czyta eval/*_predictions.csv przebiegow <cfg>_s<seed> zestawu z tuning_sets.tsv i bierze skrzyzowania z niepusta kolumna correct; trafnosc przebiegu (poprawne / wszystkie skrzyzowania po plikach testowych) rozna od trafnosci JSON wazonej n_junctions o wiecej niz 0,01 pp jest bledem. Dla kazdej konfiguracji z wynikami podaje trafnosc per seed i srednia po seedach z 95% przedzialem percentylowym z bootstrapu na dwoch poziomach: junction (losowanie skrzyzowan ze zwracaniem) i genome (losowanie plikow testowych ze zwracaniem, potem skrzyzowan w kazdym wylosowanym genomie). Z --pair A B podaje sparowana roznice A - B w pp per wspolny seed i srednia po seedach, z przedzialem 95% i dwustronna p-wartoscia min(1, 2 * min(#(d <= 0) + 1, #(d >= 0) + 1) / (B + 1)), przy czym kazde powtorzenie stosuje to samo losowanie do wszystkich przebiegow, a przebiegi o roznych zbiorach skrzyzowan sa bledem. Wynik jest deterministyczny dla danego --rng-seed. Wyjscie: tabela tekstowa i CSV (kolumny kind, name, seed, level, n_seeds, n_genomes, n_junctions, estimate_pp, ci_low_pp, ci_high_pp, p_value, n_boot), domyslnie <root>/bootstrap_ci_<set>[_s<seed>].csv. Skrypt uzywa tylko biblioteki standardowej i numpy.
+  experiments/hpc/bootstrap_ci.py <root> --set <set> [--pair A B] [--seed N] [--n-boot 10000] [--rng-seed 0] [--csv <path>] czyta eval/*_predictions.csv przebiegów <cfg>_s<ziarno> zestawu z tuning_sets.tsv i bierze junctiony z niepustą kolumną correct; trafność przebiegu (poprawne / wszystkie junctiony po plikach testowych) różna od trafności JSON ważonej n_junctions o więcej niż 0,01 pp jest błędem. Dla każdej konfiguracji z wynikami podaje trafność per ziarno i średnią po ziarnach z 95% przedziałem percentylowym z bootstrapu na dwóch poziomach: junction (losowanie junctionów ze zwracaniem) i genome (losowanie plików testowych ze zwracaniem, potem junctionów w każdym wylosowanym genomie). Z --pair A B podaje sparowaną różnicę A - B w pp per wspólne ziarno i średnią po ziarnach, z przedziałem 95% i dwustronną p-wartością min(1, 2 * min(#(d <= 0) + 1, #(d >= 0) + 1) / (B + 1)), przy czym każde powtórzenie stosuje to samo losowanie do wszystkich przebiegów, a przebiegi o różnych zbiorach junctionów są błędem. Wynik jest deterministyczny dla danego --rng-seed. Wyjście: tabela tekstowa i CSV (kolumny kind, name, seed, level, n_seeds, n_genomes, n_junctions, estimate_pp, ci_low_pp, ci_high_pp, p_value, n_boot), domyślnie <root>/bootstrap_ci_<set>[_s<ziarno>].csv. Skrypt używa tylko biblioteki standardowej i numpy.

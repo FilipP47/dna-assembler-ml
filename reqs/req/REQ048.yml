@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Bledy CLI dla resolverow
+  Błędy CLI dla resolverów
 level: 1.13
 links:
 - CAT001: CLBzIpVE1ZI5HK7DW2j6G1mDBjz9JF4Og_PbwvnFJD4=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: src/main.rs
   type: file
-reviewed: J9db8wAg8EFOui5Y3QKqnCAvoWcUPw5bX_BuEQ7-jYc=
+reviewed: mwriw-AtuGRIa53bXRisvG5J-d5MrgGAu626vFOlhVY=
 text: |
-  pipeline --gen-train-data z --resolver innym niz cut konczy sie przed symulacja bledem po polsku, ze konteksty przy laczeniu bylyby dluzsze niz w danych treningowych, i nie zapisuje CSV. --resolver oracle bez genomu referencyjnego (assemble bez -r/--reference) konczy sie bledem z podpowiedzia, zeby podac --reference; -r oznacza --reference w simulate, pipeline i assemble; zaden z tych przypadkow nie konczy sie panic.
+  pipeline --gen-train-data z --resolver innym niż cut kończy się przed symulacją błędem po polsku, że konteksty przy łączeniu byłyby dłuższe niż w danych treningowych, i nie zapisuje CSV. --resolver oracle bez genomu referencyjnego (assemble bez -r/--reference) kończy się błędem z podpowiedzią, żeby podać --reference; -r oznacza --reference w simulate, pipeline i assemble; żaden z tych przypadków nie kończy się panic.
