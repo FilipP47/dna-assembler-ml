@@ -12,6 +12,6 @@ references:
   type: file
 - path: tests/cli_pipeline.rs
   type: file
-reviewed: tsY_MHFXU6aOyzIVN08sC8pFJt3b4zEwhQjsGR5Zlk0=
+reviewed: -jaWA4WtCdyvf0M6JWLrkt9PlQgd4UYJgRBJwbvjG8E=
 text: |
-  assemble i pipeline przyjmują --resolver model i --model <plik.onnx> (domyślnie models/mv1_group_a_farthest.onnx względem katalogu roboczego). Domyślny build nie zawiera silnika inferencji: --resolver model kończy się wtedy błędem po polsku z podpowiedzią cargo build --release --features ml. Z feature ml brak pliku modelu kończy się błędem po polsku z nazwą pliku, przed wczytaniem odczytów i bez zapisu wyników; żaden z tych przypadków nie kończy się panic. Po przejściu z --resolver model asembler wypisuje liczniki ModelResolver (REQ052). Wynik dla --resolver cut jest identyczny w buildzie domyślnym i z feature ml.
+  assemble i pipeline przyjmują --resolver model i `--model <plik.onnx>` (domyślnie models/mv1_group_a_farthest.onnx względem katalogu roboczego). Domyślny build nie zawiera silnika inferencji: --resolver model kończy się wtedy błędem po polsku z podpowiedzią cargo build --release --features ml. Z feature ml brak pliku modelu kończy się błędem po polsku z nazwą pliku, przed wczytaniem odczytów i bez zapisu wyników; żaden z tych przypadków nie kończy się panic. Po przejściu z --resolver model asembler wypisuje liczniki ModelResolver (REQ052). Wynik dla --resolver cut jest identyczny w buildzie domyślnym i z feature ml.

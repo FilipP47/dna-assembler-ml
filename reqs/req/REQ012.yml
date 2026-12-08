@@ -12,6 +12,6 @@ references:
   type: file
 - path: experiments/hpc/data/genomes_enterobacteriaceae/full_pool_100.txt
   type: file
-reviewed: IGOBXD0srTkOfcVO8nSPU8cH5FBvRcNJis8FVUSr3kQ=
+reviewed: VV8vWHlc3_mHnICr0mIEJtuLNOTriU3bqA5SQLkS1YU=
 text: |
-  Dla grupy A (genomes_ecoli) i B (genomes_enterobacteriaceae) i obu wariantów (farthest, random) test_<wariant>_10.txt ma 10 unikalnych genomów, train_90_for_<wariant>_split.txt ma 90, listy są rozłączne i razem dają full_pool_100.txt, a prawie identyczne genomy usunięte do dropped_near_duplicates.txt nie występują w puli.
+  Dla grupy A (genomes_ecoli) i B (genomes_enterobacteriaceae) i obu wariantów (farthest, random) `test_<wariant>_10.txt` ma 10 unikalnych genomów, `train_90_for_<wariant>_split.txt` ma 90, listy są rozłączne i razem dają full_pool_100.txt, a prawie identyczne genomy usunięte do dropped_near_duplicates.txt nie występują w puli.

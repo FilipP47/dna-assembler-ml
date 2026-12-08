@@ -12,6 +12,6 @@ references:
   type: file
 - path: ml/training/evaluate.py
   type: file
-reviewed: 8lwnGsXBSnkCFC-y9HeQer8D7yBSJd9PrPuGmH7Cx5g=
+reviewed: 5HDA7_gmvhg8yDuXnRIKgiTXtoW01PEgFcp5O6zZ5nI=
 text: |
-  Kolumny score_A..score_T z REQ035 (na końcu pliku predykcji, istniejące kolumny bez zmian) zawierają wynik ścieżki danej gałęzi także dla modeli z --cov_mode pair/logit i --joint, tak aby predykcje z kilku ziaren można było uśredniać per gałąź. Wynik gałęzi to sim_a z tą gałęzią na pozycji A; w pair i logit cov_own to jej branch_<zasada>_cov, a cov_other najwyższe pokrycie spośród pozostałych aktywnych gałęzi (0 bez nich), więc dla junctionów z dwiema gałęziami jest to ta sama para co w ewaluacji i predicted_branch jest poprawny dokładnie wtedy, gdy correct = 1.
+  Kolumny score_A..score_T z REQ035 (na końcu pliku predykcji, istniejące kolumny bez zmian) zawierają wynik ścieżki danej gałęzi także dla modeli z --cov_mode pair/logit i --joint, tak aby predykcje z kilku ziaren można było uśredniać per gałąź. Wynik gałęzi to sim_a z tą gałęzią na pozycji A; w pair i logit cov_own to jej `branch_<zasada>_cov`, a cov_other najwyższe pokrycie spośród pozostałych aktywnych gałęzi (0 bez nich), więc dla junctionów z dwiema gałęziami jest to ta sama para co w ewaluacji i predicted_branch jest poprawny dokładnie wtedy, gdy correct = 1.

@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: src/pipeline/training_data/generator.rs
   type: file
-reviewed: HJEpoF1bS9SWrVAfwYtWpAn3xzsQsr8dZ3no0DKzdio=
+reviewed: m3uyuTKsUMqdkKjWTeTPW_485WFliIDXqPasrBWVjTc=
 text: |
-  Dla każdego junctionu z co najmniej 2 gałęziami o pokryciu >= 2 zapisywany jest jeden wiersz CSV z 21 kolumnami: junction_id, contig_id, depth_in_contig, out_degree, in_degree, node_seq, context_seq (do 100 nt), branch_{A,C,G,T}_seq i branch_{A,C,G,T}_cov (sekwencja do 100 nt, NA gdy gałęzi nie ma), ground_truth, gt_ambiguous, cov_ratio_max, total_reads, k, repeat_len.
+  Dla każdego junctionu z co najmniej 2 gałęziami o pokryciu >= 2 zapisywany jest jeden wiersz CSV z 21 kolumnami: junction_id, contig_id, depth_in_contig, out_degree, in_degree, node_seq, context_seq (do 100 nt), `branch_{A,C,G,T}_seq` i `branch_{A,C,G,T}_cov` (sekwencja do 100 nt, NA gdy gałęzi nie ma), ground_truth, gt_ambiguous, cov_ratio_max, total_reads, k, repeat_len.
