@@ -24,11 +24,11 @@ decision count and the decisions cut by the threshold),
 ``summary_threshold.tsv`` and ``model_counters_threshold.tsv`` instead.
 
 Needs the release binary built with ``--features ml`` (built here with cargo)
-and ``quast.py`` (``--quast``). Standard library only::
+and ``quast.py`` of QUAST 5.2.0 (``--quast``; setup in ``docs/scripts.md``,
+section "Ewaluacja kontigów"). Standard library only::
 
-    python3 experiments/eval_contigs.py \\
-        --quast ~/dna-assembler-results/eval-integration/quast-venv/bin/quast.py
-    python3 experiments/eval_contigs.py --quast ... --min-margins 0.72 2.17
+    python3 experiments/eval_contigs.py --quast <quast-venv>/bin/quast.py
+    python3 experiments/eval_contigs.py --quast <quast-venv>/bin/quast.py --min-margins 0.72 2.17
 """
 
 from __future__ import annotations

@@ -98,11 +98,17 @@ Szczegóły notebooka i skryptów cerevisiae: `ml/experiments/README.md`.
   - `model_counters.tsv`: liczniki `--resolver model` z logu.
 - Tryb `--min-margins X1 X2 ...`: skrypt składa tylko `--resolver model --min-margin X` dla każdego progu (resolver `model@X`, katalogi `runs/<akcesja>/model@X`), na odczytach symulowanych ponownie z tym samym ziarnem (te same odczyty), bez powtarzania `cut`, `maxcov`, `model` i `oracle`. Wyniki: `results_threshold.tsv` (kolumny jak w `results.tsv` oraz `decisions` i `cut_by_margin` z linii `Model:`), `summary_threshold.tsv` i `model_counters_threshold.tsv`.
 
-QUAST nie jest zależnością projektu; wystarczy osobny venv, np. `uv venv quast-venv && uv pip install --python quast-venv/bin/python quast`. Ewaluacja w README używała QUAST 5.2.0. Przykład:
+QUAST nie jest zależnością projektu. Ewaluacja w README używała QUAST 5.2.0 z osobnego venv `<quast-venv>` (dowolny katalog poza repo). Przygotowanie i sprawdzenie na dowolnym genomie `<genom.fna>` jako referencji i jako kontigach:
 
 ```
-python3 experiments/eval_contigs.py --quast quast-venv/bin/quast.py
+sudo apt install zlib1g-dev                    # QUAST kompiluje minimap2 przy pierwszym uruchomieniu
+uv venv --python 3.11 <quast-venv>
+uv pip install --python <quast-venv>/bin/python quast==5.2.0 setuptools
+<quast-venv>/bin/quast.py <genom.fna> -r <genom.fna> -o <katalog-testu>
+python3 experiments/eval_contigs.py --quast <quast-venv>/bin/quast.py
 ```
+
+`quast.py --test` nie działa z instalacją z pip, bo pakiet nie zawiera danych testowych.
 
 ## Kontrole
 

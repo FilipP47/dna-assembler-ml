@@ -65,14 +65,14 @@ Model w repozytorium i ocena kontigów z [README](../README.md), sekcje "Model w
 | Ocena kontigów: `cut`, `maxcov`, `model`, `oracle` | `experiments/eval_contigs.py` | `results.tsv`, `summary.tsv`, `model_counters.tsv` w `--out-dir` poza repo | 22fc005 |
 | Analiza progów marginesu `model@0.72`, `model@2.17`, `model@5.63`, `model@11.34`; progi to kwantyle 10, 25, 50 i 75% rozkładu marginesów na GCF_002587005.1 (zob. „Pochodzenie progów marginesu”) | `experiments/eval_contigs.py --min-margins` | `results_threshold.tsv`, `summary_threshold.tsv`, `model_counters_threshold.tsv` w `--out-dir` poza repo | cf33a87 (asembler); skrypt jak w 7ae026b |
 
-Trening modelu (z `experiments/hpc/`), eksport i zgodność (z `ml/`, grupa zależności `export`; komenda `training.golden`: [ml.md](ml.md), sekcja "Model w repozytorium") oraz ocena kontigów (z korzenia repozytorium):
+Trening modelu (z `experiments/hpc/`), eksport i zgodność (z `ml/`, grupa zależności `export`; komenda `training.golden`: [ml.md](ml.md), sekcja "Model w repozytorium") oraz ocena kontigów (z korzenia repozytorium; przygotowanie QUAST: [scripts.md](scripts.md), sekcja "Ewaluacja kontigów"):
 
 ```
 sbatch --export=ALL,TUNE_SET=h32_variants --nodelist=h32 --array=3 tune_array.sh
 uv sync --group export && uv run --no-sync python3 main.py export --model_path <checkpoint.pt> --output_onnx ../models/mv1_group_a_farthest.onnx
 uv run --no-sync pytest tests/training/test_export.py && (cd .. && cargo test --features ml)
-python3 experiments/eval_contigs.py --quast quast-venv/bin/quast.py
-python3 experiments/eval_contigs.py --quast quast-venv/bin/quast.py --min-margins 0.72 2.17 5.63 11.34
+python3 experiments/eval_contigs.py --quast <quast-venv>/bin/quast.py
+python3 experiments/eval_contigs.py --quast <quast-venv>/bin/quast.py --min-margins 0.72 2.17 5.63 11.34
 ```
 
 ### Ustalenie commita ewaluacji
@@ -82,7 +82,7 @@ python3 experiments/eval_contigs.py --quast quast-venv/bin/quast.py --min-margin
 - Przebieg progów (`run_threshold.log`, 23:23-23:51) zaczął się po cf33a87; tryb `--min-margins` skryptu zatwierdzono w 7ae026b 22 s po jego końcu.
 - Główny przebieg używał pliku ONNX sprzed 0f20e45 (md5 `2832e265ae8df506b542af22fe3740e3`); 0f20e45 usuwa tylko metadane debug, a wagi i węzły grafu obu plików są identyczne.
 - Commity po 22fc005 zmieniające kod nie zmieniają wyników: `--min-margin` ma domyślnie 0 (bez progu), `--kmer-length` to nowa nazwa `--k`, `-r` i `--joint` w eksporcie zmieniają tylko obsługę flag, a pozostałe zmiany to komentarze, dokumentacja Rust i numer wersji.
-- Stan drzewa roboczego w czasie przebiegów nie jest znany, bo logi nie zapisują `git_dirty`.
+- Stanu drzewa roboczego w czasie tych przebiegów logi nie zapisują. Główny przebieg odtworzono na commicie 2afa283 bez zmian w śledzonych plikach: `results.tsv` i `summary.tsv` nie mają różnic, a `model_counters.tsv` ma te same liczniki; nowszy kod dopisuje do linii `Model:` kwantyle marginesu (REQ054), a czas wnioskowania się różni. Przebieg trwał ok. 36 min (2136 s) przy 4 zadaniach równolegle (poprzednio 5; liczba zadań nie wpływa na wynik). Kolejne commity do wydania zmieniają tylko dokumentację.
 
 ### Pochodzenie progów marginesu
 
