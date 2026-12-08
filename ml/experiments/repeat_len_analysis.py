@@ -47,6 +47,13 @@ def summarize(name: str, vals: np.ndarray) -> None:
     )
 
 
+def share_below(vals: np.ndarray, thr: int) -> str:
+    """Return the percentage of ``vals`` below ``thr`` (e.g. ``97.5%``), or ``n/a`` when empty."""
+    if len(vals) == 0:
+        return "n/a"
+    return f"{(vals < thr).mean() * 100:.1f}%"
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse the command line (``--data``)."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -86,11 +93,9 @@ def main() -> None:
 
     # Fraction with repeat inside vs beyond the 100 bp context window.
     for thr in (50, 100):
-        lab_below = (r_lab < thr).mean() * 100
-        amb_below = (r_amb < thr).mean() * 100
-        print(
-            f"\n  repeat_len < {thr}:  labeled {lab_below:.1f}%   ambiguous {amb_below:.1f}%"
-        )
+        lab_below = share_below(r_lab, thr)
+        amb_below = share_below(r_amb, thr)
+        print(f"\n  repeat_len < {thr}:  labeled {lab_below}   ambiguous {amb_below}")
 
     edges = [0, 10, 20, 40, 60, 100, 300, 10_000]
     lbls = ["<10", "10-20", "20-40", "40-60", "60-100", "100-300", ">=300"]
