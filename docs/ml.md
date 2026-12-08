@@ -120,7 +120,7 @@ Architektura pochodzi z `model_hparams` checkpointu. Checkpoint bez zapisanych o
   - Gałąź: pierwsze `branch_len` zasad, zera po prawej.
   - Zasada spoza ACGT to kolumna zer.
 - Powtarzalność: po eksporcie `strip_debug_metadata` usuwa z pliku metadane debug eksportera (`pkg.torch.onnx.stack_trace` ze ścieżkami lokalnymi, nazwy modułów i węzłów FX). Graf i wagi zostają bez zmian, więc ten sam checkpoint daje ten sam plik na każdej maszynie.
-- Zależności: eksport wymaga opcjonalnej grupy `export` (`onnxscript`, `onnxruntime`): `uv sync --group export`. Domyślne `uv sync` i CI jej nie instalują; test eksportu w `tests/training/test_export.py` jest wtedy pomijany.
+- Zależności: eksport wymaga opcjonalnej grupy `export` (`onnxscript`, `onnxruntime`): `uv sync --group export`. Domyślne `uv sync` jej nie instaluje i wtedy część testów w `tests/training/test_export.py` jest pomijana; CI instaluje ją w jobie `python`.
 
 | Flaga | Domyślnie | Opis |
 |---|---|---|

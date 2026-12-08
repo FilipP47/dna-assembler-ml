@@ -57,8 +57,8 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           version: "0.11.2"
-      - name: uv sync (dev + cpu, from uv.lock)
-        run: uv sync --frozen
+      - name: uv sync (dev + cpu + export, from uv.lock)
+        run: uv sync --frozen --group export
       # Legacy files are listed in [tool.ruff.lint/format] exclude in ml/pyproject.toml
       # (ml/, including ml/tests/hpc) and in experiments/hpc/ruff.toml (experiments/hpc).
       - name: ruff format --check

@@ -10,7 +10,7 @@ ref: ''
 references:
 - path: ml/tests/training/test_export.py
   type: file
-reviewed: 1hK2gbpzkQ9wml5FiX63jmPiqrHqtk8NRGPyN0VLLBA=
+reviewed: 3mpDFbAec_3WWa8Upo_Vy9viE3uqaX_zz8FRlmaJboc=
 text: |
   ml/tests/training/test_export.py:
 
@@ -20,4 +20,4 @@ text: |
   - eksport małego modelu (wariant bazowy i 4 bloki residual, stałe długości, ONNX Runtime vs PyTorch < 1e-4 dla partii 1 i 3; plik bez /home/, stack_trace, pkg.torch i .py, ponowne czyszczenie nie zmienia pliku; oba pomijane bez grupy export): ::test_exported_scorer_matches_pytorch, ::test_exported_scorer_has_no_debug_metadata
   - commitowany model (models/mv1_group_a_farthest.onnx bez /home/ i stack_trace, z grupą export ponowne czyszczenie nie zmienia pliku; ONNX Runtime na wejściach z tests/fixtures/mv1_golden.json: 88 ocen, maksymalna różnica względem ocen PyTorch z fixture poniżej tolerancji 1e-4 i ten sam wybór gałęzi w każdym przypadku z co najmniej 2 kandydatami, pomijany bez onnxruntime): ::test_committed_model_has_no_debug_metadata, ::test_committed_model_matches_golden_scores_in_onnx_runtime
 
-  W CI (job python, uv sync --frozen bez grupy export) test_exported_scorer_matches_pytorch, test_exported_scorer_has_no_debug_metadata i test_committed_model_matches_golden_scores_in_onnx_runtime są pomijane, a test_committed_model_has_no_debug_metadata sprawdza tylko brak /home/ i stack_trace; w całości uruchamiane lokalnie po uv sync --group export.
+  Testy eksportu i ONNX Runtime wymagają grupy export (uv sync --group export); job python w CI ją instaluje.
