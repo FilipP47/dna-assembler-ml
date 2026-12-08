@@ -93,9 +93,6 @@ def test_old_checkpoint_without_provenance_still_loads(tmp_path: Path) -> None:
     assert result["git_commit"] is None
 
 
-# --- REQ035: per-junction predictions ----------------------------------------
-
-
 def _mixed_csv(tmp_path: Path) -> Path:
     """12 junctions: 8 Known, 2 Ambiguous, 2 NotFound."""
     df = make_junction_df(12)

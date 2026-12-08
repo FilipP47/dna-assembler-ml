@@ -86,9 +86,6 @@ def _model_scores(model: Mv1JunctionModel, dataset: JunctionDataset) -> torch.Te
     return torch.cat(out)
 
 
-# --- REQ008: model input with --no_cov --------------------------------------
-
-
 def test_no_cov_flag_disables_coverage_features() -> None:
     """--no_cov stores use_cov=False; the default keeps coverage on."""
     assert build_parser().parse_args(["train", "--no_cov"]).use_cov is False
@@ -146,9 +143,6 @@ def test_train_no_cov_saves_cov_feat_dim_zero(tmp_path: Path) -> None:
     (ckpt_path,) = (tmp_path / "ckpt").glob("*_best.pt")
     ckpt = torch.load(ckpt_path, map_location="cpu", weights_only=False)
     assert ckpt["model_hparams"]["cov_feat_dim"] == 0
-
-
-# --- REQ028: training seeds -------------------------------------------------
 
 
 def test_same_seed_gives_same_first_epoch_metrics(tmp_path: Path) -> None:

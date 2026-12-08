@@ -142,8 +142,7 @@ def load_training_csv(
     if csv_path.is_dir():
         csv_files = sorted(csv_path.glob("*.csv"))
         if not csv_files:
-            # A directory of per-genome subdirectories (as produced by the
-            # group_a data generator) is a common mistake - point at it.
+            # Per-genome subdirectories are a common wrong path: point at them.
             nested = list(csv_path.rglob("*.csv"))
             hint = (
                 f" Found {len(nested)} CSV file(s) in subdirectories, but this loader "
@@ -185,7 +184,7 @@ def load_training_csv(
     float_cols = ["cov_ratio_max"]
     cov_cols = [f"branch_{b}_cov" for b in BASES]
 
-    # strict=False mirrors pandas errors='coerce': invalid entries become null
+    # strict=False turns an invalid entry into null.
     df = df.with_columns([
         pl.col(col).cast(pl.Int64, strict=False).fill_null(0) for col in int_cols
     ] + [
@@ -194,7 +193,6 @@ def load_training_csv(
         (pl.col("gt_ambiguous").str.to_lowercase() == "true").alias("gt_ambiguous")
     ])
 
-    # Ensure junction_ids are globally unique when multiple files were loaded.
     df = df.with_columns(
         (pl.col("junction_id") + pl.col("_source_file_idx") * 1_000_000).alias("junction_id")
     ).drop("_source_file_idx")

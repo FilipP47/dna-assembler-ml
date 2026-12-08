@@ -283,7 +283,6 @@ def print_agreement_and_router(all_rows: list[dict]) -> None:
     print(f"  always model:           {model_acc:.1f}%")
     print(f"  ORACLE (ideal router):  {oracle:>6.1f}%")
 
-    # --- Learnable router: can features predict which method is right on disagreements? ---
     from sklearn.linear_model import LogisticRegression
     from sklearn.metrics import roc_auc_score
     from sklearn.model_selection import StratifiedKFold
@@ -308,8 +307,6 @@ def print_agreement_and_router(all_rows: list[dict]) -> None:
             r["margin_mean"],
         ]
 
-    # (a) Predictability of disagreements: train only on rows where methods disagree,
-    #     target = 1 if only_model_right, 0 if only_heuristic_right. AUC ~ 0.5 => unpredictable.
     dis = [r for r in all_rows if r["model_ok"] != r["base_ok"]]
     Xd = np.array([feats(r) for r in dis])
     yd = np.array([1 if r["model_ok"] else 0 for r in dis])
@@ -324,8 +321,7 @@ def print_agreement_and_router(all_rows: list[dict]) -> None:
     print(f"  n disagreements: {len(dis)}  |  target: 1=model only, 0=heuristic only")
     print(f"  AUC (5-fold): {auc:.3f}   (0.5 = unpredictable, noise)")
 
-    # (b) Full router: predict per junction whether to trust the model; realise the accuracy.
-    #     Target y=1 when picking model is at least as good as heuristic (model_ok >= base_ok).
+    # Router over all junctions: trust the model or the heuristic per junction.
     Xa = np.array([feats(r) for r in all_rows])
     ya = np.array([1 if r["model_ok"] >= r["base_ok"] else 0 for r in all_rows])
     picked_correct = np.zeros(len(all_rows))

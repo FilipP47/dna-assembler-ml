@@ -132,8 +132,7 @@ def evaluate_model(args) -> dict:
     checkpoint = torch.load(ckpt_path, map_location="cpu", weights_only=False)
 
     hparams = checkpoint.get("model_hparams", {})
-    # Architecture keys absent from the checkpoint fall back to the constructor
-    # defaults, except cov_feat_dim, which falls back to 6.
+    # Missing architecture keys take constructor defaults, except cov_feat_dim (6).
     model = Mv1JunctionModel.from_hparams({"cov_feat_dim": 6, **hparams})
     model.load_state_dict(checkpoint["model_state"])
     use_cov = hparams.get("cov_feat_dim", 6) > 0

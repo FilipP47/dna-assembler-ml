@@ -357,8 +357,7 @@ def test_variant_trains_stores_hparams_and_evaluates(tmp_path: Path, name: str) 
     pred = pl.read_csv(Path(args.ckpt_dir) / "eval_predictions.csv")
     assert pred.columns[-4:] == [f"score_{b}" for b in BASES]
     known = pred.filter(pl.col("label_type") == "Known")
-    # Two-branch junctions: the branch with the higher score is correct
-    # exactly when the evaluation pair was classified correctly.
+    # Two branches: the higher score is correct exactly when the pair is.
     agree = (known["predicted_branch"] == known["ground_truth"]).cast(pl.Int64)
     assert agree.to_list() == known["correct"].to_list()
     assert known["correct"].mean() == pytest.approx(result["junction_accuracy"])
@@ -512,7 +511,6 @@ def test_evaluate_rejects_length_different_from_training(
     assert (stored["context_len"], stored["branch_len"]) == (120, 100)
     with pytest.raises(ValueError, match=f"--{name} 90 differs .* trained with"):
         evaluate_model(_eval_args(ckpt, csv, **{name: 90}))
-    # The matching values are accepted.
     evaluate_model(_eval_args(ckpt, csv, context_len=120, branch_len=100))
 
 

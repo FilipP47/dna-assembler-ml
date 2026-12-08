@@ -38,9 +38,6 @@ def _branch_bases(row: dict[str, str]) -> list[str]:
     return [b for b in "ACGT" if row[f"branch_{b}_seq"] != "NA"]
 
 
-# --- REQ005: loader filters -------------------------------------------------
-
-
 def test_length_filters_drop_short_context_and_short_branches(tmp_path: Path) -> None:
     """Context < 10 or longest branch < 5 is dropped; exactly 10 and 5 are kept."""
     rows = _base_rows(4)
@@ -119,9 +116,6 @@ def test_no_upper_length_limit_and_truncation_at_encoding(tmp_path: Path) -> Non
     assert torch.equal(correct, one_hot(long_branch[:40], 40))
 
 
-# --- REQ009: train/val split by junction ------------------------------------
-
-
 @pytest.mark.parametrize("test_split", [0.0, 0.2])
 def test_split_is_disjoint_by_junction_id(test_split: float) -> None:
     """Every junction_id lands in exactly one split, before pairs are built."""
@@ -147,9 +141,6 @@ def test_split_is_disjoint_by_junction_id(test_split: float) -> None:
     for ids, part_ids in zip(pair_ids, id_sets):
         assert ids <= part_ids
     assert not pair_ids[0] & pair_ids[1]
-
-
-# --- REQ026: CSV schema in the loader ---------------------------------------
 
 
 def test_required_cols_are_the_19_rust_columns() -> None:

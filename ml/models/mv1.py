@@ -393,8 +393,7 @@ class Mv1JunctionModel(BaseJunctionModel):
             self.branch_encoder  = DNASequenceEncoder(embed_dim=branch_embed_dim,  **encoder_kwargs)
             path_dim = context_embed_dim + branch_embed_dim
 
-        # One scorer for both branches keeps the model symmetric in A and B:
-        # branch_a and branch_b go through the same weights.
+        # One scorer for both branches keeps the model symmetric in A and B.
         mlp_in_dim = path_dim + self._scorer_cov_dim()
 
         scorer_layers: list[nn.Module] = []

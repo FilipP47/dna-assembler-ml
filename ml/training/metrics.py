@@ -133,7 +133,6 @@ class MetricsTracker:
         f1 = (2 * precision * recall / (precision + recall)
               if (precision + recall) > 0 else 0.0)
 
-        # A junction is "resolved" only when ALL its pairs are correct
         junction_correct: dict[int, bool] = {}
         for jid, is_correct in zip(j_ids, correct):
             if jid not in junction_correct:

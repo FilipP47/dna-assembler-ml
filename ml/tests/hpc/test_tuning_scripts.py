@@ -77,9 +77,6 @@ ALL_SETS = ["glasser", "h32_variants", "h32_confirm"]
 TSV_HEADER = "set\tname\ttrain_flags\teval_flags\ttrain_data\ttest_data\n"
 
 
-# --- tuning_sets.tsv ---------------------------------------------------------
-
-
 def test_tsv_sets_and_order() -> None:
     """Three sets with the configurations in array order."""
     assert list(SETS) == ALL_SETS
@@ -222,9 +219,6 @@ def test_expected_config_parsing() -> None:
         verify.expected_config(["--lr", "0.1"])
     with pytest.raises(ValueError, match="no value"):
         verify.expected_config(["--epochs"])
-
-
-# --- array index mapping -----------------------------------------------------
 
 
 def test_task_index_mapping() -> None:
@@ -382,9 +376,6 @@ def test_tune_sh_smoke_dry_run_uses_smoke_dir() -> None:
     train = res.stdout.splitlines()[1]
     assert "/results/tuning_smoke/h32_joint_s42/checkpoints" in train
     assert train.endswith("--epochs 2 --early_stop 2 --warmup_epochs 0")
-
-
-# --- verify_tuning.py on synthetic runs --------------------------------------
 
 
 @pytest.fixture(autouse=True)
@@ -890,9 +881,6 @@ def test_verify_checks_row_data_paths(tmp_path: Path) -> None:
     assert "data_path=/x/data/training/group_a/farthest_train" in rep.problems
 
 
-# --- aggregate_tuning.py ------------------------------------------------------
-
-
 def test_aggregate_table(tmp_path: Path) -> None:
     """n, mean, std ('-' for one seed), delta vs base mean and vs base seed 42."""
     base, ctrl, joint = (
@@ -1055,8 +1043,7 @@ def test_aggregate_set_mode(tmp_path: Path) -> None:
     assert cells("a_random_noaug") == want(
         "group_a/random_test", 1, 75, "-", -5, -5, 40, 35
     )
-    # Group B farthest: baseline from the 2 test CSVs (4/6 pooled); the runs
-    # have 10 eval files, so they are flagged INCOMPLETE.
+    # Group B farthest: baseline 4/6 from 2 test CSVs; 10 eval files flag INCOMPLETE.
     assert cells("b_farthest_ctrl") == want(
         "group_b/farthest_test", 3, 70, 2, 0, 0, 66.67, 3.33
     )

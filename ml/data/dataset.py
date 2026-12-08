@@ -160,7 +160,6 @@ def coverage_features(row: dict) -> torch.Tensor:
 
     for base in BASES:
         cov = row.get(f"branch_{base}_cov")
-        # Polars returns None for nulls, unlike pandas NA
         feats.append(np.log1p(float(cov)) / 10.0 if cov is not None else 0.0)
 
     return torch.tensor(feats, dtype=torch.float32)
@@ -293,9 +292,7 @@ class JunctionDataset(Dataset):
                 continue
 
             context_seq = str(row.get("context_seq") or "")
-            # Keep the bases right before the junction (the end of context_seq).
-            # Cut here, before the reverse complement, so RC variants keep the
-            # same bases; one_hot then only pads.
+            # Cut before the reverse complement so RC variants keep the same bases.
             context_seq = context_seq[-self.context_len:]
             junction_id = int(row.get("junction_id") or 0)
 
@@ -320,10 +317,7 @@ class JunctionDataset(Dataset):
             cov_tensor = coverage_features(row) if self.use_cov_feat else torch.zeros(0)
 
             for wrong_idx, wrong_seq in enumerate(wrong_seqs):
-                # Assign which sequence starts on branch_a for every dataset, not
-                # only augment=True. Without this an augment=False set (val in
-                # train.py, test in evaluate.py) would be 100% label=0 instead
-                # of balanced in expectation.
+                # Draw positions for every dataset; without it an augment=False set is all label 0.
                 if self._position_swapped(junction_id, wrong_idx):
                     a_seq, b_seq, base_label = wrong_seq, correct_seq, 1
                 else:
@@ -339,7 +333,6 @@ class JunctionDataset(Dataset):
                         cov_ab = branch_cov_features(row, cov_wrong, cov_correct)
                     cov_ba = cov_ab[[1, 0, 2, 3]]
 
-                # Base pair, in the drawn position.
                 self.samples.append(
                     RawSample(context_seq, a_seq, b_seq, cov_ab, base_label, junction_id)
                 )
@@ -347,7 +340,6 @@ class JunctionDataset(Dataset):
                 if self.augment:
                     swap_label = 1 - base_label
 
-                    # Position swap of the base pair.
                     self.samples.append(
                         RawSample(context_seq, b_seq, a_seq, cov_ba, swap_label, junction_id)
                     )
@@ -355,7 +347,6 @@ class JunctionDataset(Dataset):
                     if not self.rc_augment:
                         continue
 
-                    # Reverse-complement of the base pair.
                     self.samples.append(
                         RawSample(
                             reverse_complement(context_seq),
@@ -367,7 +358,6 @@ class JunctionDataset(Dataset):
                         )
                     )
 
-                    # Reverse-complement of the position-swapped pair.
                     self.samples.append(
                         RawSample(
                             reverse_complement(context_seq),
