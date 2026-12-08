@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Ciecie przed zasada spoza ACGT
+  Cięcie przed zasadą spoza ACGT
 level: 1.15
 links:
 - REQ050: YCTSSZ9rwaH74tpCmcUx1hFqX_WWPqfz0dVAPM0tUuk=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: src/core/graph/debruijn.rs
   type: file
-reviewed: Z7Y3e9rSSwwlK-W5y41TYRaAUAZxz2XDbFop63SF0yY=
+reviewed: R-vPb0KvPTZvavy9tpoIdCoS7o5Sz_YxEnUTCuJW6Z0=
 text: |
-  src/core/graph/debruijn.rs tests::contig_does_not_cross_a_base_outside_acgt: dwie kopie 40 bp powtorzenia, w drugiej po powtorzeniu stoi N; ostatni wezel powtorzenia ma out_degree 1 i flage unknown_successor, a dla cut, maxcov i oracle kazdy kontig jest podciagiem jednej z kopii i suma krawedzi kontigow rowna sie liczbie krawedzi grafu.
+  src/core/graph/debruijn.rs tests::contig_does_not_cross_a_base_outside_acgt: dwie kopie 40 bp powtórzenia, w drugiej po powtórzeniu stoi N; ostatni węzeł powtórzenia ma out_degree 1 i flagę unknown_successor, a dla cut, maxcov i oracle każdy kontig jest podciągiem jednej z kopii i suma krawędzi kontigów równa się liczbie krawędzi grafu.

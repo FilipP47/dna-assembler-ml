@@ -14,6 +14,12 @@ references:
   type: file
 - path: ml/tests/training/test_export.py
   type: file
-reviewed: D8zVY7NzskWXYZoLmdYzpTTUhpy_wltCNuUQQBVV2xE=
+reviewed: zxPD583Fuf0-OCCVOP0q41ESBypZ-tmU8E1H3d_Nxvc=
 text: |
-  Z cargo test --features ml: src/pipeline/model_resolver.rs::tests::one_hot_pads_and_zeroes_unknown_bases, ::one_hot_truncates_to_the_window, ::argmax_takes_the_first_maximum, ::golden_encoding_matches_the_dataset, ::model_windows_match_the_golden_fixture, ::golden_scores_match_pytorch (wszystkie przypadki z tests/fixtures/mv1_golden.json: te same kandydaci i wybor, roznica ocen <= tolerance). src/core/graph/debruijn.rs::tests::every_edge_is_in_exactly_one_contig_for_every_resolver i ::every_resolver_is_deterministic_across_graph_builds obejmuja ModelResolver (laczy kontigi, kazda krawedz w dokladnie jednym kontigu, ten sam wynik przy kolejnych budowach grafu). ml/tests/training/test_export.py::test_golden_fixture_matches_committed_model: md5 models/mv1_group_a_farthest.onnx rowny onnx_md5 z pliku zlotych wejsc.
+  Z cargo test --features ml (job rust-ml w CI):
+
+  - kodowanie i argmax: src/pipeline/model_resolver.rs::tests::one_hot_pads_and_zeroes_unknown_bases, ::one_hot_truncates_to_the_window, ::argmax_takes_the_first_maximum
+  - zgodność z wejściami wzorcowymi (golden) (wszystkie przypadki z tests/fixtures/mv1_golden.json: ci sami kandydaci i wybór, różnica ocen <= tolerance): src/pipeline/model_resolver.rs::tests::golden_encoding_matches_the_dataset, ::model_windows_match_the_golden_fixture, ::golden_scores_match_pytorch
+  - ModelResolver w przejściu grafu (łączy kontigi, każda krawędź w dokładnie jednym kontigu, ten sam wynik przy kolejnych budowach grafu): src/core/graph/debruijn.rs::tests::every_edge_is_in_exactly_one_contig_for_every_resolver, ::every_resolver_is_deterministic_across_graph_builds
+
+  ml/tests/training/test_export.py::test_golden_fixture_matches_committed_model: md5 models/mv1_group_a_farthest.onnx równy onnx_md5 z pliku wejść wzorcowych (golden).

@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Analiza bledow predykcji zero-shot
+  Analiza błędów predykcji zero-shot
 level: 3.6
 links:
 - REQ036: dcMTx_vQmCrV_mdmEHJCbaVvd1qe_vK5jLzn6g4Htfs=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: ml/tests/analysis/test_error_analysis.py
   type: file
-reviewed: AbkJSISpXkRd-TIICUIeBUJyY3t8z9CVTqBG6EBqsGM=
+reviewed: iUa7lziA-3bLSjx_zAStEtDz8ojakI1Qt249zJjCGos=
 text: |
-  ml/tests/analysis/test_error_analysis.py::test_accuracy_table_buckets (recznie policzone dokladnosci dla dwoch organizmow), ::test_repeat_threshold_is_configurable, ::test_main_writes_csv_and_summary, ::test_missing_input_is_an_error.
+  ml/tests/analysis/test_error_analysis.py::test_accuracy_table_buckets (ręcznie policzone trafności dla dwóch organizmów), ::test_repeat_threshold_is_configurable, ::test_main_writes_csv_and_summary, ::test_missing_input_is_an_error.

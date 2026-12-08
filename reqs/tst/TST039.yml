@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Wspolny enkoder kontekstu i galezi --joint
+  Wspólny enkoder kontekstu i gałęzi --joint
 level: 2.15
 links:
 - REQ039: Uf5irNHmIYLgfWPZMRrEPLfZEciZ9JxGtu_4W-saQ0M=
@@ -14,6 +14,12 @@ references:
   type: file
 - path: ml/tests/training/test_train_variants.py
   type: file
-reviewed: wcQqo7QkUE4zxeeBRsvuUSTn2EOvevCtwiqd2OXuOoU=
+reviewed: p2ZTrSI-L168UpycdwHZtFi2LgsqNM0OOo08ZC3x4vo=
 text: |
-  ml/tests/models/test_mv1_variants.py::test_joint_shapes_and_modules, ::test_joint_junction_is_at_fixed_index (kontekst konczy sie na indeksie joint_ctx_len - 1, galaz zaczyna na joint_ctx_len, kanal segmentu 0/1), ::test_joint_window_pooling, ::test_joint_rejects_other_input_lengths, ::test_swapping_branches_swaps_scores; ml/tests/data/test_dataset_variants.py::test_one_hot_right_aligns_last_bases, ::test_right_aligned_context_in_getitem; ml/tests/training/test_train_variants.py::test_model_variant_resolution, ::test_variant_trains_stores_hparams_and_evaluates, ::test_no_rc_halves_augmented_training_set, ::test_joint_with_freeze_context_encoder_is_an_error, ::test_window_length_flags_default_to_none, ::test_conflicting_flags_are_errors (--joint z jawnym --context_len/--branch_len), ::test_joint_with_coverage_modes (--joint z pair, logit i --no_cov: trening, ewaluacja, predicted_branch == ground_truth <=> correct = 1, odtworzenie z model_hparams), ::test_evaluate_joint_rejects_explicit_window_lengths, ::test_evaluate_joint_uses_windows_from_hparams, ::test_evaluate_rejects_length_different_from_training, ::test_evaluate_without_length_flags_uses_stored_config (config 150 bez flagi -> 150, bez ostrzezenia), ::test_evaluate_explicit_flags_give_same_result_as_stored_config, ::test_evaluate_checkpoint_without_config_defaults_to_100_with_warning (bez config -> 100 i ostrzezenie), ::test_evaluate_config_missing_one_length_defaults_only_that_one, ::test_evaluate_cli_warning_goes_to_stderr.
+  Testy:
+
+  - model joint (kontekst kończy się na indeksie joint_ctx_len - 1, gałąź zaczyna na joint_ctx_len, kanał segmentu 0/1): ml/tests/models/test_mv1_variants.py::test_joint_shapes_and_modules, ::test_joint_junction_is_at_fixed_index, ::test_joint_window_pooling, ::test_joint_rejects_other_input_lengths, ::test_swapping_branches_swaps_scores
+  - wyrównanie kontekstu do prawej: ml/tests/data/test_dataset_variants.py::test_one_hot_right_aligns_last_bases, ::test_right_aligned_context_in_getitem
+  - trening (konflikt: --joint z jawnym --context_len/--branch_len; --joint z pair, logit i --no_cov: trening, ewaluacja, predicted_branch == ground_truth <=> correct = 1, odtworzenie z model_hparams): ml/tests/training/test_train_variants.py::test_model_variant_resolution, ::test_variant_trains_stores_hparams_and_evaluates, ::test_no_rc_halves_augmented_training_set, ::test_joint_with_freeze_context_encoder_is_an_error, ::test_window_length_flags_default_to_none, ::test_conflicting_flags_are_errors, ::test_joint_with_coverage_modes
+  - ewaluacja modelu joint: ml/tests/training/test_train_variants.py::test_evaluate_joint_rejects_explicit_window_lengths, ::test_evaluate_joint_uses_windows_from_hparams
+  - długości okien w ewaluacji (config 150 bez flagi -> 150 bez ostrzeżenia; bez config -> 100 i ostrzeżenie): ml/tests/training/test_train_variants.py::test_evaluate_rejects_length_different_from_training, ::test_evaluate_without_length_flags_uses_stored_config, ::test_evaluate_explicit_flags_give_same_result_as_stored_config, ::test_evaluate_checkpoint_without_config_defaults_to_100_with_warning, ::test_evaluate_config_missing_one_length_defaults_only_that_one, ::test_evaluate_cli_warning_goes_to_stderr

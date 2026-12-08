@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Bledy CLI dla resolverow
+  Błędy CLI dla resolverów
 level: 1.13
 links:
 - REQ048: qn5qIkfrww_YDf2MNeGCgDGItu4tU3FqcXG9zV2NYNw=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: tests/cli_pipeline.rs
   type: file
-reviewed: 7X_aQwLPjuGNwpQCErTdtSchANadsCVXh7-ryz6CoBo=
+reviewed: wvaCNKQJQ1WFVNb4o5G_NhWprY7qZmqOCvuLWSYYMLc=
 text: |
-  tests/cli_pipeline.rs::gen_train_data_requires_cut_resolver (maxcov, oracle i model z --gen-train-data: kod != 0, stderr zawiera "--resolver cut" i "konteksty", bez "panicked", katalog CSV nie powstaje), ::oracle_without_reference_fails_cleanly (assemble --resolver oracle bez --reference: kod != 0, stderr zawiera "--reference", bez "panicked"; z -r ta sama komenda konczy sie sukcesem), ::short_r_is_reference_in_every_command (--help podkomend simulate, assemble i pipeline pokazuje "-r, --reference" i nie pokazuje "-r, --results-dir").
+  tests/cli_pipeline.rs::gen_train_data_requires_cut_resolver (maxcov, oracle i model z --gen-train-data: kod != 0, stderr zawiera "--resolver cut" i "konteksty", bez "panicked", katalog CSV nie powstaje), ::oracle_without_reference_fails_cleanly (assemble --resolver oracle bez --reference: kod != 0, stderr zawiera "--reference", bez "panicked"; z -r ta sama komenda kończy się sukcesem), ::short_r_is_reference_in_every_command (--help podkomend simulate, assemble i pipeline pokazuje "-r, --reference" i nie pokazuje "-r, --results-dir").

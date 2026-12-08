@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Punkty zbiegu startuja po zrodlach
+  Punkty zbiegu startują po źródłach
 level: 1.14
 links:
 - REQ049: OFmiDF1-Ks7cYg67wLDtMrBchPBJ9SR8oB3fzvjMB3I=
@@ -12,6 +12,6 @@ references:
   type: file
 - path: src/core/graph/debruijn.rs
   type: file
-reviewed: QB2sOElBxhhyR5SC7vBrUHmO62s42WRXFMUQ_24OWR4=
+reviewed: 8OPTD9s9qCjHQoB0DD6Pjgb2rHHVMvsrmKw7fycLy18=
 text: |
-  src/pipeline/resolver.rs tests::oracle_joins_a_repeat_when_the_merge_node_sorts_first (genom zaczyna sie od TTTTT, powtorzenie od A, wiec punkt zbiegu sortuje sie przed zrodlem: wyrocznia laczy powtorzenie z ogonem kopii, z ktorej weszla, bez kontigow spoza genomu), ::oracle_joins_a_repeat_when_the_source_sorts_first. src/core/graph/debruijn.rs tests::every_edge_is_in_exactly_one_contig_for_every_resolver (na genome_with_repeats wyrocznia laczy co najmniej raz).
+  src/pipeline/resolver.rs tests::oracle_joins_a_repeat_when_the_merge_node_sorts_first (genom zaczyna się od TTTTT, powtórzenie od A, więc punkt zbiegu sortuje się przed źródłem: oracle łączy powtórzenie z ogonem kopii, z której weszło, bez kontigów spoza genomu), ::oracle_joins_a_repeat_when_the_source_sorts_first. src/core/graph/debruijn.rs tests::every_edge_is_in_exactly_one_contig_for_every_resolver (na genome_with_repeats oracle łączy co najmniej raz).

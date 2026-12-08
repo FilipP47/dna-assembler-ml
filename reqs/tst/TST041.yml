@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Domyslne flagi wariantow odtwarzaja stary trening bit w bit
+  Domyślne flagi wariantów odtwarzają stary trening bit w bit
 level: 4.9
 links:
 - REQ041: tIwn8y9HlkR-IcyKUwBQsxJnvifM69o_dH4pTZ0SjBE=
@@ -14,6 +14,6 @@ references:
   type: file
 - path: ml/tests/data/test_dataset_variants.py
   type: file
-reviewed: tJ_P0qZN6-1jS0PH6RtWTdwJ3_P-hVWORkj1il7Dpto=
+reviewed: PjLa7XoKpoUuvlTwPB4IK7kVSBCb39s0-hiJyueiXCE=
 text: |
-  ml/tests/training/test_train_variants.py::test_variant_flags_default_to_original_behaviour, ::test_defaults_reproduce_pre_variant_code_bit_for_bit (trening i ewaluacja z kopia starego modelu, datasetu i score_branches: te same wagi, metryki, historia, JSON i predykcje; takze dla --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --no_cov --augment --context_len 150); ml/tests/models/test_mv1_variants.py::test_default_variant_matches_pre_variant_model, ::test_old_hparams_without_variant_keys_build_default_model; ml/tests/data/test_dataset_variants.py::test_default_dataset_matches_pre_variant_dataset.
+  ml/tests/training/test_train_variants.py::test_variant_flags_default_to_original_behaviour, ::test_defaults_reproduce_pre_variant_code_bit_for_bit (trening i ewaluacja z kopią starego modelu, datasetu i score_branches: te same wagi, metryki, historia, JSON i predykcje; także dla --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --no_cov --augment --context_len 150); ml/tests/models/test_mv1_variants.py::test_default_variant_matches_pre_variant_model, ::test_old_hparams_without_variant_keys_build_default_model; ml/tests/data/test_dataset_variants.py::test_default_dataset_matches_pre_variant_dataset.

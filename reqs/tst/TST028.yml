@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Seedy treningu
+  Ziarna treningu
 level: 2.9
 links:
 - REQ028: sPRJz1LuXBLRyxSsqG8PesYKuWio_Vzc4p51jPxk6gI=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: ml/tests/training/test_train.py
   type: file
-reviewed: PHgEcKQavaaaMgSOlIjxHpreVrIdBeA5hyqoTXWH2I8=
+reviewed: zkhLWOsHyv2CAdGum69pXltwRB1g2iGQWoexBO8hWm4=
 text: |
-  ml/tests/training/test_train.py::test_same_seed_gives_same_first_epoch_metrics (dwa treningi CPU z tym samym seedem, te same metryki po 1. epoce), ::test_seed_and_cudnn_flags_set_before_data_loading (stan random, numpy, torch i cudnn.deterministic=True, benchmark=False w chwili wczytania CSV).
+  ml/tests/training/test_train.py::test_same_seed_gives_same_first_epoch_metrics (dwa treningi CPU z tym samym ziarnem, te same metryki po 1. epoce), ::test_seed_and_cudnn_flags_set_before_data_loading (stan random, numpy, torch i cudnn.deterministic=True, benchmark=False w chwili wczytania CSV).

@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Galaz za junctionem startuje od junctionu
+  Gałąź za rozgałęzieniem startuje od rozgałęzienia
 level: 1.11
 links:
 - REQ046: WXJ0xd-QsK5emhTnWMfd2jZ_5ZOFd_Y4aEMcLUJ3-jQ=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: src/core/graph/debruijn.rs
   type: file
-reviewed: QvDJ3L3zraS20AiIa-q5qZFZVSNP-D2Qr2TvfAoXS-0=
+reviewed: 5K70IEtTjHyF6MuRV1Wg2-V5kypaTVG6A_NFRw1bloY=
 text: |
-  src/core/graph/debruijn.rs::tests::each_branch_after_a_split_is_one_contig: dwa odczyty z ta sama 60 bp sekwencja poczatkowa i roznymi 80 bp ogonami (A i C) daja junction z in_degree 1 i out_degree 2; przejscie zwraca dokladnie trzy kontigi: sekwencje poczatkowa oraz kazdy ogon poprzedzony (k-1)-merem junctionu.
+  src/core/graph/debruijn.rs::tests::each_branch_after_a_split_is_one_contig: dwa odczyty z tą samą 60 bp sekwencją początkową i różnymi 80 bp ogonami (A i C) dają rozgałęzienie z in_degree 1 i out_degree 2; przejście zwraca dokładnie trzy kontigi: sekwencję początkową oraz każdy ogon poprzedzony (k-1)-merem rozgałęzienia.

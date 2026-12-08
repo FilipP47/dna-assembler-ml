@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Wynik kazdej galezi w predykcjach dla wariantow
+  Wynik każdej gałęzi w predykcjach dla wariantów
 level: 3.7
 links:
 - REQ042: nU1lEemlYZeJn_NLKe3Uh3rnl2MRd3X0SpNZVKDnSU8=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: ml/tests/training/test_train_variants.py
   type: file
-reviewed: OFiL3DoLNnXcZ96BfyVj-Q4-UsLSvKY_GbXcT687bF8=
+reviewed: LiE_SEKpdujKMlPJ4JApaDWzG9VhYsDGWUBr9AebURQ=
 text: |
-  ml/tests/training/test_train_variants.py::test_variant_trains_stores_hparams_and_evaluates (score_A..score_T to ostatnie kolumny, a dla kazdego wariantu predicted_branch == ground_truth dokladnie wtedy, gdy correct = 1).
+  ml/tests/training/test_train_variants.py::test_variant_trains_stores_hparams_and_evaluates (score_A..score_T to ostatnie kolumny, a dla każdego wariantu predicted_branch == ground_truth dokładnie wtedy, gdy correct = 1).

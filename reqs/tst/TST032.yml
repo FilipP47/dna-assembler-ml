@@ -12,6 +12,12 @@ references:
   type: file
 - path: ml/tests/training/test_train_flags.py
   type: file
-reviewed: Jnl8AfeViu_cILaSSCuRqzalNoF2eVeIjwpLLzBdeFE=
+reviewed: OVyF2w9TXFPGK4p2JbiscdIVx0i4Wl_DBCLdPpCxH1w=
 text: |
-  ml/tests/training/test_lr_schedule.py::test_default_trainer_matches_legacy_loop (20 epok z redukcja lr: te same wagi i lr co petla starego Trainera), ::test_scheduled_lr_defaults_leave_lr_to_plateau, ::test_scheduled_lr_warmup_is_linear, ::test_scheduled_lr_constant, ::test_scheduled_lr_cosine_over_200_epochs, ::test_scheduled_lr_cosine_after_warmup, ::test_fit_applies_schedule, ::test_trainer_rejects_invalid_schedule; ml/tests/training/test_train_flags.py::test_new_flags_default_to_original_behaviour, ::test_new_flags_parse, ::test_invalid_flag_values_are_rejected.
+  ml/tests/training/test_lr_schedule.py:
+
+  - zgodność domyślnego treningu ze starą pętlą (20 epok z redukcją lr: te same wagi i lr co pętla starego Trainera): ::test_default_trainer_matches_legacy_loop, ::test_scheduled_lr_defaults_leave_lr_to_plateau
+  - harmonogramy lr: ::test_scheduled_lr_warmup_is_linear, ::test_scheduled_lr_constant, ::test_scheduled_lr_cosine_over_200_epochs, ::test_scheduled_lr_cosine_after_warmup, ::test_fit_applies_schedule
+  - błędna konfiguracja: ::test_trainer_rejects_invalid_schedule
+
+  ml/tests/training/test_train_flags.py, flagi CLI: ::test_new_flags_default_to_original_behaviour, ::test_new_flags_parse, ::test_invalid_flag_values_are_rejected.
