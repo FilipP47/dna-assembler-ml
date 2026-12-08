@@ -280,6 +280,8 @@ class Trainer:
         stops after ``early_stop`` epochs without such an improvement. At the
         end it writes ``training_history.csv`` and the metrics JSON. The model
         in memory keeps the weights of the last epoch, not of the best one.
+        When val ``junction_accuracy`` is 0 in every epoch, no checkpoint is
+        written and the metrics JSON still gives ``best_epoch = 1``.
 
         Args:
             train_loader: DataLoader for the training set.

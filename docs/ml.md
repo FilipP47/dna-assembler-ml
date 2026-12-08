@@ -69,8 +69,8 @@ Trenuje mv1 na CSV lub katalogu CSV i zapisuje najlepszy checkpoint.
 | `--data_path` | `../data/training` | plik CSV lub katalog |
 | `--ckpt_dir` | `../results/checkpoints` | katalog wyników przebiegu |
 | `--run_name` | brak | sufiks nazw plików |
-| `--context_len` | 100 | okno kontekstu (nt); błąd z `--joint` |
-| `--branch_len` | 100 | okno gałęzi (nt); błąd z `--joint` |
+| `--context_len` | 100 | okno kontekstu (nt): dłuższy kontekst zachowuje ostatnie zasady, krótszy jest dopełniany zerami; błąd z `--joint` |
+| `--branch_len` | 100 | okno gałęzi (nt): dłuższa gałąź zachowuje pierwsze zasady, krótsza jest dopełniana zerami; błąd z `--joint` |
 | `--min_context_len`, `--min_branch_len` | 10, 5 | filtry wczytywania (REQ005) |
 | `--val_split` | 0.15 | udział walidacji |
 | `--split_by` | `row` | `row`, `node_seq` lub `genome` (REQ034) |
@@ -90,7 +90,7 @@ Trenuje mv1 na CSV lub katalogu CSV i zapisuje najlepszy checkpoint.
 | `--batch_size`, `--num_workers` | 64, 0 | DataLoader |
 | `--seed` | 42 | ziarno treningu, podziału train/val i losowania pozycji gałęzi A/B (REQ028, REQ006) |
 | `--device` | auto | cuda, mps, cpu |
-| `--init_checkpoint`, `--freeze_context_encoder` | brak, wyłączona | start z wag, zamrożenie enkodera kontekstu |
+| `--init_checkpoint`, `--freeze_context_encoder` | brak, wyłączona | start z wag, zamrożenie enkodera kontekstu; bez `--init_checkpoint` zamrożenie jest ignorowane |
 | `--wandb`, `--wandb_project` | wyłączona, `dna-assembler-ml` | logowanie do W&B |
 
 Konflikty flag kończące się `ValueError` przed zapisem czegokolwiek: `--no_cov` z `--cov_mode pair/logit` lub `--cov_dropout > 0`; `--joint` z jawnym `--context_len` lub `--branch_len`; `--joint` z `--freeze_context_encoder`.

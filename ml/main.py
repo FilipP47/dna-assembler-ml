@@ -59,8 +59,8 @@ def build_parser() -> argparse.ArgumentParser:
     g_data.add_argument("--data_path",       default="../data/training", help="Path to training CSV file or folder (default: ../data/training/)")
     g_data.add_argument("--ckpt_dir",        default="../results/checkpoints", help="Directory to save checkpoints")
     # default=None marks "not given" (an error with --joint); train.py resolves it to 100.
-    g_data.add_argument("--context_len",     type=int, default=None, help="Max context sequence length (bp); 100 when not given. Not allowed with --joint")
-    g_data.add_argument("--branch_len",      type=int, default=None, help="Max branch sequence length (bp); 100 when not given. Not allowed with --joint")
+    g_data.add_argument("--context_len",     type=int, default=None, help="Context window length (nt): a longer context keeps its last bases, a shorter one is zero-padded; 100 when not given. Not allowed with --joint")
+    g_data.add_argument("--branch_len",      type=int, default=None, help="Branch window length (nt): a longer branch keeps its first bases, a shorter one is zero-padded; 100 when not given. Not allowed with --joint")
     g_data.add_argument("--min_context_len", type=int, default=10,   help="Discard junctions with shorter context")
     g_data.add_argument("--min_branch_len",  type=int, default=5,    help="Discard junctions with shorter branches")
     g_data.add_argument("--val_split",       type=float, default=0.15, help="Fraction of data for validation")
@@ -90,8 +90,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Path to a .pt checkpoint to initialise weights from (fine-tuning). "
                              "If None, train from random initialisation.")
     g_data.add_argument("--freeze_context_encoder", action="store_true",
-                        help="When fine-tuning, freeze context_encoder weights "
-                             "(only branch_encoder + scorer are updated).")
+                        help="Freeze context_encoder weights after loading --init_checkpoint "
+                             "(only branch_encoder + scorer are updated). Ignored without --init_checkpoint")
 
     g_model = p_train.add_argument_group("model")
     g_model.add_argument("--embed_dim",  type=int,   default=64,  help="CNN output embedding size")
@@ -153,10 +153,10 @@ def build_parser() -> argparse.ArgumentParser:
                         help="Write per-junction predictions to this CSV. Default: "
                              "<output_json without .json>_predictions.csv when --output_json is set")
     # default=None marks "not given"; evaluate.py resolves it (see its docstring).
-    p_eval.add_argument("--context_len",    type=int, default=None, help="Max context length (bp). Default: the training value stored in the "
+    p_eval.add_argument("--context_len",    type=int, default=None, help="Context window length (nt). Default: the training value stored in the "
                         "checkpoint (100 with a warning when it stores none); an explicit value must match it. "
                         "Not allowed for a --joint checkpoint")
-    p_eval.add_argument("--branch_len",     type=int, default=None, help="Max branch length (bp). Default: the training value stored in the "
+    p_eval.add_argument("--branch_len",     type=int, default=None, help="Branch window length (nt). Default: the training value stored in the "
                         "checkpoint (100 with a warning when it stores none); an explicit value must match it. "
                         "Not allowed for a --joint checkpoint")
     p_eval.add_argument("--min_context_len",type=int, default=10,  help="Min context length filter")

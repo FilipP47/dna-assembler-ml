@@ -127,7 +127,8 @@ def train_model(args) -> TrainingHistory:
     (REQ007) and ``pair_seed = --seed`` (REQ006); builds
     :class:`models.mv1.Mv1JunctionModel`; with ``--init_checkpoint`` loads its
     ``model_state`` and, with ``--freeze_context_encoder``, freezes
-    ``context_encoder``; then runs :class:`training.trainer.Trainer`.
+    ``context_encoder`` (without ``--init_checkpoint`` that flag is ignored);
+    then runs :class:`training.trainer.Trainer`.
 
     Args:
         args: Parsed ``main.py train`` arguments. Required: ``seed``,
