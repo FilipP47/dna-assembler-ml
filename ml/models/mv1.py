@@ -1,20 +1,17 @@
-"""Siamese CNN model (MV1) for de Bruijn junction resolution.
+"""MV1: Siamese CNN that scores the branches of a junction (docs/model-mv1.md).
 
-Inherits from :class:`~models.base.BaseJunctionModel`. Two separate 1-D CNN
-encoders with their own weights embed the sequences into fixed-size vectors:
-``context_encoder`` for the context and ``branch_encoder`` for the branches
-(the same ``branch_encoder`` encodes branch A and branch B). One MLP scorer,
-also used for both branches, scores each (context, branch) pair.
+Two 1-D CNN encoders with separate weights embed the sequences:
+``context_encoder`` the context and ``branch_encoder`` both branches. One MLP
+scorer, shared by both branches, scores each (context, branch) path.
 
-Variants (all off by default; with the defaults the model is bit for bit
-MV1 without variants, REQ041):
+Variants, all off by default (REQ041):
 
-- ``cov_mode="pair"``: branch-matched coverage features in the scorer input.
+- ``cov_mode="pair"``: coverage features of the path's own branch in the
+  scorer input (REQ038).
 - ``cov_mode="logit"``: a learned ``w * log1p(cov_own)`` term added to the
-  scorer output.
-- ``joint=True``: one encoder (``joint_encoder``) over the concatenated
-  [context || branch] window with a segment (marker) channel, used for both
-  paths, instead of the separate context and branch encoders.
+  scorer output (REQ038).
+- ``joint=True``: one encoder (``joint_encoder``) over [context || branch]
+  with a segment channel instead of the two encoders (REQ039).
 """
 
 from __future__ import annotations
@@ -38,15 +35,15 @@ PAIR_FEAT_DIM = 5
 """Width of the coverage features one path gets in ``pair`` mode."""
 
 JOINT_WINDOW = 8
-"""Half-width of the window around the junction pooled by the joint encoder."""
+"""Half-width of the window around the context-branch boundary pooled by the joint encoder."""
 
 
 def pair_cov_features(cov_feat: torch.Tensor, own: int, other: int) -> torch.Tensor:
-    """Build the ``pair`` coverage features of one path.
+    """Build the ``pair`` coverage features of one path (REQ038).
 
     The features are ``[log1p(cov_own)/10, log1p(cov_other)/10,
-    cov_own/(cov_own+cov_other), log1p(total_reads)/10, cov_ratio_max]``.
-    The share is 0.5 when both coverages are 0.
+    cov_own/(cov_own+cov_other), log1p(total_reads)/10, cov_ratio_max]``;
+    the share is 0.5 when both coverages are 0.
 
     Args:
         cov_feat: Raw coverage tensor of shape ``(B, BRANCH_COV_DIM)``
@@ -77,10 +74,10 @@ def encoder_channels(n_blocks: int, width_mult: float, embed_dim: int) -> list[i
     """Return the output channel count of every convolutional block.
 
     The base widths are 32 for the first block and 64 for every following
-    hidden block; ``width_mult`` scales them. The last block always outputs
-    ``embed_dim`` channels, so ``width_mult`` does not change the embedding
-    size. With the defaults (``n_blocks=3``, ``width_mult=1.0``) this gives
-    ``[32, 64, embed_dim]``.
+    hidden block; ``width_mult`` scales them (rounded, at least 1). The last
+    block always outputs ``embed_dim`` channels, so ``width_mult`` does not
+    change the embedding size. With the defaults (``n_blocks=3``,
+    ``width_mult=1.0``) this gives ``[32, 64, embed_dim]``.
 
     Args:
         n_blocks: Number of convolutional blocks (>= 1).
@@ -177,11 +174,11 @@ class ResidualConvBlock(nn.Module):
 
 
 class DNASequenceEncoder(nn.Module):
-    """Lightweight 1-D CNN that maps a one-hot DNA sequence to a dense embedding.
+    """1-D CNN that maps a one-hot sequence to an embedding of ``embed_dim`` values.
 
-    MV1 builds two instances with separate weights: ``context_encoder`` for
-    the context and ``branch_encoder``, which encodes both branch candidates
-    (A and B) with the same weights.
+    Blocks from :func:`conv_stack`, then global average pooling (GAP) over the
+    length and dropout. MV1 builds two instances with separate weights:
+    ``context_encoder`` and ``branch_encoder``.
     """
 
     def __init__(
@@ -192,17 +189,16 @@ class DNASequenceEncoder(nn.Module):
         n_blocks:   int = 3,
         residual:   bool = False,
     ):
-        """Initialise the convolutional encoder.
+        """Initialise the encoder.
 
-        The first block uses kernel size 5, the others kernel size 3. Each
-        block is Conv -> ReLU -> BatchNorm. With the default arguments the
-        module tree, parameter names and initialisation order are identical
-        to the three-block encoder without these arguments, so checkpoints
-        saved without them load and a seeded model gets the same weights.
+        With the default ``width_mult``, ``n_blocks`` and ``residual`` the
+        module tree, parameter names and initialisation order are those of a
+        plain three-block encoder, so checkpoints whose ``model_hparams`` lack
+        these keys load and a seeded model gets the same weights (REQ033).
 
         Args:
-            embed_dim: Number of output channels (embedding dimension).
-            dropout: Dropout probability applied after global average pooling.
+            embed_dim: Output channels of the last block (embedding size).
+            dropout: Dropout probability applied after GAP.
             width_mult: Multiplier for the hidden block widths (see
                 :func:`encoder_channels`).
             n_blocks: Number of convolutional blocks.
@@ -220,9 +216,10 @@ class DNASequenceEncoder(nn.Module):
             x: Float tensor of shape ``(B, 4, length)``.
 
         Returns:
-            Float tensor of shape ``(B, embed_dim)``.  Global average pooling
-            over the length dimension makes the encoder length-agnostic,
-            so sequences of any length are accepted at inference time.
+            Float tensor of shape ``(B, embed_dim)``. GAP averages all
+            positions, zero padding included, so any length is accepted but
+            the embedding of a sequence depends on how much padding follows
+            it.
         """
         x = self.conv_block(x)
         x = torch.mean(x, dim=2)
@@ -230,14 +227,14 @@ class DNASequenceEncoder(nn.Module):
 
 
 class JointPathEncoder(nn.Module):
-    """CNN over one path: the context window followed by the branch window.
+    """CNN over one path: the context window followed by the branch window (REQ039).
 
     The input has 5 channels (one-hot A, C, G, T plus a segment channel that
-    is 0 on context positions and 1 on branch positions) and the junction
-    (first branch base) sits at the fixed index ``junction_idx``. The
-    embedding concatenates global average pooling, global max pooling and the
-    mean of the feature map over ``[junction_idx - JOINT_WINDOW,
-    junction_idx + JOINT_WINDOW)``, so it has ``3 * embed_dim`` values.
+    is 0 on context positions and 1 on branch positions); the first branch
+    base sits at index ``junction_idx``. The embedding concatenates global
+    average pooling, global max pooling and the mean of the feature map over
+    ``[junction_idx - JOINT_WINDOW, junction_idx + JOINT_WINDOW)``, so it has
+    ``3 * embed_dim`` values.
     """
 
     def __init__(
@@ -267,7 +264,9 @@ class JointPathEncoder(nn.Module):
         Args:
             x: Float tensor of shape ``(B, 5, length)``.
             junction_idx: Index of the first branch base; must satisfy
-                ``JOINT_WINDOW <= junction_idx <= length - JOINT_WINDOW``.
+                ``JOINT_WINDOW <= junction_idx <= length - JOINT_WINDOW``
+                (not checked here; :class:`Mv1JunctionModel` checks the
+                window lengths).
 
         Returns:
             Float tensor of shape ``(B, 3 * embed_dim)``.
@@ -281,19 +280,13 @@ class JointPathEncoder(nn.Module):
 
 
 class Mv1JunctionModel(BaseJunctionModel):
-    """MV1 Siamese CNN for junction branch selection.
+    """MV1 model: scores branch A and branch B of each pair.
 
-    Encodes the context with ``context_encoder`` and branches A and B with
-    ``branch_encoder`` (two separate CNNs; the branch encoder's weights are
-    the same for A and B), concatenates each branch embedding with the
-    context embedding and coverage features, and scores both paths through
-    one MLP scorer used for A and B, so swapping the branches swaps the scores.
-
-    With ``joint=True`` a single :class:`JointPathEncoder` replaces the
-    context and branch encoders: each path is [context || branch] with a
-    segment (marker) channel, encoded by the same ``joint_encoder`` for A and
-    B, and the scorer sees only that path embedding (plus coverage).
-    ``cov_mode`` selects how coverage enters (see ``__init__``).
+    The scorer input of path X is ``[context embedding, embedding of X,
+    coverage]``, or ``[joint embedding of X, coverage]`` with ``joint=True``;
+    the coverage part depends on ``cov_mode``. The same encoders and scorer
+    serve A and B, so swapping the branches (with their coverages) swaps the
+    scores.
     """
 
     def __init__(
@@ -325,20 +318,21 @@ class Mv1JunctionModel(BaseJunctionModel):
                 (:data:`LEGACY_COV_DIM`); ``"pair"`` and ``"logit"`` take the
                 raw per-pair vector ``[cov_a, cov_b, total_reads,
                 cov_ratio_max]`` (:data:`BRANCH_COV_DIM`).
-            hidden_dim: Hidden layer width of the scoring MLP.
-            dropout: Dropout probability used in CNN encoders and the MLP scorer.
+            hidden_dim: Width of the first hidden layer of the scorer; the
+                second has ``hidden_dim // 2``.
+            dropout: Dropout probability after GAP in the encoders and after
+                each hidden layer of the scorer.
             width_mult: Multiplier for the hidden convolution widths of both
                 encoders (the embedding size stays ``*_embed_dim``).
             n_blocks: Number of convolutional blocks per encoder.
             residual: Use residual convolutional blocks in both encoders.
             scorer_batchnorm: Add ``BatchNorm1d`` after each hidden ``Linear``
                 of the scorer MLP (Linear -> BatchNorm -> ReLU -> Dropout).
-            cov_mode: ``"legacy"`` (the same 6 features appended to both
-                paths), ``"pair"`` (path X gets :func:`pair_cov_features`
-                with own = X, other = the other branch) or ``"logit"`` (no
-                coverage in the scorer input; ``score = scorer(...) + w *
-                log1p(cov_own)`` with one learned scalar ``w``, initialised
-                to 0).
+            cov_mode: ``"legacy"`` (``cov_feat`` appended to both paths),
+                ``"pair"`` (path X gets :func:`pair_cov_features` with own =
+                X) or ``"logit"`` (no coverage in the scorer input; ``score =
+                scorer(...) + w * log1p(cov_own)`` with one learned scalar
+                ``w``, initialised to 0).
             cov_dropout: Training-only probability of zeroing the coverage
                 input of a whole row (in ``logit`` mode the ``w * ...`` term).
                 Ignored without coverage.
@@ -350,14 +344,15 @@ class Mv1JunctionModel(BaseJunctionModel):
             joint_branch_len: Branch positions of the joint input; the branch
                 tensors must have this length.
 
-        The defaults give MV1 without variants (49 473 parameters with
-        ``cov_feat_dim=0``, 49 857 with ``cov_feat_dim=6``), with the same
-        parameter names and initialisation order (REQ041).
+        Parameter counts of the default and ctrl configurations:
+        docs/model-mv1.md, section "Scorer".
 
         Raises:
-            ValueError: Unknown ``cov_mode``, a ``cov_feat_dim`` that does not
-                match it, ``cov_dropout`` outside ``[0, 1)``, or joint window
-                lengths shorter than :data:`JOINT_WINDOW`.
+            ValueError: Unknown ``cov_mode``; in ``pair`` or ``logit`` mode a
+                ``cov_feat_dim`` other than 0 or :data:`BRANCH_COV_DIM`;
+                ``cov_dropout`` outside ``[0, 1)``; with ``joint``, a window
+                length below :data:`JOINT_WINDOW`; ``n_blocks < 1`` or
+                ``width_mult <= 0`` (:func:`encoder_channels`).
         """
         super().__init__()
         if cov_mode not in COV_MODES:
@@ -430,9 +425,8 @@ class Mv1JunctionModel(BaseJunctionModel):
     def from_hparams(cls, hparams: dict) -> "Mv1JunctionModel":
         """Build a model from a checkpoint's ``model_hparams`` dict.
 
-        Keys missing from ``hparams`` (checkpoints saved without them) fall
-        back to the constructor defaults, i.e. MV1 without variants or
-        tuning options.
+        Keys missing from ``hparams`` fall back to the constructor defaults;
+        unknown keys are ignored.
 
         Args:
             hparams: Dict as returned by :meth:`hparams`.
@@ -450,7 +444,7 @@ class Mv1JunctionModel(BaseJunctionModel):
         return "mv1_siamese_cnn"
 
     def hparams(self) -> dict:
-        """Return a dict of hyperparameters for logging and checkpoint storage.
+        """Return the constructor arguments, stored as ``model_hparams`` in checkpoints.
 
         Returns:
             Dictionary with keys ``context_embed_dim``, ``branch_embed_dim``,
@@ -506,9 +500,8 @@ class Mv1JunctionModel(BaseJunctionModel):
     def _cov_keep(self, cov_feat: torch.Tensor) -> torch.Tensor | None:
         """Draw the per-row coverage-dropout mask, or ``None`` when inactive.
 
-        No random numbers are drawn unless the model is training, uses
-        coverage and has ``cov_dropout > 0``, so the default model draws the
-        same random numbers as a model without coverage dropout.
+        Random numbers are drawn only when the model is training, uses
+        coverage and has ``cov_dropout > 0`` (REQ038).
 
         Args:
             cov_feat: Coverage input of shape ``(B, cov_feat_dim)``.
@@ -528,20 +521,21 @@ class Mv1JunctionModel(BaseJunctionModel):
         branch_b: torch.Tensor,
         cov_feat: torch.Tensor,
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Compute similarity scores for both branch candidates.
+        """Score both branches of each pair.
 
         Args:
-            context: One-hot context tensor of shape ``(B, 4, context_len)``
-                (right-aligned, ``context_len == joint_ctx_len`` with ``joint``).
-            branch_a: One-hot branch-A tensor of shape ``(B, 4, branch_len)``.
-            branch_b: One-hot branch-B tensor of shape ``(B, 4, branch_len)``.
+            context: One-hot context of shape ``(B, 4, context_len)``; with
+                ``joint`` right-aligned and ``context_len == joint_ctx_len``.
+            branch_a: One-hot branch A of shape ``(B, 4, branch_len)``; with
+                ``joint`` ``branch_len == joint_branch_len``.
+            branch_b: One-hot branch B, shaped as ``branch_a``.
             cov_feat: Coverage features of shape ``(B, cov_feat_dim)``; in
                 ``pair``/``logit`` mode columns 0 and 1 are the coverages of
                 branch A and branch B.
 
         Returns:
-            A tuple ``(sim_a, sim_b)`` of shape ``(B,)`` tensors containing
-            the raw similarity logits for each branch.
+            Tuple ``(sim_a, sim_b)`` of raw scores (logits), each of shape
+            ``(B,)``.
         """
         if self._joint:
             feat_path_a = [self.joint_encoder(self.joint_input(context, branch_a), self._joint_ctx_len)]

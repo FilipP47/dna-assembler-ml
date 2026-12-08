@@ -1,13 +1,9 @@
-"""Abstract model interface for junction-resolution models.
+"""Interface of a junction model, used by ``training.trainer`` and ``training.predictions``.
 
-Every model (MV1, MV2, coverage-only baseline, ...) must implement this
-interface so that ``trainer.py`` remains architecture-agnostic.
-
-Contract:
-    ``forward(context, branch_a, branch_b, cov_feat)``
-    returns ``(sim_a, sim_b)``: similarity of the context to each branch.
-    ``argmax([sim_a, sim_b])`` gives the predicted branch index
-    (0 = branch_a, 1 = branch_b).
+``forward(context, branch_a, branch_b, cov_feat)`` returns ``(sim_a, sim_b)``,
+one score per branch; the higher score marks the predicted branch
+(0 = branch_a, 1 = branch_b). :class:`models.mv1.Mv1JunctionModel` is the only
+implementation.
 """
 
 from __future__ import annotations
@@ -20,11 +16,7 @@ import torch.nn as nn
 
 
 class BaseJunctionModel(nn.Module, ABC):
-    """Abstract base class for all junction-resolution models.
-
-    Subclasses must implement :meth:`forward` (returning similarity scores
-    for both branches) and :meth:`model_name`.
-    """
+    """Base class of junction models; subclasses implement ``forward`` and ``model_name``."""
 
     @abstractmethod
     def forward(
@@ -34,24 +26,23 @@ class BaseJunctionModel(nn.Module, ABC):
         branch_b: torch.Tensor,
         cov_feat: torch.Tensor,
     ) -> tuple[torch.Tensor, torch.Tensor]:
-        """Compute similarity scores for both branches.
+        """Score both branches of each pair.
 
         Args:
-            context: One-hot encoded context tensor of shape ``(B, 4, context_len)``.
-            branch_a: One-hot encoded branch A tensor of shape ``(B, 4, branch_len)``.
-            branch_b: One-hot encoded branch B tensor of shape ``(B, 4, branch_len)``.
-            cov_feat: Coverage feature vector of shape ``(B, cov_feat_dim)``.
+            context: One-hot context of shape ``(B, 4, context_len)``.
+            branch_a: One-hot branch A of shape ``(B, 4, branch_len)``.
+            branch_b: One-hot branch B of shape ``(B, 4, branch_len)``.
+            cov_feat: Coverage input of shape ``(B, cov_feat_dim)``.
 
         Returns:
-            A tuple ``(sim_a, sim_b)`` where each element has shape ``(B,)``
-            and represents the similarity score of the context to the
-            corresponding branch.
+            Tuple ``(sim_a, sim_b)`` of raw scores (logits), each of shape
+            ``(B,)``.
         """
         ...
 
     @abstractmethod
     def model_name(self) -> str:
-        """Return a short identifier used for logging and checkpoint filenames."""
+        """Return the identifier used in logs, checkpoint metadata and checkpoint file names."""
         ...
 
     def predict(
@@ -61,19 +52,19 @@ class BaseJunctionModel(nn.Module, ABC):
         branch_b: torch.Tensor,
         cov_feat: torch.Tensor,
     ) -> torch.Tensor:
-        """Return the index of the predicted correct branch.
+        """Return the index of the predicted branch, without gradients.
 
-        Wraps :meth:`forward` with ``torch.no_grad`` for inference use.
+        Runs ``forward`` under ``torch.no_grad``; it does not switch the model
+        to eval mode. A tie gives 0.
 
         Args:
-            context: One-hot encoded context tensor of shape ``(B, 4, context_len)``.
-            branch_a: One-hot encoded branch A tensor of shape ``(B, 4, branch_len)``.
-            branch_b: One-hot encoded branch B tensor of shape ``(B, 4, branch_len)``.
-            cov_feat: Coverage feature vector of shape ``(B, cov_feat_dim)``.
+            context: As in ``forward``.
+            branch_a: As in ``forward``.
+            branch_b: As in ``forward``.
+            cov_feat: As in ``forward``.
 
         Returns:
-            Long tensor of shape ``(B,)`` with values 0 (branch_a predicted) or
-            1 (branch_b predicted).
+            Long tensor of shape ``(B,)``: 0 for branch_a, 1 for branch_b.
         """
         with torch.no_grad():
             sim_a, sim_b = self.forward(context, branch_a, branch_b, cov_feat)
@@ -82,21 +73,17 @@ class BaseJunctionModel(nn.Module, ABC):
                                torch.ones_like(sim_a, dtype=torch.long))
 
     def count_parameters(self) -> int:
-        """Return the number of trainable parameters.
-
-        Returns:
-            Total count of parameters with ``requires_grad=True``.
-        """
+        """Return the number of parameters with ``requires_grad=True``."""
         return sum(p.numel() for p in self.parameters() if p.requires_grad)
 
     def save_checkpoint(self, path: Path, extra: dict | None = None) -> None:
-        """Serialise the model state dict to a PyTorch checkpoint file.
+        """Save ``model_state``, ``model_name`` and the keys of ``extra`` with ``torch.save``.
 
         Args:
-            path: Destination file path.  Parent directories are created
-                automatically.
-            extra: Optional dict of additional metadata (e.g. epoch number,
-                validation metrics) merged into the checkpoint.
+            path: Destination file; parent directories are created.
+            extra: Further keys of the checkpoint dict (e.g. epoch, metrics);
+                a key named ``model_state`` or ``model_name`` replaces the
+                stored one.
         """
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -109,15 +96,17 @@ class BaseJunctionModel(nn.Module, ABC):
 
     @classmethod
     def load_checkpoint(cls, path: Path, **model_kwargs) -> "BaseJunctionModel":
-        """Instantiate a model from a saved checkpoint file.
+        """Build ``cls(**model_kwargs)`` and load ``model_state`` from a checkpoint.
+
+        The architecture comes from ``model_kwargs``, not from the
+        checkpoint's ``model_hparams``.
 
         Args:
-            path: Path to the ``.pt`` checkpoint file.
-            **model_kwargs: Keyword arguments forwarded to the subclass
-                constructor.
+            path: Path to the ``.pt`` checkpoint.
+            **model_kwargs: Constructor arguments.
 
         Returns:
-            A model instance with weights loaded from the checkpoint.
+            The model with the checkpoint weights.
         """
         checkpoint = torch.load(path, map_location="cpu")
         model = cls(**model_kwargs)
