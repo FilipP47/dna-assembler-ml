@@ -1,31 +1,32 @@
-"""ONNX export of a trained junction model as a single-branch scorer.
+"""ONNX export of a trained junction model as a single-branch scorer (REQ051).
 
 The exported graph scores one (context, branch) pair: ``score =
-model(context, branch, branch, cov_feat)[0]``. The scorer of the Siamese
-model treats each branch on its own (outside ``cov_mode="pair"``), so this
-is the same score :func:`training.predictions.score_branches` uses, and an
-assembler can score all branches of a junction in one batch and take the
-argmax.
+model(context, branch, branch, cov_feat)[0]``. Outside ``cov_mode="pair"``
+(refused here) the score of path A does not depend on branch B, so this is
+the per-branch score of :func:`training.predictions.score_branches`
+(REQ042), and an assembler can score all branches of a junction in one
+batch and take the argmax.
 
-The length axes are fixed to the checkpoint's training windows
-(``context_len``, ``branch_len`` from its ``config``); only the batch axis
-is dynamic. Global average pooling also averages the zero padding, so a
-caller must always pass exactly these lengths: the last ``context_len``
-context bases left-aligned and zero-padded on the right, and the first
-``branch_len`` branch bases zero-padded on the right. A ``--joint`` model
-(right-aligned context) is refused, because the assembler only encodes the
-context left-aligned.
+The length axes are fixed to the windows from
+:func:`training.evaluate.window_lengths`; only the batch axis is dynamic.
+Global average pooling also averages the zero padding, so a caller must
+always pass exactly these lengths: the last ``context_len`` context bases
+left-aligned and zero-padded on the right, and the first ``branch_len``
+branch bases zero-padded on the right. This is the encoding of
+``src/pipeline/model_resolver.rs``; a ``--joint`` model, whose context is
+right-aligned, is refused.
 
 Inputs: ``context`` ``(B, 4, context_len)``, ``branch`` ``(B, 4, branch_len)``
 and, only when the model uses coverage, ``cov_feat`` ``(B, cov_feat_dim)``.
-Output: ``score`` ``(B,)``.
+Output: ``score`` ``(B,)``. Opset: :data:`OPSET_VERSION`.
 
-After the export :func:`strip_debug_metadata` removes the exporter's debug
-metadata (stack traces with local paths, module names), so the file holds
-only the graph and the weights and the same checkpoint gives the same file
-on any machine.
+The export writes only the ``.onnx`` file. After it,
+:func:`strip_debug_metadata` removes the exporter's debug metadata (stack
+traces with local paths, module names), so the same checkpoint and package
+versions give the same file on any machine. Checksums and reference scores
+come from :mod:`training.golden`.
 
-Called from ``main.py`` via ``export_to_onnx(args)``. Needs the optional
+Called from ``main.py`` via :func:`export_to_onnx`. Needs the optional
 ``export`` dependency group (``uv sync --group export``).
 """
 
@@ -58,6 +59,7 @@ class BranchScorer(nn.Module):
 
     Attributes:
         model: The wrapped model, in eval mode.
+        cov_feat_dim: Width of the coverage input; 0 without coverage.
         uses_cov: Whether ``forward`` takes a ``cov_feat`` input.
     """
 
@@ -126,6 +128,8 @@ def load_model(
 
     Raises:
         FileNotFoundError: If the checkpoint does not exist.
+        ValueError: From :func:`training.evaluate.window_lengths`, when an
+            explicit window differs from the training value.
     """
     if not model_path.exists():
         raise FileNotFoundError(f"Checkpoint not found: {model_path}")
@@ -157,9 +161,9 @@ def export_scorer(
         out_path: Destination ``.onnx`` file; parent directories are created.
 
     Raises:
-        ValueError: If the model is a ``--joint`` model: the assembler
-            (``src/pipeline/model_resolver.rs``) only encodes the context
-            left-aligned, while a joint model expects it right-aligned.
+        ValueError: For a ``--joint`` model (:data:`JOINT_NOT_SUPPORTED`)
+            or a ``cov_mode="pair"`` model (:class:`BranchScorer`); in both
+            cases before anything is written.
     """
     if model.hparams()["joint"]:
         raise ValueError(JOINT_NOT_SUPPORTED)
@@ -203,8 +207,9 @@ def strip_debug_metadata(path: Path) -> None:
 
     Clears ``metadata_props`` and ``doc_string`` of the graph, its nodes,
     inputs, outputs, value infos and initializers (``pkg.torch.onnx.*``
-    stack traces, FX node names, name scopes); subgraphs too. The graph,
-    the weights and the model-level metadata stay.
+    stack traces, FX node names, name scopes), of subgraphs and of the
+    model's functions and their nodes. The graph, the weights and the
+    model-level metadata stay.
 
     Args:
         path: ONNX file to rewrite.
@@ -253,6 +258,7 @@ def export_to_onnx(args: Any) -> None:
 
     Raises:
         FileNotFoundError: If the checkpoint does not exist.
+        ValueError: See :func:`load_model` and :func:`export_scorer`.
     """
     model, checkpoint, (context_len, branch_len) = load_model(
         Path(args.model_path), args

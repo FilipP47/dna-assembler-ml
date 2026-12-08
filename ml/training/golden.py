@@ -1,11 +1,15 @@
-"""Golden inputs for checking an exported ONNX scorer against PyTorch.
+"""Golden inputs for checking an exported ONNX scorer against PyTorch (REQ051).
 
-Builds a fixed set of junction cases (rows of a training CSV plus synthetic
-edge cases), encodes them exactly as :class:`data.dataset.JunctionDataset`
-does, scores every candidate branch with the PyTorch model and with ONNX
-Runtime, and checks that the scores agree within a tolerance and give the
-same argmax. The result is written to a small JSON file that the Rust
-inference tests use as their reference.
+Builds a fixed set of junction cases (rows of a training CSV, see
+:func:`csv_cases`, plus the edge cases of :func:`synthetic_cases`), encodes
+them as :class:`data.dataset.JunctionDataset` does, scores every candidate
+branch with the PyTorch model and with ONNX Runtime, and checks that the
+scores agree within :data:`TOLERANCE` and give the same argmax. Only then
+is the JSON written (``tests/fixtures/mv1_golden.json`` in the
+repository). Readers: the tract tests in ``src/pipeline/model_resolver.rs``
+(REQ052, TST052) and ``ml/tests/training/test_export.py`` with ONNX Runtime
+(TST051). Case counts and the regeneration command: ``docs/ml.md``,
+sections "export" and "Model w repozytorium".
 
 JSON layout:
 
@@ -15,19 +19,14 @@ JSON layout:
   inputs and output).
 - ``cases``: one entry per junction with ``name``, the raw inputs
   (``context``, ``branches`` as ``{base: {"seq", "coverage"}}``), the
-  expected encoding (``context_channels`` and ``branch_channels`` as
-  ``{base: str}``: one character per tensor column, ``0``-``3`` for the hot row A/C/G/T and ``.`` for an
-  all-zero column), the ``candidates`` left after the coverage filter, the
+  expected encoding (``context_channels`` and ``branch_channels``, the
+  latter as ``{base: str}`` for every branch, also those filtered out; see
+  :func:`channels`), the ``candidates`` left after the coverage filter, the
   PyTorch ``scores`` of the candidates and the ``choice`` (argmax, first
-  base on a tie; ``null`` with fewer than two candidates).
+  base on a tie). With fewer than two candidates ``scores`` is empty and
+  ``choice`` is ``null``.
 
-Run (needs the optional ``export`` group)::
-
-    cd ml/
-    uv run --group export python3 -m training.golden \\
-        --model_path <checkpoint.pt> --onnx ../models/<model>.onnx \\
-        --csv ../data/training/ecoli_training.csv \\
-        --output_json ../tests/fixtures/mv1_golden.json
+Needs the optional ``export`` group (``onnxruntime``).
 """
 
 from __future__ import annotations
@@ -50,16 +49,19 @@ from training.export import BranchScorer, load_model
 logger = logging.getLogger(__name__)
 
 TOLERANCE = 1e-4
-"""Largest allowed absolute difference between PyTorch and ONNX scores."""
+"""Largest allowed absolute difference between PyTorch and ONNX scores;
+stored as ``meta.tolerance`` for the Rust tests."""
 
 MIN_BRANCH_COVERAGE = 2
-"""Coverage filter of the training data (``TrainingDataConfig`` in Rust)."""
+"""Candidate filter: the default ``TrainingDataConfig::min_branch_coverage``
+of the Rust training data generator."""
 
 ROWS_PER_OUT_DEGREE = {2: 20, 3: 6, 4: 4}
 """How many CSV rows to take for each out-degree (first rows by junction_id)."""
 
 SEED = 1234
-"""Seed of the synthetic cases."""
+"""Seed of the random bases in :func:`synthetic_cases`; :func:`main` also
+seeds torch and numpy with it."""
 
 
 def md5(path: Path) -> str:
@@ -81,8 +83,8 @@ def channels(t: torch.Tensor) -> str:
         t: Tensor of shape ``(4, length)``.
 
     Returns:
-        One character per column: the index of the hot row, or ``.`` for an
-        all-zero column.
+        One character per column: the index of the hot row (``0``-``3`` for
+        A, C, G, T), or ``.`` for an all-zero column.
     """
     out = []
     for col in t.T:
@@ -108,13 +110,17 @@ def candidates(branches: dict[str, dict[str, Any]]) -> list[str]:
 
 
 def csv_cases(csv_path: Path) -> list[dict[str, Any]]:
-    """Take the first rows of each out-degree from a training CSV.
+    """Take the first rows by ``junction_id`` for each out-degree in :data:`ROWS_PER_OUT_DEGREE`.
+
+    A CSV with fewer rows of a degree gives fewer cases.
 
     Args:
         csv_path: Training CSV written by the Rust generator.
 
     Returns:
-        Cases with ``name``, ``context`` and ``branches``.
+        Cases with ``name`` (``<csv stem>_junction_<junction_id>``),
+        ``context`` and ``branches``; a branch whose sequence is empty or
+        ``NA`` is left out.
     """
     df = pl.read_csv(csv_path, infer_schema_length=0).with_columns(
         pl.col("junction_id").cast(pl.Int64), pl.col("out_degree").cast(pl.Int64)
@@ -146,7 +152,7 @@ def csv_cases(csv_path: Path) -> list[dict[str, Any]]:
 
 
 def synthetic_cases() -> list[dict[str, Any]]:
-    """Build the edge cases with a fixed seed.
+    """Return the hand-written edge cases; random bases come from :data:`SEED`.
 
     Returns:
         Cases with ``name``, ``context`` and ``branches``.
@@ -225,13 +231,19 @@ def build(
         model_path: Source ``.pt`` checkpoint.
         onnx_path: Exported scorer (``training/export.py``).
         csv_path: Training CSV to take rows from.
-        tolerance: Allowed absolute score difference (stored in ``meta``).
+        tolerance: Value stored in ``meta.tolerance``; :func:`main`
+            checks the scores against :data:`TOLERANCE`.
 
     Returns:
-        ``(document, max_abs_diff, argmax_agrees)``.
+        ``(document, max_abs_diff, argmax_agrees)``: the largest absolute
+        score difference over all scored candidates (0 when none are
+        scored) and whether every case with at least two candidates has
+        the same argmax.
 
     Raises:
-        ValueError: If the model takes coverage input (not covered here).
+        ValueError: If the model takes coverage input, or from
+            :func:`training.export.load_model`.
+        FileNotFoundError: If the checkpoint does not exist.
     """
     import onnxruntime as ort
 
@@ -302,7 +314,11 @@ def build(
 
 
 def main() -> None:
-    """Parse arguments, build the golden JSON and fail on a mismatch."""
+    """Build the golden JSON from the command line arguments.
+
+    Exits with an error and writes nothing when a score differs by more
+    than :data:`TOLERANCE` or an argmax differs.
+    """
     logging.basicConfig(
         level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
     )
