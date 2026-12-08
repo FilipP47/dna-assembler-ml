@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Błąd przy braku junctionów
+  Błąd przy braku rozgałęzień
 level: 1.9
 links:
 - CAT001: CLBzIpVE1ZI5HK7DW2j6G1mDBjz9JF4Og_PbwvnFJD4=
@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: src/main.rs
   type: file
-reviewed: dfHhVcDMkqwYw5osUiBwdi4Pe97v-0ORExaeJftyTrM=
+reviewed: 2KP0_D4DkqQ_A1BVtojoyOoRAceBzWjqel8-kYcbcK0=
 text: |
-  `pipeline --gen-train-data` kończy się błędem, gdy graf nie ma żadnego junctionu, z podpowiedzią, żeby obniżyć k albo zwiększyć pokrycie.
+  `pipeline --gen-train-data` kończy się błędem, gdy graf nie ma żadnego rozgałęzienia (węzła z out_degree >= 2), z podpowiedzią, żeby obniżyć k albo zwiększyć pokrycie. Filtr pokrycia z REQ024 nie jest tu sprawdzany: gdy graf ma rozgałęzienia, ale żadne nie jest junctionem, CSV zawiera tylko nagłówek, a program kończy się bez błędu.

@@ -1,15 +1,15 @@
 active: true
 derived: false
 header: |
-  Błąd przy braku junctionów
+  Błąd przy braku rozgałęzień
 level: 1.9
 links:
-- REQ027: Q-tKaz6fU_KZ_dt9VGBNhbNwVI-syK7x_tSSIqytBFQ=
+- REQ027: _ARgQkj5SqQHpjU5Kf6Gp8sXHbwN3KkQdpyB9sslG7w=
 normative: true
 ref: ''
 references:
 - path: tests/cli_pipeline.rs
   type: file
-reviewed: R9nRkox-RdTufGZicIhWVnjOBEObVPbWhlMkEsUlubw=
+reviewed: mGDDHfaO5MXCwdnvmnbCakJwc8tGwysYbELZ948XqTk=
 text: |
-  tests/cli_pipeline.rs::gen_train_data_fails_without_junctions: losowy genom 2 kb bez powtórzeń przy k=21 daje kod wyjścia != 0, a stderr zawiera "No junctions found" i "lowering k".
+  tests/cli_pipeline.rs::gen_train_data_fails_without_junctions: losowy genom 2 kb bez powtórzeń przy k=21 daje kod wyjścia != 0, a stderr zawiera "No branching nodes found" i "lowering k".
