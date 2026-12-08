@@ -1,10 +1,10 @@
 active: true
 derived: false
 header: |
-  Potok tworzy contigi
+  Potok tworzy kontigi
 level: 1.1
 links:
-- CAT001: joyM8WyCDHhr9p67wfKyB6brtkacd1LBVhp9-4XG2Pk=
+- CAT001: CLBzIpVE1ZI5HK7DW2j6G1mDBjz9JF4Og_PbwvnFJD4=
 normative: true
 ref: ''
 references:
@@ -12,6 +12,6 @@ references:
   type: file
 - path: src/pipeline/assembler/simple.rs
   type: file
-reviewed: nc0ti2X7qprYhCfmzY615C3ZvguYNft2btQnQ7nsxUU=
+reviewed: 1F73trFD8-ssuN8KSg5ozBTMoEO5WYkofZs5sMlrolU=
 text: |
-  Dla genomu referencyjnego (FASTA) i zadanego --kmer-length (krotko -k, ukryty alias --k) podkomenda `pipeline` symuluje odczyty, buduje graf de Bruijna i zapisuje `<results-dir>/contigs.fasta`. Domyslne k w CLI to 31, eksperymenty uzywaja k=21.
+  Dla genomu referencyjnego (FASTA) i zadanego --kmer-length (krótko -k, ukryty alias --k) podkomenda `pipeline` symuluje odczyty, buduje graf de Bruijna i zapisuje `<results-dir>/contigs.fasta`. Domyślne k w CLI to 31, eksperymenty używają k=21.

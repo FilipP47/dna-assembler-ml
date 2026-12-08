@@ -1,7 +1,7 @@
 active: true
 derived: false
 header: |
-  Podzial train/val po wierszach CSV
+  Podział train/val po wierszach CSV
 level: 2.7
 links:
 - CAT002: GP2WXQ6va74slXH3u360EI5bKW5xlyPSUzhNjvVKQmw=
@@ -12,6 +12,6 @@ references:
   type: file
 - path: ml/training/train.py
   type: file
-reviewed: x4ErT8TrQRhGzqFl9teE2Z0KrJVAqbe9XvVOS65d-Tc=
+reviewed: gDvQiD9PIrxXxPOEc7GTu3DMH-0FjiFWC0SP3fIp9BY=
 text: |
-  Domyslny podzial train/val (--split_by row, split_dataset) jest po junction_id, czyli po wierszach CSV, i odbywa sie przed budowa par, wiec pary jednego wiersza nie trafiaja do dwoch zbiorow.
+  Domyślny podział train/val (--split_by row, split_dataset) jest po wierszach CSV (każdy wiersz ma własny junction_id) i odbywa się przed budową par, więc pary jednego wiersza nie trafiają do dwóch zbiorów.

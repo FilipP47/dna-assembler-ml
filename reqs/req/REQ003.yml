@@ -4,12 +4,12 @@ header: |
   Etykieta z referencji
 level: 1.3
 links:
-- CAT001: joyM8WyCDHhr9p67wfKyB6brtkacd1LBVhp9-4XG2Pk=
+- CAT001: CLBzIpVE1ZI5HK7DW2j6G1mDBjz9JF4Og_PbwvnFJD4=
 normative: true
 ref: ''
 references:
 - path: src/pipeline/training_data/ground_truth.rs
   type: file
-reviewed: YAxePfe4IJbohyo_0xxGHL9tL7FDLJXbTEcJ1W42EzU=
+reviewed: nwEuOMm3TVDBY8ufFrUolH0uXdMsuAA7N0wLz-jYaYo=
 text: |
-  Poprawna galaz jest wyznaczana przez wyszukanie kontekstu w referencji, na nici prostej i jako reverse complement. Wystapienia, po ktorych nastepuje zasada spoza dostepnych galezi, sa pomijane. Wynik ma trzy stany: Known (ground_truth = A/C/G/T, gt_ambiguous = false), gdy wszystkie wystapienia wskazuja te sama galaz; Ambiguous (ground_truth = ambiguous, gt_ambiguous = true), gdy wskazuja rozne galezie; NotFound (ground_truth = NA, gt_ambiguous = false), gdy kontekstu nie ma w referencji albo zadne wystapienie nie wskazuje dostepnej galezi.
+  Poprawna gałąź jest wyznaczana przez wyszukanie kontekstu w referencji, na nici prostej i jako reverse complement. Wystąpienia, po których następuje zasada spoza dostępnych gałęzi, są pomijane. Wynik ma trzy stany: Known (ground_truth = A/C/G/T, gt_ambiguous = false), gdy wszystkie wystąpienia wskazują tę samą gałąź; Ambiguous (ground_truth = ambiguous, gt_ambiguous = true), gdy wskazują różne gałęzie; NotFound (ground_truth = NA, gt_ambiguous = false), gdy kontekstu nie ma w referencji albo żadne wystąpienie nie wskazuje dostępnej gałęzi.

@@ -14,6 +14,6 @@ references:
   type: file
 - path: ml/training/evaluate.py
   type: file
-reviewed: JF8m40c2IfyAgGoDybPvmhzaaHBIpIMw5wgPAr_RILY=
+reviewed: ezXSed_gnECl2FDnmY5dQAtrVHyb9oOldF8mF7z1t6U=
 text: |
-  Przy `main.py train --no_cov` wektor cech pokrycia jest pusty (cov_feat_dim = 0), wiec model widzi tylko one-hot kontekstu i galezi, a cov_ratio_max i pokrycia nie sa wejsciem. repeat_len nie jest wejsciem modelu w zadnym trybie. `evaluate` nie ma tej flagi: odczytuje cov_feat_dim z model_hparams w checkpoincie.
+  Przy `main.py train --no_cov` wektor cech pokrycia jest pusty (cov_feat_dim = 0), więc model widzi tylko one-hot kontekstu i gałęzi, a cov_ratio_max i pokrycia nie są wejściem. repeat_len nie jest wejściem modelu w żadnym trybie. `evaluate` nie ma tej flagi: odczytuje cov_feat_dim z model_hparams w checkpoincie.

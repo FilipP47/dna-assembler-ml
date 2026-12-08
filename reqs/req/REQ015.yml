@@ -1,15 +1,15 @@
 active: true
 derived: false
 header: |
-  Stale srodowisko uv
+  Stałe środowisko uv
 level: 4.3
 links:
-- CAT004: ZMdfGXzJMu7pq0Jiymarvl_IK7j5ED8b5BfOsWRnKkE=
+- CAT004: iKzGZq_bCGG_-zxLSEA-oj_FAoG5YMbCR_aVM7ddLrE=
 normative: true
 ref: ''
 references:
 - path: Dockerfile
   type: file
-reviewed: bI7SVi7mwSMr8jTiSrrWSGgoD7JTZJRUA-PUcIbI93A=
+reviewed: faqw2ktDfleQ08p-Csy4DG-53d-bBsE_qfk8ZYlhp5Y=
 text: |
-  Kazde `uv run` w skryptach experiments/hpc/ ma --no-sync, obraz Docker ustawia UV_NO_SYNC=1, a kazde `uv sync` (skrypty i Dockerfile) ma --frozen.
+  Każde `uv run` w skryptach experiments/hpc/ ma --no-sync, obraz Docker ustawia UV_NO_SYNC=1, a każde `uv sync` (skrypty i Dockerfile) ma --frozen.

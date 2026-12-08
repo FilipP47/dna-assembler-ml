@@ -7,6 +7,6 @@ links: []
 normative: true
 ref: ''
 references: []
-reviewed: joyM8WyCDHhr9p67wfKyB6brtkacd1LBVhp9-4XG2Pk=
+reviewed: CLBzIpVE1ZI5HK7DW2j6G1mDBjz9JF4Og_PbwvnFJD4=
 text: |
-  Symulacja odczytow, budowa grafu de Bruijna, przejscie grafu z resolverami galezi (takze resolver modelu ONNX z feature ml), CLI asemblera i zapis wiersza treningowego dla kazdego junctionu (src/).
+  Symulacja odczytów, budowa grafu de Bruijna, przejście grafu z resolverami gałęzi (także resolver modelu ONNX z feature ml), CLI asemblera i zapis wiersza treningowego dla każdego junctionu (src/).

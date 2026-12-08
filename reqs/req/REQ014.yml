@@ -1,15 +1,15 @@
 active: true
 derived: false
 header: |
-  Sciezki w skryptach SLURM
+  Ścieżki w skryptach SLURM
 level: 4.2
 links:
-- CAT004: ZMdfGXzJMu7pq0Jiymarvl_IK7j5ED8b5BfOsWRnKkE=
+- CAT004: iKzGZq_bCGG_-zxLSEA-oj_FAoG5YMbCR_aVM7ddLrE=
 normative: true
 ref: ''
 references:
 - path: experiments/hpc/config.sh
   type: file
-reviewed: 9tJIL92dsoKeuMhbg7sAXtODoSdsS2lZS8uyJhaJVpg=
+reviewed: LQA-uQzQTiWrrQ4R7o5H_GVAE7yWdCD9dq6uglc90n0=
 text: |
-  Kazdy skrypt z #SBATCH w experiments/hpc/ znajduje config.sh przez SLURM_SUBMIT_DIR, a dirname BASH_SOURCE sluzy tylko jako fallback przy uruchomieniu bez sbatch.
+  Każdy skrypt z #SBATCH w experiments/hpc/ znajduje config.sh przez SLURM_SUBMIT_DIR, a dirname BASH_SOURCE służy tylko jako fallback przy uruchomieniu bez sbatch.

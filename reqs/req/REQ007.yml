@@ -12,6 +12,6 @@ references:
   type: file
 - path: ml/training/train.py
   type: file
-reviewed: pvKS3DZLRgVkYHO3vd9GweXQoJr92SFshSqHL4muJ1E=
+reviewed: K3M4Vvri-ffsuh0xFKybcx7fK2FadfQzvTlEmzMQv5g=
 text: |
-  Przy augment=True kazda para (poprawna, bledna galaz), czyli jedna na kazda bledna galaz junctionu, daje 4 probki: oryginal, zamiane pozycji, reverse complement i reverse complement z zamiana. Wariant RC odwraca kazda sekwencje (kontekst i obie galezie) osobno i zachowuje kolejnosc kontekst, potem galaz, wiec nie jest to widok junctionu z nici przeciwnej. train.py wlacza augmentacje tylko dla zbioru treningowego.
+  Przy augment=True każda para (poprawna, błędna gałąź), czyli jedna na każdą błędną gałąź junctionu, daje 4 próbki: oryginał, zamianę pozycji, reverse complement i reverse complement z zamianą. Wariant RC odwraca każdą sekwencję (kontekst i obie gałęzie) osobno i zachowuje kolejność kontekst, potem gałąź, więc nie jest to widok junctionu z nici przeciwnej. train.py włącza augmentację tylko dla zbioru treningowego.

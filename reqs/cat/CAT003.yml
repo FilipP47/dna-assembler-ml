@@ -7,6 +7,6 @@ links: []
 normative: true
 ref: ''
 references: []
-reviewed: mepXMUSbCSB4apIBByjRIxridj2JMJQ8CcA3IDn0Y4w=
+reviewed: 7pZtYOlcEcSgFDN53hRsQfGWxZSp97w5j7feRm4XfaE=
 text: |
-  Ewaluacja zero-shot, baseline max-coverage i podzialy genomow grup A/B (ml/training/evaluate.py, experiments/hpc/).
+  Ewaluacja zero-shot, baseline max-coverage i podziały genomów grup A/B (ml/training/evaluate.py, experiments/hpc/).

@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: ml/data/loader.py
   type: file
-reviewed: N3rypr3sHxKIJkx6Psryi50aWC1nsynvbehSaRHtGuE=
+reviewed: wX0nkA8RvccRyG6bMScljBcAjR1J4lYmP6vx_STlags=
 text: |
-  load_training_csv odrzuca wiersze z context_seq krotszym niz min_context_len (domyslnie 10) albo z najdluzsza galezia krotsza niz min_branch_len (domyslnie 5). Przy only_labeled=True odrzuca tez wiersze z ground_truth = ambiguous albo NA. Gornej granicy dlugosci nie ma: dluzsze sekwencje sa obcinane w JunctionDataset. Kontekst zachowuje ostatnie context_len baz, czyli bazy tuz przed junctionem, takze w wariancie RC augmentacji. Galaz zachowuje pierwsze branch_len baz, czyli bazy tuz za junctionem.
+  load_training_csv odrzuca wiersze z context_seq krótszym niż min_context_len (domyślnie 10) albo z najdłuższą gałęzią krótszą niż min_branch_len (domyślnie 5). Przy only_labeled=True odrzuca też wiersze z ground_truth = ambiguous albo NA. Górnej granicy długości nie ma: dłuższe sekwencje są obcinane w JunctionDataset. Kontekst zachowuje ostatnie context_len zasad, czyli zasady tuż przed junctionem, także w wariancie RC augmentacji. Gałąź zachowuje pierwsze branch_len zasad, czyli zasady tuż za junctionem.

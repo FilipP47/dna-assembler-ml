@@ -1,12 +1,12 @@
 active: true
 derived: false
 header: |
-  Powtarzalnosc i uruchamianie
+  Powtarzalność i uruchamianie
 level: 4
 links: []
 normative: true
 ref: ''
 references: []
-reviewed: ZMdfGXzJMu7pq0Jiymarvl_IK7j5ED8b5BfOsWRnKkE=
+reviewed: iKzGZq_bCGG_-zxLSEA-oj_FAoG5YMbCR_aVM7ddLrE=
 text: |
-  Srodowisko uv i Docker, skrypty SLURM oraz odtwarzalnosc wynikow.
+  Środowisko uv i Docker, skrypty SLURM oraz odtwarzalność wyników.

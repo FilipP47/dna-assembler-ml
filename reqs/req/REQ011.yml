@@ -4,12 +4,12 @@ header: |
   Baseline na tej samej populacji co model
 level: 3.2
 links:
-- CAT003: mepXMUSbCSB4apIBByjRIxridj2JMJQ8CcA3IDn0Y4w=
+- CAT003: 7pZtYOlcEcSgFDN53hRsQfGWxZSp97w5j7feRm4XfaE=
 normative: true
 ref: ''
 references:
 - path: experiments/hpc/baseline_max_coverage.py
   type: file
-reviewed: NtMYGig4mBwnRAjuHoxhNT90qOIcEbquorRajUNkqQY=
+reviewed: JS5Qq88dMPxtKNLrhdCarF8OTBXTDX7kwaLOWWrcBMY=
 text: |
-  baseline_max_coverage.py liczy trafnosc heurystyki max-coverage na tej samej populacji junctionow co evaluate, pod warunkiem tych samych progow dlugosci: MIN_CONTEXT_LEN i MIN_BRANCH_LEN w skrypcie sa rowne domyslnym min_context_len i min_branch_len loadera i `main.py evaluate` (10 i 5). Remis pokrycia jest rozstrzygany na rzecz pierwszej zasady w kolejnosci A, C, G, T. Dla 40 commitowanych wynikow A/B n_junctions modelu jest rowne usable baseline.
+  baseline_max_coverage.py liczy trafność heurystyki max-coverage na tej samej populacji junctionów co evaluate, pod warunkiem tych samych progów długości: MIN_CONTEXT_LEN i MIN_BRANCH_LEN w skrypcie są równe domyślnym min_context_len i min_branch_len loadera i `main.py evaluate` (10 i 5). Remis pokrycia jest rozstrzygany na rzecz pierwszej zasady w kolejności A, C, G, T. Dla 40 commitowanych wyników A/B n_junctions modelu jest równe liczbie junctionów, na których policzono baseline (pole usable w baseline_results.json).
