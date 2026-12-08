@@ -216,7 +216,10 @@ fn gen_train_data_fails_without_junctions() {
         .clone();
 
     let stderr = String::from_utf8_lossy(&output.stderr);
-    assert!(stderr.contains("No junctions found"), "stderr: {stderr}");
+    assert!(
+        stderr.contains("No branching nodes found"),
+        "stderr: {stderr}"
+    );
     assert!(stderr.contains("lowering k"), "stderr: {stderr}");
 }
 

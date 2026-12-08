@@ -462,9 +462,9 @@ fn cmd_pipeline(sim: SimArgs, args: PipelineArgs) -> Result<()> {
         branch_resolver.as_mut(),
     )?;
 
-    if gen_train_data && graph.junction_count() == 0 {
+    if gen_train_data && graph.branching_node_count() == 0 {
         anyhow::bail!(
-            "No junctions found in de Bruijn graph (k={}) - training data cannot be generated.\n\
+            "No branching nodes found in de Bruijn graph (k={}) - training data cannot be generated.\n\
              Try lowering k or increasing coverage.",
             k
         );

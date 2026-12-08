@@ -77,7 +77,7 @@ impl DeBruijnNode {
     /// Returns `true` if this node is a branching node (more than one
     /// outgoing edge).
     #[inline]
-    pub fn is_junction(&self) -> bool {
+    pub fn is_branching(&self) -> bool {
         self.out_degree > 1
     }
 

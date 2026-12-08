@@ -175,8 +175,8 @@ impl DeBruijnGraph {
     /// Number of branching nodes (out-degree >= 2). Unlike the junctions
     /// written to the training CSV (REQ024), no branch-coverage filter is
     /// applied here.
-    pub fn junction_count(&self) -> usize {
-        self.nodes.values().filter(|n| n.is_junction()).count()
+    pub fn branching_node_count(&self) -> usize {
+        self.nodes.values().filter(|n| n.is_branching()).count()
     }
 
     /// Print a brief graph summary to stdout.
@@ -185,7 +185,7 @@ impl DeBruijnGraph {
         println!("  k            = {}", self.k);
         println!("  Nodes        = {}", self.node_count());
         println!("  Edges        = {}", self.edge_count());
-        println!("  Junctions    = {}", self.junction_count());
+        println!("  Branching    = {}", self.branching_node_count());
     }
 
     /// Extract all contigs; every edge ends up in exactly one contig (see

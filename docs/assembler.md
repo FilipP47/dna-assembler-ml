@@ -171,7 +171,7 @@ Resolver (`src/pipeline/resolver.rs`) dostaje graf, węzeł rozgałęzienia i se
 - Asembler wywołuje analizator w każdym rozgałęzieniu poza węzłami z `unknown_successor`.
 - Generator pomija gałęzie z pokryciem krawędzi < `min_branch_coverage` = 2 (sekwencja i pokrycie `NA`) (REQ024).
 - Jeśli zostają mniej niż 2 gałęzie, rozgałęzienie nie jest junctionem i wiersz nie jest zapisywany (REQ024).
-- `DeBruijnGraph::junction_count` liczy węzły z out-degree > 1, bez filtra pokrycia; z niego korzysta błąd z REQ027.
+- `DeBruijnGraph::branching_node_count` liczy rozgałęzienia (węzły z out-degree ≥ 2), bez filtra pokrycia z REQ024; z niego korzysta błąd z REQ027.
 
 ### Etykietowanie z referencji
 
@@ -246,7 +246,7 @@ Pozostałe ograniczenia:
 - `src/core/graph/debruijn.rs`: determinizm przejścia (REQ019), gałąź za junctionem jako jeden kontig (REQ046), punkty zbiegu po źródłach (REQ049), brak przejścia przez zasadę spoza ACGT do innej kopii powtórzenia (REQ050), każda krawędź w dokładnie jednym kontigu i powtarzalność dla każdego resolvera, z `--features ml` także `model` (REQ047, REQ052).
 - `src/pipeline/junction_features.rs`: sekwencja gałęzi (długość, martwy koniec, następny junction), filtr pokrycia w kolejności zasad, `total_reads` i `cov_ratio_max`, `repeat_len` do punktu zbiegu, źródła i limitu (REQ024, REQ025).
 - `tests/cli_pipeline.rs`:
-  - `pipeline`: kontigi, schemat CSV, k = 31, `--kmer-length`, `--k` i `-k` z tym samym wynikiem, błąd bez junctionów, identyczny wynik dwóch uruchomień (REQ001, REQ002, REQ019, REQ027);
+  - `pipeline`: kontigi, schemat CSV, k = 31, `--kmer-length`, `--k` i `-k` z tym samym wynikiem, błąd bez rozgałęzień, identyczny wynik dwóch uruchomień (REQ001, REQ002, REQ019, REQ027);
   - `maxcov` i `oracle` (z `--features ml` także `model`) powtarzalne; błędy `--gen-train-data` z resolverem innym niż `cut` i `oracle` bez `--reference`; `-r` to `--reference` we wszystkich podkomendach (REQ047, REQ048);
   - `--resolver model` bez feature `ml`, z brakującym plikiem modelu i liczniki w logu (REQ053);
   - `--min-margin` 0 bez cięć, bardzo duży próg daje wynik `cut`, próg ujemny odrzucany (REQ054).
