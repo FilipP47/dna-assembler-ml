@@ -296,7 +296,7 @@ def kfold_splits(
         splits.append((df.gather(train_idx), df.gather(val_idx)))
 
     logger.info(
-        "kfold_splits: %d-fold, n=%d, seed=%d → fold sizes train≈%d val≈%d",
+        "kfold_splits: %d-fold, n=%d, seed=%d -> fold sizes train~%d val~%d",
         n_splits, df.height, seed,
         len(splits[0][0]) if splits else 0,
         len(splits[0][1]) if splits else 0,
