@@ -13,6 +13,7 @@
 //!   directory with no per-genome subdirectory.
 //! - `<train-data-dir>/<genome>_training.csv` (default `data/training`):
 //!   training CSVs accumulated across genomes.
+//! - `--decision-log <file>`: TSV of the `model` or `oracle` decisions.
 
 use anyhow::Result;
 use clap::{Args, Parser, Subcommand, ValueEnum};
@@ -20,7 +21,7 @@ use std::path::{Path, PathBuf};
 
 use dna_assembler::{
     reader_for_path, AnalysisOptions, AssemblerConfig, BranchResolver, CutResolver, DeBruijnGraph,
-    FastaReader, FastaWriter, JunctionAnalyzer, MaxCoverageResolver, MlDataCollector,
+    DecisionLog, FastaReader, FastaWriter, JunctionAnalyzer, MaxCoverageResolver, MlDataCollector,
     OracleResolver, RandomReadSimulator, ReadParser, ReadSimulator, ReadWriter, SimpleAssembler,
     SimulatorConfig, TrainingDataConfig, TrainingDataGenerator,
 };
@@ -59,18 +60,42 @@ enum ResolverArg {
 /// Default ONNX model for `--resolver model`, relative to the working directory.
 const DEFAULT_MODEL: &str = "models/mv1_group_a_farthest.onnx";
 
+/// Reject `--decision-log` with a resolver other than `model` and `oracle`.
+fn check_decision_log(arg: ResolverArg, decision_log: Option<&Path>) -> Result<()> {
+    if decision_log.is_some() && !matches!(arg, ResolverArg::Model | ResolverArg::Oracle) {
+        anyhow::bail!("--decision-log dziala tylko z --resolver model albo --resolver oracle.");
+    }
+    Ok(())
+}
+
 /// Build the resolver selected on the command line.
 ///
 /// `reference` is the reference genome sequence; it is required by `oracle`
-/// only, and its absence is reported as an error. `model` is the ONNX file
-/// of `--resolver model` and `min_margin` its `--min-margin`.
+/// and by `decision_log`, and its absence is reported as an error. `model`
+/// is the ONNX file of `--resolver model` and `min_margin` its
+/// `--min-margin`. The `decision_log` file is created here, so a bad path
+/// fails before the reads are loaded.
 fn make_resolver(
     arg: ResolverArg,
     reference: Option<String>,
     model: &Path,
     min_margin: f32,
+    decision_log: Option<&Path>,
 ) -> Result<Box<dyn BranchResolver>> {
     let cfg = TrainingDataConfig::default();
+    check_decision_log(arg, decision_log)?;
+    let log = match decision_log {
+        None => None,
+        Some(path) => {
+            let Some(reference) = &reference else {
+                anyhow::bail!(
+                    "--decision-log wymaga genomu referencyjnego: podaj --reference \
+                     (z niego jest etykieta kazdej decyzji)."
+                );
+            };
+            Some(DecisionLog::create(path, reference.clone())?)
+        }
+    };
     Ok(match arg {
         ResolverArg::Cut => Box::new(CutResolver),
         ResolverArg::Maxcov => Box::new(MaxCoverageResolver::new(&cfg)),
@@ -81,9 +106,13 @@ fn make_resolver(
                      (wyrocznia bierze z niego poprawna galaz w kazdym junctionie)."
                 );
             };
-            Box::new(OracleResolver::new(reference, &cfg))
+            let oracle = OracleResolver::new(reference, &cfg);
+            Box::new(match log {
+                Some(log) => oracle.with_decision_log(log),
+                None => oracle,
+            })
         }
-        ResolverArg::Model => make_model_resolver(model, min_margin, &cfg)?,
+        ResolverArg::Model => make_model_resolver(model, min_margin, &cfg, log)?,
     })
 }
 
@@ -93,6 +122,7 @@ fn make_model_resolver(
     path: &Path,
     min_margin: f32,
     cfg: &TrainingDataConfig,
+    log: Option<DecisionLog>,
 ) -> Result<Box<dyn BranchResolver>> {
     if !path.is_file() {
         anyhow::bail!(
@@ -102,9 +132,11 @@ fn make_model_resolver(
         );
     }
     println!("Loading model: {}", path.display());
-    Ok(Box::new(
-        dna_assembler::ModelResolver::new(path, cfg)?.with_min_margin(min_margin),
-    ))
+    let resolver = dna_assembler::ModelResolver::new(path, cfg)?.with_min_margin(min_margin);
+    Ok(Box::new(match log {
+        Some(log) => resolver.with_decision_log(log),
+        None => resolver,
+    }))
 }
 
 /// Without the `ml` feature there is no inference engine.
@@ -113,6 +145,7 @@ fn make_model_resolver(
     _: &Path,
     _: f32,
     _: &TrainingDataConfig,
+    _: Option<DecisionLog>,
 ) -> Result<Box<dyn BranchResolver>> {
     anyhow::bail!(
         "--resolver model wymaga binarki zbudowanej z obsluga modelu: \
@@ -151,6 +184,7 @@ struct PipelineArgs {
     resolver: ResolverArg,
     model: PathBuf,
     min_margin: f32,
+    decision_log: Option<PathBuf>,
 }
 
 /// Shared simulation arguments reused by `simulate` and `pipeline`.
@@ -211,7 +245,8 @@ enum Commands {
         #[arg(long, value_enum, default_value = "cut")]
         resolver: ResolverArg,
 
-        /// Reference genome FASTA; used only by --resolver oracle
+        /// Reference genome FASTA; used only by --resolver oracle and
+        /// --decision-log
         #[arg(short, long)]
         reference: Option<PathBuf>,
 
@@ -223,6 +258,11 @@ enum Commands {
         /// below it the model resolver cuts (0 = no threshold)
         #[arg(long, default_value = "0", value_parser = parse_min_margin)]
         min_margin: f32,
+
+        /// TSV with one row per decision of --resolver model or oracle and
+        /// its reference label; contigs do not change
+        #[arg(long, value_name = "FILE")]
+        decision_log: Option<PathBuf>,
     },
 
     /// Run simulate then assemble in a single step.
@@ -270,6 +310,11 @@ enum Commands {
         /// below it the model resolver cuts (0 = no threshold)
         #[arg(long, default_value = "0", value_parser = parse_min_margin)]
         min_margin: f32,
+
+        /// TSV with one row per decision of --resolver model or oracle and
+        /// its reference label; contigs do not change
+        #[arg(long, value_name = "FILE")]
+        decision_log: Option<PathBuf>,
     },
 }
 
@@ -288,6 +333,7 @@ fn main() -> Result<()> {
             reference,
             model,
             min_margin,
+            decision_log,
         } => {
             let mut builder = AssemblerConfig::builder()
                 .input(input)
@@ -296,12 +342,20 @@ fn main() -> Result<()> {
             if analyze {
                 builder = builder.analysis(AnalysisOptions::all());
             }
-            // Only the oracle reads the reference; load it before the reads so a missing --reference fails fast.
-            let reference = match (resolver, reference) {
-                (ResolverArg::Oracle, Some(path)) => Some(load_reference_string(&path)?),
+            // Only the oracle and the decision log read the reference; load it before the reads so a missing --reference fails fast.
+            check_decision_log(resolver, decision_log.as_deref())?;
+            let needs_reference = resolver == ResolverArg::Oracle || decision_log.is_some();
+            let reference = match reference {
+                Some(path) if needs_reference => Some(load_reference_string(&path)?),
                 _ => None,
             };
-            let mut resolver = make_resolver(resolver, reference, &model, min_margin)?;
+            let mut resolver = make_resolver(
+                resolver,
+                reference,
+                &model,
+                min_margin,
+                decision_log.as_deref(),
+            )?;
             cmd_assemble(builder.build()?, resolver.as_mut())
         }
 
@@ -316,6 +370,7 @@ fn main() -> Result<()> {
             resolver,
             model,
             min_margin,
+            decision_log,
         } => cmd_pipeline(
             sim,
             PipelineArgs {
@@ -328,6 +383,7 @@ fn main() -> Result<()> {
                 resolver,
                 model,
                 min_margin,
+                decision_log,
             },
         ),
     }
@@ -396,6 +452,7 @@ fn cmd_pipeline(sim: SimArgs, args: PipelineArgs) -> Result<()> {
         resolver,
         model,
         min_margin,
+        decision_log,
     } = args;
 
     if gen_train_data && resolver != ResolverArg::Cut {
@@ -405,6 +462,8 @@ fn cmd_pipeline(sim: SimArgs, args: PipelineArgs) -> Result<()> {
              wiec CSV nie bylby z nimi zgodny."
         );
     }
+
+    check_decision_log(resolver, decision_log.as_deref())?;
 
     println!("=== STEP 1: Simulate ===");
     let ref_seq = load_reference(&sim.reference)?;
@@ -431,8 +490,15 @@ fn cmd_pipeline(sim: SimArgs, args: PipelineArgs) -> Result<()> {
 
     let ref_str = String::from_utf8(ref_seq)
         .map_err(|_| anyhow::anyhow!("Reference sequence is not valid UTF-8"))?;
-    let oracle_ref = (resolver == ResolverArg::Oracle).then(|| ref_str.clone());
-    let mut branch_resolver = make_resolver(resolver, oracle_ref, &model, min_margin)?;
+    let needs_reference = resolver == ResolverArg::Oracle || decision_log.is_some();
+    let resolver_ref = needs_reference.then(|| ref_str.clone());
+    let mut branch_resolver = make_resolver(
+        resolver,
+        resolver_ref,
+        &model,
+        min_margin,
+        decision_log.as_deref(),
+    )?;
 
     let mut analyzer: Option<Box<dyn JunctionAnalyzer>> = if gen_train_data {
         let ref_stem = sim

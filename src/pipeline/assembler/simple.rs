@@ -33,6 +33,7 @@ impl Assembler for SimpleAssembler {
         graph.print_stats();
         println!("Branch resolver: {}", resolver.name());
         let contigs = graph.traverse(analyzer, resolver)?;
+        resolver.finish()?;
         if let Some(summary) = resolver.summary() {
             println!("{summary}");
         }

@@ -20,7 +20,7 @@ Flagi i wartości domyślne:
 
 | Flaga | Komendy | Domyślnie | Opis |
 |---|---|---|---|
-| `-r, --reference` | simulate, pipeline, assemble | wymagana w simulate i pipeline; w assemble brak | genom referencyjny FASTA; w `assemble` używany tylko przez `--resolver oracle`, bez niego `oracle` kończy się błędem (REQ048) |
+| `-r, --reference` | simulate, pipeline, assemble | wymagana w simulate i pipeline; w assemble brak | genom referencyjny FASTA; w `assemble` używany tylko przez `--resolver oracle` i `--decision-log`, bez niego oba kończą się błędem (REQ048, REQ055) |
 | `--read-length` | simulate, pipeline | 150 | długość odczytu w bp |
 | `--coverage` | simulate, pipeline | 30 | docelowe pokrycie jako krotność (30 = 30x) |
 | `--seed` | simulate, pipeline | 42 | ziarno generatora liczb pseudolosowych (REQ004) |
@@ -35,6 +35,7 @@ Flagi i wartości domyślne:
 | `--resolver` | assemble, pipeline | `cut` | co robić w rozgałęzieniu: `cut`, `maxcov`, `oracle` albo `model` ([Resolvery gałęzi](#resolvery-gałęzi), REQ047, REQ052); `--gen-train-data` tylko z `cut` (REQ048) |
 | `--model` | assemble, pipeline | `models/mv1_group_a_farthest.onnx` | plik ONNX dla `--resolver model`, ścieżka względem katalogu roboczego; brak pliku albo build bez `ml` kończy się błędem (REQ053) |
 | `--min-margin` | assemble, pipeline | 0 | próg pewności `--resolver model` ([Próg pewności](#próg-pewności---min-margin)); liczba ujemna jest odrzucana (REQ054) |
+| `--decision-log` | assemble, pipeline | wyłączona | TSV decyzji `--resolver model` albo `oracle` z etykietą z referencji ([Log decyzji](#log-decyzji---decision-log), REQ055) |
 
 Przykład z eksperymentów:
 
@@ -55,7 +56,8 @@ Przykład z eksperymentów:
 | `src/pipeline/simulator/` | trait `ReadSimulator`, `RandomReadSimulator` |
 | `src/pipeline/assembler/` | trait `Assembler`, `SimpleAssembler` |
 | `src/pipeline/analysis/` | trait `JunctionAnalyzer`, `JunctionContext`, `MlDataCollector` |
-| `src/pipeline/resolver.rs` | trait `BranchResolver`, `CutResolver`, `MaxCoverageResolver`, `OracleResolver` |
+| `src/pipeline/resolver.rs` | trait `BranchResolver`, `CutResolver`, `MaxCoverageResolver`, `OracleResolver`, liczniki `OracleStats` |
+| `src/pipeline/decision_log.rs` | `DecisionLog`: TSV decyzji `model` i `oracle` z etykietą z referencji (`--decision-log`) |
 | `src/pipeline/model_resolver.rs` | tylko z feature `ml`: `ModelScorer` (wczytanie ONNX przez tract, kodowanie one-hot, ocena partii gałęzi), `ModelResolver`, liczniki `ModelStats` |
 | `src/pipeline/junction_features.rs` | cechy junctionu wspólne dla generatora i resolverów: filtr pokrycia i sekwencje gałęzi (`covered_branches`, `extract_branch_sequence`), `total_reads` i `cov_ratio_max` (`CoverageSummary`), `upstream_repeat_len` |
 | `src/pipeline/training_data/` | `TrainingDataGenerator` (`generator.rs`), etykiety (`ground_truth.rs`) |
@@ -159,6 +161,19 @@ Resolver (`src/pipeline/resolver.rs`) dostaje graf, węzeł rozgałęzienia i se
 - Licznik `differs from maxcov` porównuje argmax modelu z `maxcov` przed sprawdzeniem progu.
 - Liczba decyzji nie zależy od progu. Resolver jest pytany po każdym przejściu krawędzi wchodzącej do junctionu, a każda krawędź trafia do dokładnie jednego kontigu niezależnie od cięć (REQ047). Próg zmienia tylko, ile decyzji kończy się cięciem.
 
+#### Log decyzji (`--decision-log`)
+
+`--decision-log <plik>` (REQ055) zapisuje decyzje `--resolver model` albo `oracle` do pliku TSV, po jednym wierszu na decyzję w junctionie (co najmniej 2 kandydaci po filtrze pokrycia). Junction z in-degree ≥ 2 może mieć kilka wierszy, po jednym na każde dotarcie. Log nie zmienia wyborów ani `contigs.fasta`.
+
+- Wymagania: `--resolver model` albo `oracle`; w `assemble` także `--reference`, z której jest etykieta (w `pipeline` jest nią genom symulacji). Inaczej asembler kończy się błędem przed wczytaniem odczytów.
+- Kolumny:
+  - `resolver`, `node_seq` ((k-1)-mer rozgałęzienia), `contig_len` (długość kontigu do rozgałęzienia), `ctx_len` i `ctx_seq` (okno kontekstu, najwyżej `context_len` = 100 nt);
+  - `n_cand`, `cands` (zasady kandydatów w kolejności A, C, G, T), `scores` (oceny modelu w kolejności `cands`) i `margin` (najwyższa minus druga ocena); dla `oracle` `NA`;
+  - `chosen`: zasada wybranej gałęzi albo `-` przy cięciu, także przez `--min-margin`;
+  - `label`: etykieta `find_ground_truth` dla tego samego okna i kandydatów, w zapisie kolumny `ground_truth` z CSV (`A`, `C`, `G`, `T`, `ambiguous`, `NA`).
+- Log po przejściu: `Decision log: N rows -> <plik> (label Known a, chosen = label b; Ambiguous c; NotFound d)`; dla `oracle` także linia `Oracle:` z licznikami `OracleStats` (decyzje, różne junctiony, Known, Ambiguous, NotFound, wywołania z mniej niż 2 kandydatami).
+- Koszt: dla `model` każda decyzja to dodatkowe `find_ground_truth`, czyli liniowy skan referencji ([Etykietowanie z referencji](#etykietowanie-z-referencji)); `oracle` zapisuje etykietę, którą i tak wyznacza.
+
 ### N50
 
 - `ContigStats::compute` w `src/core/contig.rs`.
@@ -242,13 +257,15 @@ Pozostałe ograniczenia:
   - okna modelu zgodne z plikiem;
   - oceny tract zgodne z PyTorch w tolerancji z pliku i ten sam wybór gałęzi (REQ052);
   - margines i cięcie poniżej `--min-margin` (REQ054).
-- `src/pipeline/resolver.rs`: `cut` nigdy nie łączy; `maxcov` wybiera wyższe pokrycie, tnie przy remisie i poniżej progu pokrycia; `oracle` łączy powtórzenie z ogonem tej samej kopii (także gdy punkt zbiegu sortuje się przed źródłem, REQ049) i tnie dla kontekstu w samym powtórzeniu (REQ047).
+- `src/pipeline/resolver.rs`: `cut` nigdy nie łączy; `maxcov` wybiera wyższe pokrycie, tnie przy remisie i poniżej progu pokrycia; `oracle` łączy powtórzenie z ogonem tej samej kopii (także gdy punkt zbiegu sortuje się przed źródłem, REQ049) i tnie dla kontekstu w samym powtórzeniu (REQ047); liczniki `OracleStats` z logiem decyzji, log bez wpływu na kontigi (REQ055).
+- `src/pipeline/decision_log.rs`: wiersze TSV z etykietą, oceną, marginesem i wyborem; błąd dla nieistniejącego katalogu (REQ055).
 - `src/core/graph/debruijn.rs`: determinizm przejścia (REQ019), gałąź za junctionem jako jeden kontig (REQ046), punkty zbiegu po źródłach (REQ049), brak przejścia przez zasadę spoza ACGT do innej kopii powtórzenia (REQ050), każda krawędź w dokładnie jednym kontigu i powtarzalność dla każdego resolvera, z `--features ml` także `model` (REQ047, REQ052).
 - `src/pipeline/junction_features.rs`: sekwencja gałęzi (długość, martwy koniec, następny junction), filtr pokrycia w kolejności zasad, `total_reads` i `cov_ratio_max`, `repeat_len` do punktu zbiegu, źródła i limitu (REQ024, REQ025).
 - `tests/cli_pipeline.rs`:
   - `pipeline`: kontigi, schemat CSV, k = 31, `--kmer-length`, `--k` i `-k` z tym samym wynikiem, błąd bez rozgałęzień, identyczny wynik dwóch uruchomień (REQ001, REQ002, REQ019, REQ027);
   - `maxcov` i `oracle` (z `--features ml` także `model`) powtarzalne; błędy `--gen-train-data` z resolverem innym niż `cut` i `oracle` bez `--reference`; `-r` to `--reference` we wszystkich podkomendach (REQ047, REQ048);
   - `--resolver model` bez feature `ml`, z brakującym plikiem modelu i liczniki w logu (REQ053);
-  - `--min-margin` 0 bez cięć, bardzo duży próg daje wynik `cut`, próg ujemny odrzucany (REQ054).
+  - `--min-margin` 0 bez cięć, bardzo duży próg daje wynik `cut`, próg ujemny odrzucany (REQ054);
+  - `--decision-log`: ten sam `contigs.fasta` z logiem i bez, wiersz na decyzję, błąd z `cut`, `maxcov` i bez `--reference` (REQ055).
 
 Testy jednostkowe są w modułach `#[cfg(test)]`. Uruchomienie: `cargo test` (wszystkie) lub `cargo test --test cli_pipeline` (tylko end-to-end).

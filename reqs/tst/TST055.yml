@@ -1,0 +1,24 @@
+active: true
+derived: false
+header: |
+  Log decyzji resolverów
+level: 1.19
+links:
+- REQ055: Wppzw_B_buaZuIeLYs1XSHiQIWHzdB-XnMmwgtD41gE=
+normative: true
+ref: ''
+references:
+- path: src/pipeline/decision_log.rs
+  type: file
+- path: src/pipeline/resolver.rs
+  type: file
+- path: tests/cli_pipeline.rs
+  type: file
+reviewed: pqvCPV61uOaIaOlvaQlHMENF1dWMl1Ve0rcsEH1ZKdg=
+text: |
+  Testy Rust:
+
+  - wiersze TSV (nagłówek; Known z ocenami, marginesem i wyborem; Ambiguous z NA i cięciem; NotFound; linia Decision log:) i błąd dla nieistniejącego katalogu: src/pipeline/decision_log.rs::tests::rows_hold_label_choice_and_margin, ::create_fails_for_a_missing_directory
+  - liczniki wyroczni z logiem (po jednej decyzji Known, Ambiguous i NotFound w jednym junctionie i jedno wywołanie z mniej niż 2 kandydatami) i log bez wpływu na kontigi (te same kontigi z logiem i bez; bez logu stats() i summary() to None; liczba wierszy = decided; chosen = label dla Known, - dla pozostałych; linie Oracle: i Decision log:): src/pipeline/resolver.rs::tests::oracle_counts_its_labels_with_a_decision_log, ::oracle_decision_log_keeps_the_contigs
+  - CLI, oracle w obu buildach i model z --features ml (contigs.fasta identyczny bajt po bajcie z --decision-log i bez; bez opcji stdout nie zawiera "Decision log" ani "Oracle:"; nagłówek TSV; liczba wierszy równa liczbie w liniach Decision log: i Oracle:/Model:): tests/cli_pipeline.rs::decision_log_keeps_the_contigs_and_writes_one_row_per_decision
+  - CLI, oba buildy (pipeline --resolver cut i maxcov z --decision-log oraz assemble --resolver model z --decision-log bez --reference: kod != 0, stderr zawiera "--decision-log", bez "panicked", plik logu i katalog wyników nie powstają): tests/cli_pipeline.rs::decision_log_needs_a_deciding_resolver_and_a_reference

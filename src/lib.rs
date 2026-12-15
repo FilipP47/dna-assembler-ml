@@ -11,7 +11,8 @@
 //!   de Bruijn graph and its traversal ([`DeBruijnGraph`]), contigs and N50.
 //! - [`pipeline`]: read simulator, assembler, branch resolvers at nodes with
 //!   out-degree >= 2 ([`CutResolver`], [`MaxCoverageResolver`],
-//!   [`OracleResolver`]), junction analysis and the training data generator.
+//!   [`OracleResolver`]), their decision log ([`DecisionLog`]), junction
+//!   analysis and the training data generator.
 //! - [`infra`]: simulator and assembler configuration, FASTA input and output.
 //!
 //! # Feature `ml`
@@ -56,8 +57,11 @@ pub use infra::io::{reader_for_path, FastaReader, FastaWriter, ReadParser, ReadW
 pub use pipeline::analysis::traits::JunctionAnalyzer;
 pub use pipeline::analysis::{AnalysisOptions, MlDataCollector};
 pub use pipeline::assembler::SimpleAssembler;
+pub use pipeline::decision_log::DecisionLog;
 #[cfg(feature = "ml")]
 pub use pipeline::model_resolver::{ModelResolver, ModelScorer, ModelStats};
-pub use pipeline::resolver::{BranchResolver, CutResolver, MaxCoverageResolver, OracleResolver};
+pub use pipeline::resolver::{
+    BranchResolver, CutResolver, MaxCoverageResolver, OracleResolver, OracleStats,
+};
 pub use pipeline::simulator::{RandomReadSimulator, ReadSimulator};
 pub use pipeline::training_data::{GeneratorStats, TrainingDataConfig, TrainingDataGenerator};

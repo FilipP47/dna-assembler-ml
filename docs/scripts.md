@@ -23,7 +23,7 @@ Każde `*_array.sh` to opakowanie SLURM dla `tasks/<zadanie>.sh`; `run_local.sh`
 | Skrypt | Co robi | Wejście | Wyjście | Kiedy użyć |
 |---|---|---|---|---|
 | `config.sh` | Wspólne zmienne: `HPC_USER`, `HPC_HOST`, `ROOT`, `DEVICE`, `CORES`, `SEEDS`, `MASH_BIN`, katalogi; wczytuje opcjonalny `config.local.sh` (szablon `config.example.sh`) | zmienne środowiska | zmienne eksportowane | Źródłowany przez pozostałe skrypty |
-| `build.sh` | `cargo build --release` | kod Rust | `target/release/dna-assembler` | Przed generacją CSV |
+| `build.sh` | `cargo build --release --locked` | kod Rust | `target/release/dna-assembler` | Przed generacją CSV |
 | `groupA_full_gen_array.sh`, `groupB_full_gen_array.sh` (`tasks/gen_group_{a,b}.sh`) | CSV dla jednego genomu puli | `full_pool_100.txt`, FASTA | `data/training/<akcesja>_training.csv` | Generacja danych A/B |
 | `train_full_array.sh` (`tasks/train_full.sh`) | Trening 4 wariantów (A/B x farthest/random) | `group_*/*_train/` | `results/checkpoints/` | Główny wynik transferu |
 | `evaluate_zero_shot.sh` (`tasks/eval_zero_shot.sh`) | Zero-shot 4 wariantów | checkpointy, `group_*/*_test/` | `results/eval_<wariant>/*.json` | Po treningu |

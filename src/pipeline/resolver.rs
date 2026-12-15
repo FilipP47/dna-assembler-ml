@@ -14,8 +14,11 @@
 //! the training data (`min_branch_coverage`); with fewer than two such
 //! branches every resolver cuts.
 
+use std::collections::HashSet;
+
 use anyhow::Result;
 
+use super::decision_log::{Decision, DecisionLog};
 use super::junction_features::{covered_branches, Branch};
 use super::training_data::{find_ground_truth, GroundTruth, TrainingDataConfig};
 use crate::core::graph::DeBruijnGraph;
@@ -44,10 +47,19 @@ pub trait BranchResolver {
         context: &str,
     ) -> Result<Option<usize>>;
 
-    /// One-line summary for the log after the traversal (counters); `None`
-    /// when the resolver has nothing to report.
+    /// Summary for the log after the traversal (counters); `None` when the
+    /// resolver has nothing to report.
     fn summary(&self) -> Option<String> {
         None
+    }
+
+    /// Called once after the traversal, before `summary`; flushes the
+    /// decision log of resolvers that keep one.
+    ///
+    /// # Errors
+    /// The decision log cannot be written.
+    fn finish(&mut self) -> Result<()> {
+        Ok(())
     }
 }
 
@@ -115,6 +127,49 @@ impl BranchResolver for MaxCoverageResolver {
     }
 }
 
+/// Counters of `OracleResolver` with a decision log.
+///
+/// A junction reached by several incoming paths is decided once per arrival,
+/// as in `ModelStats`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct OracleStats {
+    /// Decisions at junctions with at least two candidates.
+    pub decided: usize,
+    /// Distinct junctions among `decided`.
+    pub junctions: usize,
+    /// Decisions labeled `Known` (followed).
+    pub known: usize,
+    /// Decisions labeled `Ambiguous` (cut).
+    pub ambiguous: usize,
+    /// Decisions labeled `NotFound` (cut).
+    pub not_found: usize,
+    /// Calls with fewer than two candidates after the coverage filter (cut).
+    pub too_few_candidates: usize,
+}
+
+/// Decision log of `OracleResolver` with its counters.
+struct OracleLog {
+    log: DecisionLog,
+    stats: OracleStats,
+    seen: HashSet<NodeId>,
+}
+
+impl OracleLog {
+    fn record(&mut self, decision: &Decision, label: &GroundTruth) -> Result<()> {
+        let s = &mut self.stats;
+        s.decided += 1;
+        if self.seen.insert(decision.node_id.clone()) {
+            s.junctions += 1;
+        }
+        match label {
+            GroundTruth::Known { .. } => s.known += 1,
+            GroundTruth::Ambiguous => s.ambiguous += 1,
+            GroundTruth::NotFound => s.not_found += 1,
+        }
+        self.log.record(decision, label)
+    }
+}
+
 /// Follows the branch that the reference genome labels as correct, using the
 /// same labeling as the training data (`find_ground_truth` on the last
 /// `context_len` bases of the contig). Cuts when the label is `Ambiguous` or
@@ -125,6 +180,7 @@ pub struct OracleResolver {
     reference: String,
     min_branch_coverage: u32,
     context_len: usize,
+    log: Option<OracleLog>,
 }
 
 impl OracleResolver {
@@ -135,7 +191,23 @@ impl OracleResolver {
             reference,
             min_branch_coverage: cfg.min_branch_coverage,
             context_len: cfg.context_len,
+            log: None,
         }
+    }
+
+    /// Write every decision to `log` and count them (`stats`, REQ055).
+    pub fn with_decision_log(mut self, log: DecisionLog) -> Self {
+        self.log = Some(OracleLog {
+            log,
+            stats: OracleStats::default(),
+            seen: HashSet::new(),
+        });
+        self
+    }
+
+    /// Counters collected so far; `None` without a decision log.
+    pub fn stats(&self) -> Option<OracleStats> {
+        self.log.as_ref().map(|l| l.stats)
     }
 }
 
@@ -151,6 +223,9 @@ impl BranchResolver for OracleResolver {
         context: &str,
     ) -> Result<Option<usize>> {
         let Some(branches) = candidate_branches(graph, node_id, self.min_branch_coverage) else {
+            if let Some(l) = &mut self.log {
+                l.stats.too_few_candidates += 1;
+            }
             return Ok(None);
         };
         let ctx = &context[context.len().saturating_sub(self.context_len)..];
@@ -158,12 +233,47 @@ impl BranchResolver for OracleResolver {
             .iter()
             .map(|b| INDEX_TO_BASE[b.base_idx] as u8)
             .collect();
-        Ok(match find_ground_truth(ctx, &self.reference, &available) {
+        let label = find_ground_truth(ctx, &self.reference, &available);
+        let chosen = match label {
             GroundTruth::Known { base_char, .. } => {
                 INDEX_TO_BASE.iter().position(|&c| c == base_char)
             }
             GroundTruth::Ambiguous | GroundTruth::NotFound => None,
-        })
+        };
+        if let Some(l) = &mut self.log {
+            let decision = Decision {
+                resolver: "oracle",
+                node_id,
+                contig_len: context.len(),
+                context: ctx,
+                candidates: &available,
+                scores: &[],
+                margin: None,
+                chosen: chosen.map(|i| INDEX_TO_BASE[i] as u8),
+            };
+            l.record(&decision, &label)?;
+        }
+        Ok(chosen)
+    }
+
+    fn summary(&self) -> Option<String> {
+        let l = self.log.as_ref()?;
+        let s = l.stats;
+        Some(format!(
+            "Oracle: {} decisions at {} junctions (Known {}, Ambiguous {}, NotFound {}), \
+             cut with < 2 candidates {}\n{}",
+            s.decided,
+            s.junctions,
+            s.known,
+            s.ambiguous,
+            s.not_found,
+            s.too_few_candidates,
+            l.log.summary()
+        ))
+    }
+
+    fn finish(&mut self) -> Result<()> {
+        self.log.as_mut().map_or(Ok(()), |l| l.log.finish())
     }
 }
 
@@ -360,5 +470,86 @@ mod tests {
         assert_eq!(graph.nodes[&split].out_degree, 2);
 
         assert_eq!(oracle.choose(&graph, &split, repeat).unwrap(), None);
+    }
+
+    #[test]
+    fn oracle_counts_its_labels_with_a_decision_log() {
+        let (genome, _) = two_copy_genome("AAAAA", 'T');
+        let graph = tiled_graph(&genome);
+        let dir = tempfile::tempdir().unwrap();
+        let log = DecisionLog::create(&dir.path().join("oracle.tsv"), genome.clone()).unwrap();
+        let mut oracle = OracleResolver::new(genome.clone(), &TrainingDataConfig::default())
+            .with_decision_log(log);
+        let ctx1 = &genome[100..230];
+        let repeat = &genome[200..230];
+        let split = node_of(repeat);
+        // The split node's (k-1)-mer alone, with an upstream base found nowhere in the genome.
+        let unknown = format!("{}{}", "G".repeat(40), &repeat[repeat.len() - (K - 1)..]);
+        assert!(!genome.contains(unknown.as_str()));
+        // Inside copy 1's unique tail: out-degree 1, fewer than two candidates.
+        let plain = &genome[250..300];
+
+        assert_eq!(oracle.choose(&graph, &split, ctx1).unwrap(), Some(0));
+        assert_eq!(oracle.choose(&graph, &split, repeat).unwrap(), None);
+        assert_eq!(oracle.choose(&graph, &split, &unknown).unwrap(), None);
+        assert_eq!(oracle.choose(&graph, &node_of(plain), plain).unwrap(), None);
+
+        assert_eq!(
+            oracle.stats(),
+            Some(OracleStats {
+                decided: 3,
+                junctions: 1,
+                known: 1,
+                ambiguous: 1,
+                not_found: 1,
+                too_few_candidates: 1,
+            })
+        );
+    }
+
+    #[test]
+    fn oracle_decision_log_keeps_the_contigs() {
+        let (genome, _) = two_copy_genome("AAAAA", 'T');
+        let graph = tiled_graph(&genome);
+        let cfg = TrainingDataConfig::default();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("oracle.tsv");
+        let log = DecisionLog::create(&path, genome.clone()).unwrap();
+        let mut plain = OracleResolver::new(genome.clone(), &cfg);
+        let mut logged = OracleResolver::new(genome.clone(), &cfg).with_decision_log(log);
+
+        assert_eq!(contigs(&graph, &mut plain), contigs(&graph, &mut logged));
+        logged.finish().unwrap();
+        assert_eq!((plain.stats(), plain.summary()), (None, None));
+        let s = logged.stats().unwrap();
+        assert!(s.known > 0, "{s:?}");
+
+        let text = std::fs::read_to_string(&path).unwrap();
+        let rows: Vec<Vec<&str>> = text
+            .lines()
+            .skip(1)
+            .map(|l| l.split('\t').collect())
+            .collect();
+        assert_eq!(rows.len(), s.decided);
+        for r in &rows {
+            assert_eq!(r[0], "oracle");
+            let expected = if r[9].len() == 1 { r[9] } else { "-" };
+            assert_eq!(r[8], expected, "{r:?}");
+        }
+        let summary = logged.summary().unwrap();
+        assert!(
+            summary.starts_with(&format!(
+                "Oracle: {} decisions at {} junctions (Known {}, Ambiguous {}, NotFound {}), \
+                 cut with < 2 candidates {}\nDecision log: {} rows",
+                s.decided,
+                s.junctions,
+                s.known,
+                s.ambiguous,
+                s.not_found,
+                s.too_few_candidates,
+                s.decided
+            )),
+            "{summary}"
+        );
     }
 }

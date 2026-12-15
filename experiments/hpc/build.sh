@@ -20,4 +20,4 @@ fi
 source "$HPC_DIR/config.sh"
 
 cd "$ROOT"
-cargo build --release
+cargo build --release --locked

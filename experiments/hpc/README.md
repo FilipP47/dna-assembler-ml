@@ -130,7 +130,7 @@ Commit `b3e2d48` (2026-09-07, po treningach grup A i B) przeniósł `ml/` na pro
 
 Numpy zależy od wersji Pythona, a nie od grupy: 2.4.6 dla Pythona < 3.12, 2.5.3 dla 3.12 i nowszych. Na macOS grupa `cpu` instaluje torch 2.14.0. Treningi od `b3e2d48` są odtwarzalne co do wersji pakietów; treningi grup A i B nie są, a torch między wersjami zmienia czasem domyślne zachowanie niektórych operacji.
 
-Po stronie Rusta `Cargo.lock` jest w repo, a `Dockerfile` kopiuje go i buduje z `cargo build --release --locked`, więc wersje crate'ów są przypięte.
+Po stronie Rusta `Cargo.lock` jest w repo, a `Dockerfile` i `build.sh` budują z `cargo build --release --locked`, więc wersje crate'ów są przypięte.
 
 ## Test dymny
 

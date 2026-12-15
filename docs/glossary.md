@@ -29,6 +29,7 @@ Pojęcia używane w kodzie, REQ i raportach, z odsyłaczem do źródła. Identyf
 |---|---|---|
 | resolver | Strategia wyboru w rozgałęzieniu: zwraca gałąź, która przedłuża kontig, albo cięcie. Tryby `--resolver`: `cut` (zawsze tnie, domyślny), `maxcov` (gałąź o najwyższym pokryciu; przy remisie tnie), `oracle` (gałąź z etykiety z referencji; odniesienie dla poprawności połączeń, nie górna granica N50 ani NGA50), `model` (gałąź z najwyższą oceną modelu mv1). | REQ047, REQ052, `src/pipeline/resolver.rs`, `src/pipeline/model_resolver.rs` |
 | margines, `--min-margin` | Margines to różnica między najwyższą a drugą oceną modelu wśród kandydatów w junctionie. Przy marginesie mniejszym od `--min-margin` resolver `model` tnie; domyślna wartość 0 nie tnie nigdy. | REQ054 |
+| log decyzji, `--decision-log` | Plik TSV z wierszem na każdą decyzję `--resolver model` albo `oracle`: kandydaci, oceny i margines modelu, wybór i etykieta z referencji dla tego samego kontekstu. | REQ055, `src/pipeline/decision_log.rs` |
 | ONNX | Format pliku z grafem obliczeń i wagami modelu. `main.py export` zapisuje mv1 jako ONNX z wejściami `context` i `branch` i wyjściem `score`. | REQ051, `ml/training/export.py` |
 | tract | Biblioteka Rust `tract-onnx` do inferencji modeli ONNX; opcjonalna zależność włączana feature `ml`. | REQ053, `Cargo.toml` |
 | QUAST | Zewnętrzny program do oceny kontigów względem referencji; liczy NGA50, misasemblacje i GF. Uruchamia go `experiments/eval_contigs.py`. | [scripts.md](scripts.md) |

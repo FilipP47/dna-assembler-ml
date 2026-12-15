@@ -23,7 +23,8 @@
 //! other resolvers. With a minimum margin (`with_min_margin`) it also cuts
 //! when the best score leads the second best by less than that margin; a
 //! tie has margin 0, so it is followed at a margin of 0 and cut at any
-//! positive margin (REQ054).
+//! positive margin (REQ054). With `with_decision_log` every decision is also
+//! written with the reference label of its context window (REQ055).
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -32,11 +33,12 @@ use std::time::{Duration, Instant};
 use anyhow::{bail, ensure, Context, Result};
 use tract_onnx::prelude::*;
 
+use super::decision_log::{Decision, DecisionLog};
 use super::junction_features::{covered_branches, Branch};
 use super::resolver::BranchResolver;
 use super::training_data::TrainingDataConfig;
 use crate::core::graph::DeBruijnGraph;
-use crate::core::kmer::NodeId;
+use crate::core::kmer::{NodeId, INDEX_TO_BASE};
 
 /// Runnable ONNX graph of the exported scorer.
 type Plan = Arc<TypedRunnableModel>;
@@ -249,6 +251,7 @@ pub struct ModelResolver {
     stats: ModelStats,
     seen: HashSet<NodeId>,
     margins: Vec<f32>,
+    log: Option<DecisionLog>,
 }
 
 impl ModelResolver {
@@ -275,6 +278,7 @@ impl ModelResolver {
             stats: ModelStats::default(),
             seen: HashSet::new(),
             margins: Vec::new(),
+            log: None,
         })
     }
 
@@ -282,6 +286,13 @@ impl ModelResolver {
     /// `min_margin` (raw scores); 0, the default, never cuts.
     pub fn with_min_margin(mut self, min_margin: f32) -> Self {
         self.min_margin = min_margin;
+        self
+    }
+
+    /// Write every decision to `log` with the reference label of its context
+    /// window (REQ055).
+    pub fn with_decision_log(mut self, log: DecisionLog) -> Self {
+        self.log = Some(log);
         self
     }
 
@@ -324,7 +335,26 @@ impl BranchResolver for ModelResolver {
         self.stats.inference_time += start.elapsed();
         let best = argmax(&scores).map(|i| branches[i].base_idx);
         let chosen = pick(&scores, self.min_margin).map(|i| branches[i].base_idx);
-        self.margins.extend(margin(&scores));
+        let m = margin(&scores);
+        self.margins.extend(m);
+        if let Some(log) = &mut self.log {
+            let candidates: Vec<u8> = branches
+                .iter()
+                .map(|b| INDEX_TO_BASE[b.base_idx] as u8)
+                .collect();
+            let label = log.label(ctx, &candidates);
+            let decision = Decision {
+                resolver: "model",
+                node_id,
+                contig_len: context.len(),
+                context: ctx,
+                candidates: &candidates,
+                scores: &scores,
+                margin: m,
+                chosen: chosen.map(|i| INDEX_TO_BASE[i] as u8),
+            };
+            log.record(&decision, &label)?;
+        }
 
         self.stats.decided += 1;
         if chosen.is_none() {
@@ -355,7 +385,7 @@ impl BranchResolver for ModelResolver {
             .iter()
             .map(|&p| format!("{:.4}", quantile(&sorted, p)))
             .collect();
-        Some(format!(
+        let line = format!(
             "Model: {} decisions at {} junctions (mean candidates {:.2}), \
              cut with < 2 candidates {}, differs from maxcov {} (maxcov ties {}), \
              inference {:.2} s, min margin {}: cut {} (margin p10/p25/p50/p75/p90 {})",
@@ -369,7 +399,15 @@ impl BranchResolver for ModelResolver {
             self.min_margin,
             s.below_min_margin,
             q.join("/")
-        ))
+        );
+        Some(match &self.log {
+            Some(log) => format!("{line}\n{}", log.summary()),
+            None => line,
+        })
+    }
+
+    fn finish(&mut self) -> Result<()> {
+        self.log.as_mut().map_or(Ok(()), DecisionLog::finish)
     }
 }
 

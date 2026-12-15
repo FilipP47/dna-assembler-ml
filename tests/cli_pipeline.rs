@@ -10,6 +10,8 @@
 //! - REQ047: `--resolver maxcov|oracle` runs and is repeatable.
 //! - REQ048: `--gen-train-data` needs `--resolver cut`; `oracle` needs a reference
 //!   (`-r`/`--reference`; `-r` means `--reference` in every command).
+//! - REQ055: `--decision-log` writes one TSV row per decision of `model` or
+//!   `oracle` and leaves contigs.fasta unchanged.
 
 use assert_cmd::cargo::cargo_bin_cmd;
 use rand::{rngs::StdRng, Rng, SeedableRng};
@@ -643,4 +645,132 @@ fn negative_min_margin_is_rejected() {
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(stderr.contains("--min-margin"), "stderr: {stderr}");
     assert!(!stderr.contains("panicked"), "stderr: {stderr}");
+}
+
+/// Run `pipeline --resolver <resolver>` with extra arguments; returns
+/// (stdout, contigs.fasta bytes).
+fn pipeline_run(dir: &Path, name: &str, resolver: &str, extra: &[&str]) -> (String, Vec<u8>) {
+    let fasta = dir.join("synthetic.fna");
+    write_fasta(&fasta, &genome_with_repeats());
+    let out = dir.join(name);
+    let output = cargo_bin_cmd!("dna-assembler")
+        .arg("pipeline")
+        .arg("--reference")
+        .arg(&fasta)
+        .args([
+            "--kmer-length",
+            "21",
+            "--coverage",
+            "30",
+            "--resolver",
+            resolver,
+        ])
+        .args(model_args(resolver))
+        .args(extra)
+        .arg("--results-dir")
+        .arg(&out)
+        .assert()
+        .success()
+        .get_output()
+        .clone();
+    (
+        String::from_utf8_lossy(&output.stdout).into_owned(),
+        fs::read(out.join("contigs.fasta")).unwrap(),
+    )
+}
+
+#[test]
+fn decision_log_keeps_the_contigs_and_writes_one_row_per_decision() {
+    #[allow(unused_mut)]
+    let mut resolvers = vec!["oracle"];
+    #[cfg(feature = "ml")]
+    resolvers.push("model");
+    for resolver in resolvers {
+        let dir = tempfile::tempdir().unwrap();
+        let tsv = dir.path().join("decisions.tsv");
+        let (log_plain, plain) = pipeline_run(dir.path(), "plain", resolver, &[]);
+        let (log_tsv, logged) = pipeline_run(
+            dir.path(),
+            "logged",
+            resolver,
+            &["--decision-log", tsv.to_str().unwrap()],
+        );
+
+        assert_eq!(plain, logged, "{resolver}: contigs differ with the log");
+        assert!(!log_plain.contains("Decision log"), "{log_plain}");
+        assert!(!log_plain.contains("Oracle:"), "{log_plain}");
+
+        let text = fs::read_to_string(&tsv).unwrap();
+        let mut lines = text.lines();
+        assert_eq!(
+            lines.next().unwrap(),
+            "resolver\tnode_seq\tcontig_len\tctx_len\tn_cand\tcands\tscores\tmargin\tchosen\tlabel\tctx_seq"
+        );
+        let rows: Vec<&str> = lines.collect();
+        assert!(!rows.is_empty(), "{resolver}: no decisions");
+        assert!(rows.iter().all(|r| r.starts_with(resolver)));
+        assert!(
+            log_tsv.contains(&format!("Decision log: {} rows -> ", rows.len())),
+            "{log_tsv}"
+        );
+        let prefix = if resolver == "oracle" {
+            "Oracle: "
+        } else {
+            "Model: "
+        };
+        assert!(
+            log_tsv.contains(&format!("{prefix}{} decisions at", rows.len())),
+            "{log_tsv}"
+        );
+    }
+}
+
+#[test]
+fn decision_log_needs_a_deciding_resolver_and_a_reference() {
+    let dir = tempfile::tempdir().unwrap();
+    let fasta = dir.path().join("synthetic.fna");
+    write_fasta(&fasta, &genome_with_repeats());
+    let tsv = dir.path().join("decisions.tsv");
+    let results = dir.path().join("results");
+    let check = |stderr: &[u8], needle: &str| {
+        let stderr = String::from_utf8_lossy(stderr);
+        assert!(stderr.contains("--decision-log"), "stderr: {stderr}");
+        assert!(stderr.contains(needle), "stderr: {stderr}");
+        assert!(!stderr.contains("panicked"), "stderr: {stderr}");
+        assert!(!tsv.exists(), "decision log written despite the error");
+        assert!(!results.exists(), "results written despite the error");
+    };
+
+    for resolver in ["cut", "maxcov"] {
+        let out = cargo_bin_cmd!("dna-assembler")
+            .arg("pipeline")
+            .arg("--reference")
+            .arg(&fasta)
+            .args(["--kmer-length", "21", "--resolver", resolver])
+            .arg("--decision-log")
+            .arg(&tsv)
+            .arg("--results-dir")
+            .arg(&results)
+            .assert()
+            .failure()
+            .get_output()
+            .clone();
+        check(&out.stderr, "--resolver model");
+    }
+
+    // assemble without --reference has no labels to write.
+    let out = cargo_bin_cmd!("dna-assembler")
+        .arg("assemble")
+        .arg("--input")
+        .arg(&fasta)
+        .args(["--kmer-length", "21", "--resolver", "model"])
+        .arg("--decision-log")
+        .arg(&tsv)
+        .arg("--results-dir")
+        .arg(&results)
+        .assert()
+        .failure()
+        .get_output()
+        .clone();
+    check(&out.stderr, "--reference");
 }
