@@ -1,0 +1,23 @@
+active: true
+derived: false
+header: |
+  Rekordy wielorekordowego FASTA rozdzielone N
+level: '1.10'
+links:
+- REQ029: GbqH-zkmF8X1Z1cGyu1OHJp4wtQ2TBB5Y68onVeWmqA=
+normative: true
+ref: ''
+references:
+- path: src/infra/io/fasta.rs
+  type: file
+- path: src/pipeline/resolver.rs
+  type: file
+- path: tests/cli_pipeline.rs
+  type: file
+reviewed: h2xn3olfZlZdbre21Ur914FRCv4bhGUtzBJ0OkR4-gw=
+text: |
+  Testy Rust:
+
+  - łączenie (plik z trzema rekordami, jeden wieloliniowy: ACGTAC, GGG, TT daje ACGTACNGGGNTT; jeden rekord bez N; brak rekordów: pusta sekwencja): src/infra/io/fasta.rs::tests::records_are_joined_with_a_single_n
+  - granica rekordów (rekord 1 z powtórzeniem 30 bp dwa razy w środku, za kopiami A i C, i na końcu; rekord 2 zaczyna się od A): każdy kontig `cut` leży w jednym rekordzie; koniec rekordu 1 jest junctionem z flagą unknown_successor; kontekst 100 nt z końca rekordu 1 ma etykietę NotFound i wyrocznia tnie, a na sekwencji bez separatora ten sam kontekst dostaje Known A i wyrocznia wybiera A; odczyt kończący się dokładnie na N daje 59 - k + 1 krawędzi i flagę unknown_successor na węźle przed N: src/pipeline/resolver.rs::tests::record_boundary_is_crossed_by_no_kmer_label_or_oracle
+  - CLI (pipeline na FASTA z rekordami 2000 i 1500 bp, pokrycie 30: stdout zawiera "Reference length: 3501 bp" i "Simulated 701 reads", każdy kontig leży w jednym rekordzie): tests/cli_pipeline.rs::multi_record_reference_is_joined_with_n

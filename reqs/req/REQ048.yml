@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: src/main.rs
   type: file
-reviewed: mwriw-AtuGRIa53bXRisvG5J-d5MrgGAu626vFOlhVY=
+reviewed: MSjBLoi7WyJ4ksE84vK-8Tp8QgMEkGZh3fvk1qL3Ymk=
 text: |
-  pipeline --gen-train-data z --resolver innym niż cut kończy się przed symulacją błędem po polsku, że konteksty przy łączeniu byłyby dłuższe niż w danych treningowych, i nie zapisuje CSV. --resolver oracle bez genomu referencyjnego (assemble bez -r/--reference) kończy się błędem z podpowiedzią, żeby podać --reference; -r oznacza --reference w simulate, pipeline i assemble; żaden z tych przypadków nie kończy się panic.
+  pipeline --gen-train-data działa z --resolver cut i oracle. Z oracle kontig jest przedłużany w junctionie z etykietą Known gałęzią z etykiety i cięty przy Ambiguous i NotFound; wiersz CSV jest nadal zapisywany przy każdym dotarciu do junctionu, przed decyzją resolvera, a etykieta wiersza jest tą samą etykietą, której używa wyrocznia. Kontigi z --gen-train-data i bez są identyczne. pipeline --gen-train-data z --resolver maxcov albo model kończy się przed symulacją błędem po polsku, że konteksty w CSV zależałyby od błędów heurystyki albo modelu, i nie zapisuje CSV. --resolver oracle bez genomu referencyjnego (assemble bez -r/--reference) kończy się błędem z podpowiedzią, żeby podać --reference; -r oznacza --reference w simulate, pipeline i assemble; żaden z tych przypadków nie kończy się panic.

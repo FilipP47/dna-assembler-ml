@@ -50,6 +50,7 @@ Co trafia do CSV i do treningu:
 - `context_seq` pochodzi z kontigu zbudowanego przy przejściu grafu: to sekwencja z `extract_contig` (`src/core/graph/debruijn.rs`), od węzła startowego kontigu do junctionu.
 - Kontekst pochodzi z grafu, nie z referencji, więc nie ma wycieku etykiety do wejścia.
 - Generator obcina ją do ostatnich `context_len` = 100 nt (`record_junction` w `generator.rs`); krótsza zostaje cała.
+- Z `--resolver cut` kontig kończy się w każdym rozgałęzieniu; z `oracle` dopiero przy etykiecie `Ambiguous` albo `NotFound`, więc konteksty są dłuższe (REQ048).
 - Kontekst nie sięga więc przed start kontigu. Najkrótszy możliwy to k nt ((k-1)-mer startowy i jedna krawędź), dla k=21 to 21 nt.
 - Długość kontekstu jest zmienna. Krótszy kontekst ma trzy przyczyny:
   - zamierzona: kontig zaczyna się po wcześniejszym rozgałęzieniu, bo graf nie wie, którędy się tam doszło;
@@ -158,6 +159,6 @@ Oceniane junctiony to suma `n_junctions` z `experiments/hpc/results/eval_group_*
 - Przy domyślnym kodowaniu i krótkim kontekście junction nie leży na stałej pozycji tensora, a przy `--context_len 150` (eksperymenty A/B) co najmniej 50 pozycji to dopełnienie zerami ([model-mv1.md](model-mv1.md), Kodowanie wejścia; [reports/transfer-a-b.md](reports/transfer-a-b.md), 7.2).
 - Ten sam węzeł w wielu wierszach, często z różnymi etykietami (REQ022).
 - Obecne CSV powstały przy niedeterministycznym przejściu grafu; przejście jest już deterministyczne (REQ019). Ponowne wygenerowanie obecnym kodem daje inne pliki i inną liczbę oznaczonych wierszy (H. pylori: 319 przed REQ049, 540 po nim; [assembler.md](assembler.md), Znane ograniczenia), więc CSV traktujemy jako ustalone artefakty.
-- Wielorekordowe FASTA są sklejane, na granicach powstają sztuczne junctiony (REQ029).
+- CSV w `data/training/` powstały, gdy rekordy wielorekordowych FASTA były sklejane bez separatora, więc mają sztuczne junctiony na granicach rekordów; asembler wstawia `N` między rekordy (REQ029).
 - Odczyty bez błędów i z jednej nici (REQ023).
 - Genomów FASTA grupy A nie da się pobrać na świeżym klonie po akcesjach z `full_pool_100.txt`: żaden skrypt nie pobiera ich z listy, a `groupA_download_and_mash.sh` losuje kandydatów z lokalnego `assembly_summary.txt`, którego nie ma w repo (md5 pliku z faktycznego przebiegu: [experiments/hpc/README.md](../experiments/hpc/README.md)). Grupę B pobiera `groupB_download_and_mash.sh` z `sampled_pool.tsv` w repo.

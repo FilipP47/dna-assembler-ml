@@ -19,7 +19,7 @@ Pojęcia używane w kodzie, REQ i raportach, z odsyłaczem do źródła. Identyf
 | gałąź | Krawędź wychodząca z junctionu, nazwana zasadą A/C/G/T; w CSV do 100 nt, do martwego końca lub następnego węzła z out-degree ≠ 1. | REQ025, `src/pipeline/junction_features.rs` |
 | kontekst (context_seq) | Ostatnie do 100 nt kontigu przed junctionem, włącznie z węzłem junctionu. | REQ025 |
 | repeat_len | Liczba kroków wstecz od junctionu do węzła z in-degree ≥ 2 lub źródła (limit 300), czyli długość wspólnego powtórzenia przed junctionem. Nie jest wejściem modelu. | `junction_features.rs` (`upstream_repeat_len`), REQ008 |
-| reverse complement (RC) | Sekwencja drugiej nici DNA: komplementarna i czytana od końca. Graf nie łączy k-meru z jego RC (REQ023); etykietowanie szuka kontekstu także jako RC. | REQ003, REQ023 |
+| reverse complement (RC) | Sekwencja drugiej nici DNA: komplementarna i czytana od końca. Graf nie łączy k-meru z jego RC, a etykietowanie nie szuka kontekstu jako RC (REQ003, REQ023). | REQ003, REQ023 |
 | N50 | Długość kontigu, przy której kontigi co najmniej tej długości dają połowę sumy długości; próg to `total_length / 2` z dzieleniem całkowitoliczbowym. | `src/core/contig.rs` |
 | NG50 | Jak N50, ale względem długości genomu referencyjnego. Kod liczy tylko N50; NG50 liczy QUAST. | [reports/single-organism.md](reports/single-organism.md) |
 
@@ -29,7 +29,8 @@ Pojęcia używane w kodzie, REQ i raportach, z odsyłaczem do źródła. Identyf
 |---|---|---|
 | resolver | Strategia wyboru w rozgałęzieniu: zwraca gałąź, która przedłuża kontig, albo cięcie. Tryby `--resolver`: `cut` (zawsze tnie, domyślny), `maxcov` (gałąź o najwyższym pokryciu; przy remisie tnie), `oracle` (gałąź z etykiety z referencji; odniesienie dla poprawności połączeń, nie górna granica N50 ani NGA50), `model` (gałąź z najwyższą oceną modelu mv1). | REQ047, REQ052, `src/pipeline/resolver.rs`, `src/pipeline/model_resolver.rs` |
 | margines, `--min-margin` | Margines to różnica między najwyższą a drugą oceną modelu wśród kandydatów w junctionie. Przy marginesie mniejszym od `--min-margin` resolver `model` tnie; domyślna wartość 0 nie tnie nigdy. | REQ054 |
-| log decyzji, `--decision-log` | Plik TSV z wierszem na każdą decyzję `--resolver model` albo `oracle`: kandydaci, oceny i margines modelu, wybór i etykieta z referencji dla tego samego kontekstu. | REQ055, `src/pipeline/decision_log.rs` |
+| log decyzji, `--decision-log` | Plik TSV z wierszem na każdą decyzję `--resolver model` albo `oracle`: kandydaci, oceny i margines modelu, wybór i etykieta z referencji dla tego samego kontekstu. Z `--cut-inside-repeat` także cięcia regułą (`chosen` = `repeat`). | REQ055, `src/pipeline/decision_log.rs` |
+| cięcie wewnątrz powtórzenia, `--cut-inside-repeat` | Cięcie w junctionie, gdy w oknie kontekstu żaden węzeł poza pierwszym nie jest punktem zbiegu, a okno nie zaczyna się w źródle; tylko z `--resolver model` albo `maxcov`. | REQ056, `src/pipeline/resolver.rs` |
 | ONNX | Format pliku z grafem obliczeń i wagami modelu. `main.py export` zapisuje mv1 jako ONNX z wejściami `context` i `branch` i wyjściem `score`. | REQ051, `ml/training/export.py` |
 | tract | Biblioteka Rust `tract-onnx` do inferencji modeli ONNX; opcjonalna zależność włączana feature `ml`. | REQ053, `Cargo.toml` |
 | QUAST | Zewnętrzny program do oceny kontigów względem referencji; liczy NGA50, misasemblacje i GF. Uruchamia go `experiments/eval_contigs.py`. | [scripts.md](scripts.md) |
@@ -41,7 +42,7 @@ Pojęcia używane w kodzie, REQ i raportach, z odsyłaczem do źródła. Identyf
 
 | Pojęcie | Znaczenie | Źródło |
 |---|---|---|
-| ground truth | Poprawna gałąź: zasada po kontekście w referencji, szukanym na nici prostej i jako reverse complement. | REQ003, `src/pipeline/training_data/ground_truth.rs` |
+| ground truth | Poprawna gałąź: zasada po kontekście w referencji, szukanym tylko na nici prostej. | REQ003, `src/pipeline/training_data/ground_truth.rs` |
 | Known | Wszystkie wystąpienia kontekstu wskazują tę samą gałąź; `ground_truth` = A/C/G/T. | REQ003 |
 | Ambiguous | Wystąpienia wskazują różne gałęzie; `ground_truth = ambiguous`, `gt_ambiguous = true`. | REQ003 |
 | NotFound | Kontekstu nie ma w referencji albo żadne wystąpienie nie prowadzi do dostępnej gałęzi; `ground_truth = NA`. | REQ003 |

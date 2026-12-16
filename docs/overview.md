@@ -15,7 +15,7 @@ W trybie `--resolver cut` kontig jest cięty w każdym rozgałęzieniu, a w tryb
 1. Symulator losuje odczyty z genomu referencyjnego (`src/pipeline/simulator/`).
 2. Z odczytów powstaje graf de Bruijna; węzły to (k-1)-mery, krawędzie to k-mery (`src/core/graph/`).
 3. Przejście grafu pyta resolver gałęzi w każdym rozgałęzieniu poza węzłami z flagą `unknown_successor` (w sekwencji wejściowej bezpośrednio po (k-1)-merze węzła stoi zasada spoza ACGT, np. N), w których kontig jest zawsze cięty (REQ050). Domyślny `--resolver cut` tnie kontig, a `maxcov`, `oracle` i `model` mogą go przedłużyć tylko w junctionie (REQ047, REQ052; opis w [assembler.md](assembler.md)). Kontigi trafiają do `contigs.fasta` (REQ001).
-4. Z flagą `--gen-train-data`, dozwoloną tylko z `--resolver cut` (REQ048), generator wyznacza dla każdego junctionu poprawną gałąź przez wyszukanie kontekstu w referencji (REQ003) i zapisuje wiersz do `data/training/<genom>_training.csv` (REQ002).
+4. Z flagą `--gen-train-data`, dozwoloną z `--resolver cut` albo `oracle` (REQ048), generator wyznacza przy każdej decyzji w junctionie poprawną gałąź przez wyszukanie kontekstu w referencji (REQ003) i zapisuje wiersz do `data/training/<genom>_training.csv` (REQ002).
 5. Python wczytuje CSV, buduje pary (poprawna, błędna gałąź) i trenuje model mv1 (`ml/`).
 6. Ewaluacja liczy junction accuracy i porównuje ją z baseline max-coverage, w tym zero-shot, czyli na genomach spoza treningu.
 
@@ -57,7 +57,7 @@ Symulator jest uproszczony (REQ023, `src/pipeline/simulator/random.rs`):
 - stała długość odczytu, domyślnie 150 bp
 - start odczytu z rozkładu jednostajnego, liczba odczytów `ceil(długość genomu × pokrycie / długość odczytu)`
 - pokrycie 100x i k=21 w eksperymentach; domyślne wartości CLI to 30x i k=31
-- rekordy FASTA sklejane w jedną sekwencję bez separatora (REQ029)
+- rekordy FASTA łączone w jedną sekwencję z jednym `N` między rekordami (REQ029); `N` wlicza się do długości genomu we wzorze na liczbę odczytów, a żaden k-mer ani kontekst etykiety nie przechodzi przez granicę rekordów
 
 ## Wyniki
 

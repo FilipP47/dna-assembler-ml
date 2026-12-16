@@ -406,6 +406,14 @@ impl BranchResolver for ModelResolver {
         })
     }
 
+    fn decision_log(&self) -> Option<&DecisionLog> {
+        self.log.as_ref()
+    }
+
+    fn decision_log_mut(&mut self) -> Option<&mut DecisionLog> {
+        self.log.as_mut()
+    }
+
     fn finish(&mut self) -> Result<()> {
         self.log.as_mut().map_or(Ok(()), DecisionLog::finish)
     }

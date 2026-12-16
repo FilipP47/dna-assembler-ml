@@ -53,7 +53,9 @@ pub mod pipeline;
 
 pub use core::graph::DeBruijnGraph;
 pub use infra::config::{AssemblerConfig, SimulatorConfig};
-pub use infra::io::{reader_for_path, FastaReader, FastaWriter, ReadParser, ReadWriter};
+pub use infra::io::{
+    join_records, reader_for_path, FastaReader, FastaWriter, ReadParser, ReadWriter,
+};
 pub use pipeline::analysis::traits::JunctionAnalyzer;
 pub use pipeline::analysis::{AnalysisOptions, MlDataCollector};
 pub use pipeline::assembler::SimpleAssembler;
@@ -61,7 +63,8 @@ pub use pipeline::decision_log::DecisionLog;
 #[cfg(feature = "ml")]
 pub use pipeline::model_resolver::{ModelResolver, ModelScorer, ModelStats};
 pub use pipeline::resolver::{
-    BranchResolver, CutResolver, MaxCoverageResolver, OracleResolver, OracleStats,
+    context_inside_repeat, BranchResolver, CutInsideRepeat, CutResolver, MaxCoverageResolver,
+    OracleResolver, OracleStats,
 };
 pub use pipeline::simulator::{RandomReadSimulator, ReadSimulator};
 pub use pipeline::training_data::{GeneratorStats, TrainingDataConfig, TrainingDataGenerator};

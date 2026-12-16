@@ -10,6 +10,6 @@ ref: ''
 references:
 - path: src/pipeline/training_data/ground_truth.rs
   type: file
-reviewed: nwEuOMm3TVDBY8ufFrUolH0uXdMsuAA7N0wLz-jYaYo=
+reviewed: ZFIOa5HlwIz0INyLSlooDsEhWh7lrTvclM1NuSNo1Ag=
 text: |
-  Poprawna gałąź jest wyznaczana przez wyszukanie kontekstu w referencji, na nici prostej i jako reverse complement. Wystąpienia, po których następuje zasada spoza dostępnych gałęzi, są pomijane. Wynik ma trzy stany: Known (ground_truth = A/C/G/T, gt_ambiguous = false), gdy wszystkie wystąpienia wskazują tę samą gałąź; Ambiguous (ground_truth = ambiguous, gt_ambiguous = true), gdy wskazują różne gałęzie; NotFound (ground_truth = NA, gt_ambiguous = false), gdy kontekstu nie ma w referencji albo żadne wystąpienie nie wskazuje dostępnej gałęzi.
+  Poprawna gałąź jest wyznaczana przez wyszukanie kontekstu w referencji, tylko na nici prostej (odczyty pochodzą z nici prostej, REQ023); wystąpienia reverse complement kontekstu nie są brane pod uwagę. Wystąpienia, po których następuje zasada spoza dostępnych gałęzi, są pomijane. Wynik ma trzy stany: Known (ground_truth = A/C/G/T, gt_ambiguous = false), gdy wszystkie wystąpienia wskazują tę samą gałąź; Ambiguous (ground_truth = ambiguous, gt_ambiguous = true), gdy wskazują różne gałęzie; NotFound (ground_truth = NA, gt_ambiguous = false), gdy kontekstu nie ma w referencji albo żadne wystąpienie nie wskazuje dostępnej gałęzi.

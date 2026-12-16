@@ -20,10 +20,11 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::path::{Path, PathBuf};
 
 use dna_assembler::{
-    reader_for_path, AnalysisOptions, AssemblerConfig, BranchResolver, CutResolver, DeBruijnGraph,
-    DecisionLog, FastaReader, FastaWriter, JunctionAnalyzer, MaxCoverageResolver, MlDataCollector,
-    OracleResolver, RandomReadSimulator, ReadParser, ReadSimulator, ReadWriter, SimpleAssembler,
-    SimulatorConfig, TrainingDataConfig, TrainingDataGenerator,
+    join_records, reader_for_path, AnalysisOptions, AssemblerConfig, BranchResolver,
+    CutInsideRepeat, CutResolver, DeBruijnGraph, DecisionLog, FastaReader, FastaWriter,
+    JunctionAnalyzer, MaxCoverageResolver, MlDataCollector, OracleResolver, RandomReadSimulator,
+    ReadParser, ReadSimulator, ReadWriter, SimpleAssembler, SimulatorConfig, TrainingDataConfig,
+    TrainingDataGenerator,
 };
 
 /// Default directory for training CSVs, shared across all genomes unless
@@ -66,6 +67,30 @@ fn check_decision_log(arg: ResolverArg, decision_log: Option<&Path>) -> Result<(
         anyhow::bail!("--decision-log dziala tylko z --resolver model albo --resolver oracle.");
     }
     Ok(())
+}
+
+/// Reject `--cut-inside-repeat` with a resolver other than `model` and
+/// `maxcov`: `oracle` already cuts where the reference is ambiguous, and `cut`
+/// always cuts.
+fn check_cut_inside_repeat(arg: ResolverArg, on: bool) -> Result<()> {
+    if on && !matches!(arg, ResolverArg::Model | ResolverArg::Maxcov) {
+        anyhow::bail!(
+            "--cut-inside-repeat dziala tylko z --resolver model albo --resolver maxcov."
+        );
+    }
+    Ok(())
+}
+
+/// Wrap `resolver` in `CutInsideRepeat` when `on`.
+fn with_cut_inside_repeat(resolver: Box<dyn BranchResolver>, on: bool) -> Box<dyn BranchResolver> {
+    if on {
+        Box::new(CutInsideRepeat::new(
+            resolver,
+            &TrainingDataConfig::default(),
+        ))
+    } else {
+        resolver
+    }
 }
 
 /// Build the resolver selected on the command line.
@@ -161,8 +186,8 @@ fn parse_min_margin(s: &str) -> Result<f32, String> {
     }
 }
 
-/// Load a reference FASTA as one sequence string; all records are
-/// concatenated with no separator (REQ029).
+/// Load a reference FASTA as one sequence string; records are joined with a
+/// single `N` between them (REQ029).
 fn load_reference_string(path: &Path) -> Result<String> {
     String::from_utf8(load_reference(path)?)
         .map_err(|_| anyhow::anyhow!("Reference sequence is not valid UTF-8"))
@@ -185,6 +210,7 @@ struct PipelineArgs {
     model: PathBuf,
     min_margin: f32,
     decision_log: Option<PathBuf>,
+    cut_inside_repeat: bool,
 }
 
 /// Shared simulation arguments reused by `simulate` and `pipeline`.
@@ -260,9 +286,16 @@ enum Commands {
         min_margin: f32,
 
         /// TSV with one row per decision of --resolver model or oracle and
-        /// its reference label; contigs do not change
+        /// its reference label, and per cut of --cut-inside-repeat (chosen
+        /// "repeat"); contigs do not change
         #[arg(long, value_name = "FILE")]
         decision_log: Option<PathBuf>,
+
+        /// Cut at a junction whose context (last 100 nt) lies inside a repeat:
+        /// no node after its first has in-degree >= 2 and it does not start at
+        /// a source; only with --resolver model or maxcov
+        #[arg(long)]
+        cut_inside_repeat: bool,
     },
 
     /// Run simulate then assemble in a single step.
@@ -288,7 +321,8 @@ enum Commands {
         save_reads: bool,
 
         /// Generate ML training data; CSV written to
-        /// <train-data-dir>/<genome>_training.csv (default data/training)
+        /// <train-data-dir>/<genome>_training.csv (default data/training);
+        /// one row per resolver decision, with --resolver cut or oracle
         #[arg(long)]
         gen_train_data: bool,
 
@@ -298,7 +332,8 @@ enum Commands {
 
         /// What to do at a branching node: cut, follow the max-coverage branch,
         /// follow the branch labeled by the reference (oracle), or follow the
-        /// model's choice; training data can only be generated with cut
+        /// model's choice; training data can only be generated with cut or
+        /// oracle
         #[arg(long, value_enum, default_value = "cut")]
         resolver: ResolverArg,
 
@@ -312,9 +347,16 @@ enum Commands {
         min_margin: f32,
 
         /// TSV with one row per decision of --resolver model or oracle and
-        /// its reference label; contigs do not change
+        /// its reference label, and per cut of --cut-inside-repeat (chosen
+        /// "repeat"); contigs do not change
         #[arg(long, value_name = "FILE")]
         decision_log: Option<PathBuf>,
+
+        /// Cut at a junction whose context (last 100 nt) lies inside a repeat:
+        /// no node after its first has in-degree >= 2 and it does not start at
+        /// a source; only with --resolver model or maxcov
+        #[arg(long)]
+        cut_inside_repeat: bool,
     },
 }
 
@@ -334,6 +376,7 @@ fn main() -> Result<()> {
             model,
             min_margin,
             decision_log,
+            cut_inside_repeat,
         } => {
             let mut builder = AssemblerConfig::builder()
                 .input(input)
@@ -344,18 +387,20 @@ fn main() -> Result<()> {
             }
             // Only the oracle and the decision log read the reference; load it before the reads so a missing --reference fails fast.
             check_decision_log(resolver, decision_log.as_deref())?;
+            check_cut_inside_repeat(resolver, cut_inside_repeat)?;
             let needs_reference = resolver == ResolverArg::Oracle || decision_log.is_some();
             let reference = match reference {
                 Some(path) if needs_reference => Some(load_reference_string(&path)?),
                 _ => None,
             };
-            let mut resolver = make_resolver(
+            let resolver = make_resolver(
                 resolver,
                 reference,
                 &model,
                 min_margin,
                 decision_log.as_deref(),
             )?;
+            let mut resolver = with_cut_inside_repeat(resolver, cut_inside_repeat);
             cmd_assemble(builder.build()?, resolver.as_mut())
         }
 
@@ -371,6 +416,7 @@ fn main() -> Result<()> {
             model,
             min_margin,
             decision_log,
+            cut_inside_repeat,
         } => cmd_pipeline(
             sim,
             PipelineArgs {
@@ -384,18 +430,19 @@ fn main() -> Result<()> {
                 model,
                 min_margin,
                 decision_log,
+                cut_inside_repeat,
             },
         ),
     }
 }
 
-/// Load a reference genome FASTA into a byte vector; all records are
-/// concatenated with no separator (REQ029).
+/// Load a reference genome FASTA into a byte vector; records are joined with
+/// a single `N` between them (`join_records`, REQ029).
 fn load_reference(path: &Path) -> Result<Vec<u8>> {
     println!("Loading reference: {}", path.display());
     let ref_reads = FastaReader.parse(path)?;
     anyhow::ensure!(!ref_reads.is_empty(), "Reference FASTA is empty");
-    let ref_seq: Vec<u8> = ref_reads.iter().flat_map(|r| r.sequence.bytes()).collect();
+    let ref_seq = join_records(&ref_reads);
     println!("Reference length: {} bp", ref_seq.len());
     Ok(ref_seq)
 }
@@ -453,17 +500,19 @@ fn cmd_pipeline(sim: SimArgs, args: PipelineArgs) -> Result<()> {
         model,
         min_margin,
         decision_log,
+        cut_inside_repeat,
     } = args;
 
-    if gen_train_data && resolver != ResolverArg::Cut {
+    if gen_train_data && !matches!(resolver, ResolverArg::Cut | ResolverArg::Oracle) {
         anyhow::bail!(
-            "--gen-train-data dziala tylko z --resolver cut. Przy laczeniu kontigow w \
-             junctionach konteksty bylyby dluzsze niz w danych, na ktorych trenowano model, \
-             wiec CSV nie bylby z nimi zgodny."
+            "--gen-train-data dziala tylko z --resolver cut albo --resolver oracle. Przy maxcov \
+             i model kontigi laczylyby sie wedlug heurystyki albo modelu, wiec konteksty w CSV \
+             zalezalyby od ich bledow."
         );
     }
 
     check_decision_log(resolver, decision_log.as_deref())?;
+    check_cut_inside_repeat(resolver, cut_inside_repeat)?;
 
     println!("=== STEP 1: Simulate ===");
     let ref_seq = load_reference(&sim.reference)?;
@@ -492,13 +541,14 @@ fn cmd_pipeline(sim: SimArgs, args: PipelineArgs) -> Result<()> {
         .map_err(|_| anyhow::anyhow!("Reference sequence is not valid UTF-8"))?;
     let needs_reference = resolver == ResolverArg::Oracle || decision_log.is_some();
     let resolver_ref = needs_reference.then(|| ref_str.clone());
-    let mut branch_resolver = make_resolver(
+    let branch_resolver = make_resolver(
         resolver,
         resolver_ref,
         &model,
         min_margin,
         decision_log.as_deref(),
     )?;
+    let mut branch_resolver = with_cut_inside_repeat(branch_resolver, cut_inside_repeat);
 
     let mut analyzer: Option<Box<dyn JunctionAnalyzer>> = if gen_train_data {
         let ref_stem = sim

@@ -4,12 +4,12 @@ header: |
   Testy etykiet ground truth
 level: 1.3
 links:
-- REQ003: KG_JdIAOsimVRIwtQYmfw5Pd8VXxNqKwl5mYeNPZnEA=
+- REQ003: OOo3fn9pvbsivq9Pnrl_3PiylKay2gqE3tiNiyScdS4=
 normative: true
 ref: ''
 references:
 - path: src/pipeline/training_data/ground_truth.rs
   type: file
-reviewed: DqPuFk3GwilUmVZDijNBdVUVXQhw4rn3RXkM8OKY668=
+reviewed: LPgbllJCioaxNZ3R8UiCF8UTYhSArPwUg8kAYOwrMds=
 text: |
-  Testy jednostkowe Rust w ground_truth.rs::tests: unique_continuation, ambiguous_when_repeat, not_found_when_missing, ground_truth_via_reverse_complement_strand. Uruchomienie: cargo test.
+  Testy jednostkowe Rust w ground_truth.rs::tests: unique_continuation, ambiguous_when_repeat, not_found_when_missing, reverse_complement_strand_is_not_searched (kontekst tylko na nici komplementarnej: NotFound; kopia na nici komplementarnej z inną kontynuacją nie daje Ambiguous), occurrences_match_the_naive_search (find_all_occurrences równe przeglądowi wszystkich okien: wystąpienia nakładające się, pusty wzorzec, wzorzec dłuższy od tekstu, pusty tekst, 500 losowych par nad alfabetem A/C). Uruchomienie: cargo test.

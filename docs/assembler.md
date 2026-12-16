@@ -4,7 +4,7 @@ Opis programu `dna-assembler` (pakiet w Rust): uruchamianie, układ `src/`, algo
 
 ## Rola programu
 
-Asembler symuluje odczyty z genomu referencyjnego, buduje z nich graf de Bruijna i składa kontigi, idąc po grafie. W każdym rozgałęzieniu (węźle z out-degree ≥ 2) resolver gałęzi wybiera gałąź albo tnie kontig. Tylko w junctionie, czyli rozgałęzieniu z co najmniej 2 gałęziami o pokryciu ≥ 2 (REQ024), resolver może przedłużyć kontig. Domyślny `--resolver cut` zawsze tnie, a `maxcov`, `oracle` i `model` mogą przedłużyć kontig ([Resolvery gałęzi](#resolvery-gałęzi)). W trybie `cut` asembler może zapisać przy każdym junctionie wiersz danych treningowych z etykietą wyznaczoną z referencji.
+Asembler symuluje odczyty z genomu referencyjnego, buduje z nich graf de Bruijna i składa kontigi, idąc po grafie. W każdym rozgałęzieniu (węźle z out-degree ≥ 2) resolver gałęzi wybiera gałąź albo tnie kontig. Tylko w junctionie, czyli rozgałęzieniu z co najmniej 2 gałęziami o pokryciu ≥ 2 (REQ024), resolver może przedłużyć kontig. Domyślny `--resolver cut` zawsze tnie, a `maxcov`, `oracle` i `model` mogą przedłużyć kontig ([Resolvery gałęzi](#resolvery-gałęzi)). W trybie `cut` albo `oracle` asembler może zapisać przy każdej decyzji w junctionie wiersz danych treningowych z etykietą wyznaczoną z referencji.
 
 ## Uruchamianie z linii poleceń
 
@@ -30,11 +30,12 @@ Flagi i wartości domyślne:
 | `--results-dir` | assemble, pipeline | `results` | katalog wyników |
 | `--analyze` | assemble, pipeline | wyłączona | zapisuje cechy każdego rozgałęzienia, w którym wołany jest analizator (także tych, które nie są junctionami w sensie REQ024), do `<results-dir>/junctions.csv`; kolumny: `depth`, `out_degree`, `in_degree`, `cov_A`…`cov_T`, `cov_ratio`, `reads` (suma pokryć gałęzi, nie liczba odczytów); flagi `sequence_context` i `local_graph` w `AnalysisOptions` nie są jeszcze wypełniane |
 | `--save-reads` | pipeline | wyłączona | zapisuje odczyty do `<results-dir>/reads.fasta` |
-| `--gen-train-data` | pipeline | wyłączona | generuje CSV treningowy |
+| `--gen-train-data` | pipeline | wyłączona | generuje CSV treningowy, wiersz na każdą decyzję w junctionie; tylko z `--resolver cut` albo `oracle` (REQ048) |
 | `--train-data-dir` | pipeline | `data/training` | katalog CSV, wymaga `--gen-train-data` |
-| `--resolver` | assemble, pipeline | `cut` | co robić w rozgałęzieniu: `cut`, `maxcov`, `oracle` albo `model` ([Resolvery gałęzi](#resolvery-gałęzi), REQ047, REQ052); `--gen-train-data` tylko z `cut` (REQ048) |
+| `--resolver` | assemble, pipeline | `cut` | co robić w rozgałęzieniu: `cut`, `maxcov`, `oracle` albo `model` ([Resolvery gałęzi](#resolvery-gałęzi), REQ047, REQ052); `--gen-train-data` tylko z `cut` albo `oracle` (REQ048) |
 | `--model` | assemble, pipeline | `models/mv1_group_a_farthest.onnx` | plik ONNX dla `--resolver model`, ścieżka względem katalogu roboczego; brak pliku albo build bez `ml` kończy się błędem (REQ053) |
 | `--min-margin` | assemble, pipeline | 0 | próg pewności `--resolver model` ([Próg pewności](#próg-pewności---min-margin)); liczba ujemna jest odrzucana (REQ054) |
+| `--cut-inside-repeat` | assemble, pipeline | wyłączona | cięcie, gdy kontekst decyzji leży w całości w powtórzeniu; tylko z `--resolver model` albo `maxcov` ([Cięcie wewnątrz powtórzenia](#cięcie-wewnątrz-powtórzenia---cut-inside-repeat), REQ056) |
 | `--decision-log` | assemble, pipeline | wyłączona | TSV decyzji `--resolver model` albo `oracle` z etykietą z referencji ([Log decyzji](#log-decyzji---decision-log), REQ055) |
 
 Przykład z eksperymentów:
@@ -126,12 +127,12 @@ Resolver (`src/pipeline/resolver.rs`) dostaje graf, węzeł rozgałęzienia i se
 
 | `--resolver` | Typ | Decyzja |
 |---|---|---|
-| `cut` | `CutResolver` | zawsze tnie; baseline i jedyny tryb dla `--gen-train-data` |
+| `cut` | `CutResolver` | zawsze tnie; baseline |
 | `maxcov` | `MaxCoverageResolver` | gałąź o najwyższym pokryciu; przy remisie na maksimum tnie |
 | `oracle` | `OracleResolver` | gałąź z etykiety `find_ground_truth` dla ostatnich 100 nt kontigu, jak w danych treningowych; przy `Ambiguous` i `NotFound` tnie. Wymaga referencji. |
 | `model` | `ModelResolver` | gałąź z najwyższą oceną modelu mv1 z pliku ONNX (`--model`); przy remisie pierwsza w kolejności A, C, G, T. Wymaga builda z `--features ml`. |
 
-`oracle` wybiera gałąź poprawną według referencji dla tego samego kontekstu, który widzi model. Jest odniesieniem dla poprawności połączeń, ale nie ograniczeniem górnym dla N50 ani NGA50. Przy `--gen-train-data` dozwolony jest tylko `cut`, bo przy łączeniu konteksty byłyby dłuższe niż w danych treningowych (REQ048).
+`oracle` wybiera gałąź poprawną według referencji dla tego samego kontekstu, który widzi model. Jest odniesieniem dla poprawności połączeń, ale nie ograniczeniem górnym dla N50 ani NGA50. `--gen-train-data` działa z `cut` i `oracle` (REQ048). `oracle` przedłuża kontig w junctionie z etykietą Known i tnie przy `Ambiguous` i `NotFound`, więc konteksty w CSV są dłuższe niż z `cut`; wiersz CSV to nadal jedna decyzja, bo analizator działa przed resolverem. Z `maxcov` i `model` CSV zależałby od ich błędów, więc ta kombinacja kończy się błędem.
 
 #### ModelResolver
 
@@ -169,10 +170,20 @@ Resolver (`src/pipeline/resolver.rs`) dostaje graf, węzeł rozgałęzienia i se
 - Kolumny:
   - `resolver`, `node_seq` ((k-1)-mer rozgałęzienia), `contig_len` (długość kontigu do rozgałęzienia), `ctx_len` i `ctx_seq` (okno kontekstu, najwyżej `context_len` = 100 nt);
   - `n_cand`, `cands` (zasady kandydatów w kolejności A, C, G, T), `scores` (oceny modelu w kolejności `cands`) i `margin` (najwyższa minus druga ocena); dla `oracle` `NA`;
-  - `chosen`: zasada wybranej gałęzi albo `-` przy cięciu, także przez `--min-margin`;
+  - `chosen`: zasada wybranej gałęzi, `-` przy cięciu przez resolver (także przez `--min-margin`) albo `repeat` przy cięciu regułą `--cut-inside-repeat`; w wierszu `repeat` `scores` i `margin` to `NA`, bo resolver nie ocenił tej decyzji;
   - `label`: etykieta `find_ground_truth` dla tego samego okna i kandydatów, w zapisie kolumny `ground_truth` z CSV (`A`, `C`, `G`, `T`, `ambiguous`, `NA`).
-- Log po przejściu: `Decision log: N rows -> <plik> (label Known a, chosen = label b; Ambiguous c; NotFound d)`; dla `oracle` także linia `Oracle:` z licznikami `OracleStats` (decyzje, różne junctiony, Known, Ambiguous, NotFound, wywołania z mniej niż 2 kandydatami).
+- Log po przejściu: `Decision log: N rows -> <plik> (label Known a, chosen = label b; Ambiguous c; NotFound d)`, z `--cut-inside-repeat` z dopiskiem `; cut inside repeat r: Known e, Ambiguous f, NotFound g` przed nawiasem zamykającym; liczby `a`, `c`, `d` obejmują wtedy także wiersze `repeat`; dla `oracle` także linia `Oracle:` z licznikami `OracleStats` (decyzje, różne junctiony, Known, Ambiguous, NotFound, wywołania z mniej niż 2 kandydatami).
 - Koszt: dla `model` każda decyzja to dodatkowe `find_ground_truth`, czyli liniowy skan referencji ([Etykietowanie z referencji](#etykietowanie-z-referencji)); `oracle` zapisuje etykietę, którą i tak wyznacza.
+
+#### Cięcie wewnątrz powtórzenia (`--cut-inside-repeat`)
+
+`--cut-inside-repeat` (REQ056) tnie kontig w junctionie, gdy okno kontekstu (ostatnie ≤ `context_len` = 100 nt, kończące się węzłem junctionu) leży w całości wewnątrz powtórzenia: żaden węzeł okna poza pierwszym nie jest punktem zbiegu (`context_inside_repeat` w `src/pipeline/resolver.rs`). Okno zaczynające się w źródle nie jest cięte. Reguła korzysta tylko z grafu.
+
+- Powód: w takim oknie nie ma sekwencji sprzed powtórzenia, więc ten sam kontekst występuje w każdej kopii powtórzenia i nie wskazuje, z której kopii przyszedł kontig.
+- Resolvery: tylko `model` i `maxcov`; `oracle` i tak tnie przy `Ambiguous`, a `cut` tnie zawsze. Z `--gen-train-data` flaga kończy się błędem.
+- `CutInsideRepeat` opakowuje resolver; decyzja cięta regułą do niego nie trafia, więc nie ma jej w liczniku `Model:`.
+- Linia `Cut inside repeat: N of M decisions` podaje liczbę cięć regułą i wszystkich decyzji w junctionach; z `--decision-log` dopisuje etykiety ciętych decyzji ` (label Known e, Ambiguous f, NotFound g)`.
+- Z `--decision-log` każde cięcie regułą jest wierszem logu z `chosen` = `repeat` ([Log decyzji](#log-decyzji---decision-log)), więc log ma tyle wierszy, ile decyzji w linii `Model:` plus N.
 
 ### N50
 
@@ -191,11 +202,10 @@ Resolver (`src/pipeline/resolver.rs`) dostaje graf, węzeł rozgałęzienia i se
 ### Etykietowanie z referencji
 
 - `find_ground_truth` w `src/pipeline/training_data/ground_truth.rs` (REQ003).
-- Szuka kontekstu (do 100 nt) w referencji na nici prostej i jego reverse complement.
-- Dla wystąpienia na nici prostej bierze zasadę po kontekście; dla RC dopełnienie zasady przed wystąpieniem.
+- Szuka kontekstu (do 100 nt) w referencji tylko na nici prostej i bierze zasadę po każdym wystąpieniu.
 - Wystąpienia z zasadą spoza dostępnych gałęzi są pomijane.
 - Wynik: Known (jedna gałąź), Ambiguous (różne gałęzie), NotFound (brak wystąpień lub żadne nie wskazuje dostępnej gałęzi).
-- Wyszukiwanie jest liniowym skanem całej referencji (`find_all_occurrences`).
+- Wyszukiwanie przegląda całą referencję (`find_all_occurrences`: kolejne `str::find`, także wystąpienia nakładające się).
 
 ### Generator danych treningowych
 
@@ -212,15 +222,16 @@ Resolver (`src/pipeline/resolver.rs`) dostaje graf, węzeł rozgałęzienia i se
 | Decyzja | Powód | REQ / plik |
 |---|---|---|
 | Pokrycie gałęzi ≥ 2 | Odrzuca gałęzie widziane w jednym odczycie; kod opisuje je jako prawdopodobny szum. | REQ024, `generator.rs` |
-| Szukanie kontekstu także jako RC | Kontekst może wystąpić w referencji na nici komplementarnej, np. w odwróconej kopii powtórzenia; takie wystąpienie też wskazuje gałąź. | REQ003, `ground_truth.rs` |
+| Szukanie kontekstu tylko na nici prostej | Odczyty pochodzą tylko z nici prostej (REQ023), więc graf nie ma ścieżek z nici komplementarnej; wystąpienie reverse complement kontekstu nie odpowiada żadnej gałęzi, którą asembler może wybrać. | REQ003, `ground_truth.rs` |
 | Gałąź kończy się na następnym węźle z out-degree ≠ 1 | Za takim węzłem nie ma jednej kontynuacji, więc dalsza sekwencja gałęzi nie byłaby jednoznaczna. | REQ025, `junction_features.rs` |
 | `DnaKey` zamiast `String` | Do 64 zasad w 24 bajtach bez alokacji na stercie; `Option<DnaKey>` ma ten sam rozmiar dzięki `NonZeroU8`. | `encoding.rs` |
 | Tablica `[Option<KmerKey>; 4]` w węźle | Bez alokacji na stercie; dostęp po indeksie zasady w O(1). | `node.rs` |
 | CSV w `data/training/` niezależnie od `--results-dir` | CSV z wielu genomów trafiają do jednego katalogu, który czyta `ml/`. | `main.rs` (`TRAINING_DATA_DIR`) |
 | Brak korekcji grafu (usuwania słabych krawędzi, scalania krótkich ścieżek) | Krótkie kontigi między bliskimi junctionami to miejsca, które model ma rozstrzygać; daje to więcej kontigów niż w asemblerach z korekcją (porównanie z dnaasm w raporcie single-organism). | `debruijn.rs` (`traverse`) |
+| `N` między rekordami FASTA | Graf pomija okna z zasadą spoza ACGT, a kontekst z grafu ma tylko ACGT, więc żaden k-mer, kontekst etykiety ani wybór wyroczni nie przechodzi z jednego chromosomu albo plazmidu do następnego. Jeden plik referencji daje jedną sekwencję dla symulatora. | REQ029, `fasta.rs` (`join_records`) |
 | k = 21 w eksperymentach | Przyjęte w eksperymentach, bez porównania z innymi wartościami; k = 31 i 30x to domyślne wartości CLI. | REQ001 |
 
-Sklejanie rekordów FASTA i uproszczenia symulatora: [Znane ograniczenia](#znane-ograniczenia).
+Rekordy FASTA rozdzielone `N` i uproszczenia symulatora: [Znane ograniczenia](#znane-ograniczenia).
 
 ## Znane ograniczenia
 
@@ -240,15 +251,15 @@ Pozostałe ograniczenia:
 - k ≤ 64 (limit `DnaKey`).
 - `ModelResolver` bez `--min-margin` przy ≥ 2 kandydatach zawsze wybiera gałąź; próg jest jeden dla całego przebiegu (bez kalibracji ocen).
 - `ModelResolver` koduje kontekst tylko z wyrównaniem do lewej, więc obsługuje tylko modele bez `--joint`; `main.py export` odrzuca model `--joint` (REQ051).
-- Rekordy FASTA są sklejane bez separatora, więc na granicach rekordów powstają sztuczne k-mery (REQ029). Dotyczy genomów wielorekordowych (np. S. cerevisiae, 17 sekwencji). Możliwe rozwiązanie: osobne sekwencje albo separator; zmiana wymagałaby nowych danych treningowych.
+- CSV w `data/training/` i opisane tu przebiegi powstały, gdy rekordy FASTA były sklejane bez separatora, więc w genomach wielorekordowych (np. S. cerevisiae, 17 sekwencji) mają sztuczne k-mery na granicach rekordów. Asembler wstawia `N` między rekordy (REQ029), więc dla takich genomów daje inne odczyty, graf i CSV.
 - Uproszczenia symulatora (bez błędów, jedna nić, stała długość odczytu, REQ023): [overview.md](overview.md), sekcja "Założenia symulacji".
 
 ## Testy
 
 - `src/core/kmer/encoding.rs`: rozmiar `DnaKey`, kodowanie i dekodowanie, prefix/suffix.
-- `src/infra/io/fasta.rs`: parser FASTA.
+- `src/infra/io/fasta.rs`: parser FASTA, łączenie rekordów z `N` (REQ029).
 - `src/pipeline/simulator/random.rs`: symulator, w tym powtarzalność dla ziarna (REQ004, REQ023).
-- `src/pipeline/training_data/ground_truth.rs`: Known, Ambiguous, NotFound, RC (REQ003).
+- `src/pipeline/training_data/ground_truth.rs`: Known, Ambiguous, NotFound, brak szukania na nici komplementarnej (REQ003); `find_all_occurrences` zgodne z przeglądem wszystkich okien na losowych i brzegowych przypadkach.
 - `src/pipeline/training_data/generator.rs`: filtr pokrycia i okna kontekstu/gałęzi (REQ024, REQ025).
 - `src/pipeline/model_resolver.rs` (tylko z `--features ml`):
   - kodowanie one-hot: dopełnienie, obcięcie, zasady spoza ACGT;
@@ -257,15 +268,17 @@ Pozostałe ograniczenia:
   - okna modelu zgodne z plikiem;
   - oceny tract zgodne z PyTorch w tolerancji z pliku i ten sam wybór gałęzi (REQ052);
   - margines i cięcie poniżej `--min-margin` (REQ054).
-- `src/pipeline/resolver.rs`: `cut` nigdy nie łączy; `maxcov` wybiera wyższe pokrycie, tnie przy remisie i poniżej progu pokrycia; `oracle` łączy powtórzenie z ogonem tej samej kopii (także gdy punkt zbiegu sortuje się przed źródłem, REQ049) i tnie dla kontekstu w samym powtórzeniu (REQ047); liczniki `OracleStats` z logiem decyzji, log bez wpływu na kontigi (REQ055).
-- `src/pipeline/decision_log.rs`: wiersze TSV z etykietą, oceną, marginesem i wyborem; błąd dla nieistniejącego katalogu (REQ055).
+- `src/pipeline/resolver.rs`: `cut` nigdy nie łączy; `maxcov` wybiera wyższe pokrycie, tnie przy remisie i poniżej progu pokrycia; `oracle` łączy powtórzenie z ogonem tej samej kopii (także gdy punkt zbiegu sortuje się przed źródłem, REQ049) i tnie dla kontekstu w samym powtórzeniu (REQ047); liczniki `OracleStats` z logiem decyzji, log bez wpływu na kontigi (REQ055); reguła `context_inside_repeat` i `CutInsideRepeat` z wierszami `repeat` w logu (REQ056); żaden k-mer, etykieta ani wybór wyroczni nie przekracza granicy rekordów (REQ029).
+- `src/pipeline/decision_log.rs`: wiersze TSV z etykietą, oceną, marginesem i wyborem, wiersze `repeat` i ich liczniki; błąd dla nieistniejącego katalogu (REQ055, REQ056).
 - `src/core/graph/debruijn.rs`: determinizm przejścia (REQ019), gałąź za junctionem jako jeden kontig (REQ046), punkty zbiegu po źródłach (REQ049), brak przejścia przez zasadę spoza ACGT do innej kopii powtórzenia (REQ050), każda krawędź w dokładnie jednym kontigu i powtarzalność dla każdego resolvera, z `--features ml` także `model` (REQ047, REQ052).
 - `src/pipeline/junction_features.rs`: sekwencja gałęzi (długość, martwy koniec, następny junction), filtr pokrycia w kolejności zasad, `total_reads` i `cov_ratio_max`, `repeat_len` do punktu zbiegu, źródła i limitu (REQ024, REQ025).
 - `tests/cli_pipeline.rs`:
   - `pipeline`: kontigi, schemat CSV, k = 31, `--kmer-length`, `--k` i `-k` z tym samym wynikiem, błąd bez rozgałęzień, identyczny wynik dwóch uruchomień (REQ001, REQ002, REQ019, REQ027);
-  - `maxcov` i `oracle` (z `--features ml` także `model`) powtarzalne; błędy `--gen-train-data` z resolverem innym niż `cut` i `oracle` bez `--reference`; `-r` to `--reference` we wszystkich podkomendach (REQ047, REQ048);
+  - `maxcov` i `oracle` (z `--features ml` także `model`) powtarzalne; `--gen-train-data` z `oracle` (te same kontigi co bez flagi, tyle wierszy co z `cut`) i błąd z `maxcov` i `model`; `oracle` bez `--reference`; `-r` to `--reference` we wszystkich podkomendach (REQ047, REQ048);
   - `--resolver model` bez feature `ml`, z brakującym plikiem modelu i liczniki w logu (REQ053);
   - `--min-margin` 0 bez cięć, bardzo duży próg daje wynik `cut`, próg ujemny odrzucany (REQ054);
-  - `--decision-log`: ten sam `contigs.fasta` z logiem i bez, wiersz na decyzję, błąd z `cut`, `maxcov` i bez `--reference` (REQ055).
+  - `--decision-log`: ten sam `contigs.fasta` z logiem i bez, wiersz na decyzję, błąd z `cut`, `maxcov` i bez `--reference` (REQ055);
+  - `--cut-inside-repeat`: błąd z `cut` i `oracle`, linia `Cut inside repeat`, z `--features ml` wiersze `repeat` w logu `model` (REQ056);
+  - FASTA z dwoma rekordami: długość z separatorem, liczba odczytów, kontigi w jednym rekordzie (REQ029).
 
 Testy jednostkowe są w modułach `#[cfg(test)]`. Uruchomienie: `cargo test` (wszystkie) lub `cargo test --test cli_pipeline` (tylko end-to-end).

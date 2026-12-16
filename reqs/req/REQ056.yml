@@ -1,0 +1,17 @@
+active: true
+derived: false
+header: |
+  Cięcie wewnątrz powtórzenia
+level: '1.20'
+links:
+- CAT001: CLBzIpVE1ZI5HK7DW2j6G1mDBjz9JF4Og_PbwvnFJD4=
+normative: true
+ref: ''
+references:
+- path: src/pipeline/resolver.rs
+  type: file
+- path: src/main.rs
+  type: file
+reviewed: 9qhLxKjBHRo5Vtr1NXAcxtt0Z2ngmJJicUxS7s_p20w=
+text: |
+  assemble i pipeline przyjmują --cut-inside-repeat (domyślnie wyłączone) tylko z --resolver model albo maxcov; z cut i oracle, a więc także z --gen-train-data, kończą się błędem po polsku przed wczytaniem danych, bez panic i bez katalogu wyników. Z flagą w każdym junctionie (co najmniej 2 kandydaci po filtrze pokrycia) asembler bierze okno kontekstu: ostatnie co najwyżej context_len = 100 nt kontigu, kończące się węzłem junctionu. Gdy okno ma co najmniej k - 1 zasad, jego pierwszy (k-1)-mer nie jest źródłem (in_degree 0) i żaden (k-1)-mer okna poza pierwszym nie ma in_degree >= 2, kontig jest cięty bez pytania resolvera; w pozostałych przypadkach decyduje resolver. Po przejściu asembler wypisuje linię "Cut inside repeat: N of M decisions" z liczbą cięć regułą i wszystkich decyzji w junctionach; z --decision-log (REQ055) każde cięcie regułą jest wierszem logu z chosen repeat i etykietą find_ground_truth tego samego okna, a linia kończy się " (label Known a, Ambiguous b, NotFound c)" z etykietami ciętych decyzji. Log nie zmienia cięć ani kontigów. Bez flagi przebieg i wyjście są takie same jak bez reguły.

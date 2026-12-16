@@ -8,10 +8,13 @@
 //! - `junctions.csv` is written with `--analyze` only, not with `--gen-train-data`.
 //! - REQ019: two runs with the same inputs write identical contigs and CSV.
 //! - REQ047: `--resolver maxcov|oracle` runs and is repeatable.
-//! - REQ048: `--gen-train-data` needs `--resolver cut`; `oracle` needs a reference
+//! - REQ048: `--gen-train-data` needs `--resolver cut` or `oracle`; `oracle` needs a reference
 //!   (`-r`/`--reference`; `-r` means `--reference` in every command).
 //! - REQ055: `--decision-log` writes one TSV row per decision of `model` or
 //!   `oracle` and leaves contigs.fasta unchanged.
+//! - REQ056: `--cut-inside-repeat` needs `model` or `maxcov`; with
+//!   `--decision-log` its cuts are rows with choice `repeat`.
+//! - REQ029: records of a reference FASTA are joined with a single `N`.
 
 use assert_cmd::cargo::cargo_bin_cmd;
 use rand::{rngs::StdRng, Rng, SeedableRng};
@@ -379,12 +382,12 @@ fn joining_resolvers_are_repeatable() {
 }
 
 #[test]
-fn gen_train_data_requires_cut_resolver() {
+fn gen_train_data_requires_cut_or_oracle_resolver() {
     let dir = tempfile::tempdir().unwrap();
     let fasta = dir.path().join("synthetic.fna");
     write_fasta(&fasta, &genome_with_repeats());
 
-    for resolver in ["maxcov", "oracle", "model"] {
+    for resolver in ["maxcov", "model"] {
         let output = cargo_bin_cmd!("dna-assembler")
             .arg("pipeline")
             .arg("--reference")
@@ -407,6 +410,7 @@ fn gen_train_data_requires_cut_resolver() {
 
         let stderr = String::from_utf8_lossy(&output.stderr);
         assert!(stderr.contains("--resolver cut"), "stderr: {stderr}");
+        assert!(stderr.contains("--resolver oracle"), "stderr: {stderr}");
         assert!(stderr.contains("konteksty"), "stderr: {stderr}");
         assert!(!stderr.contains("panicked"), "stderr: {stderr}");
         assert!(
@@ -773,4 +777,191 @@ fn decision_log_needs_a_deciding_resolver_and_a_reference() {
         .get_output()
         .clone();
     check(&out.stderr, "--reference");
+}
+
+#[test]
+fn oracle_training_data_has_one_row_per_decision() {
+    let dir = tempfile::tempdir().unwrap();
+    let fasta = dir.path().join("synthetic.fna");
+    write_fasta(&fasta, &genome_with_repeats());
+    let run = |resolver: &str, gen: bool| {
+        let out = dir.path().join(format!("{resolver}-{gen}"));
+        let mut cmd = cargo_bin_cmd!("dna-assembler");
+        cmd.arg("pipeline")
+            .arg("--reference")
+            .arg(&fasta)
+            .args([
+                "--kmer-length",
+                "21",
+                "--coverage",
+                "30",
+                "--resolver",
+                resolver,
+            ])
+            .arg("--results-dir")
+            .arg(out.join("results"));
+        if gen {
+            cmd.arg("--gen-train-data")
+                .arg("--train-data-dir")
+                .arg(out.join("train"));
+        }
+        cmd.assert().success();
+        let csv =
+            gen.then(|| fs::read_to_string(out.join("train/synthetic_training.csv")).unwrap());
+        (fs::read(out.join("results/contigs.fasta")).unwrap(), csv)
+    };
+
+    let (cut_contigs, cut_csv) = run("cut", true);
+    let (oracle_contigs, oracle_csv) = run("oracle", true);
+    let (plain_oracle_contigs, _) = run("oracle", false);
+    let (cut_csv, oracle_csv) = (cut_csv.unwrap(), oracle_csv.unwrap());
+
+    // The generator only records: the oracle joins the same contigs with and without it.
+    assert_eq!(oracle_contigs, plain_oracle_contigs);
+    assert_ne!(oracle_contigs, cut_contigs);
+    // Every edge into a junction is walked once whatever the choices, so the row count is the same.
+    assert_eq!(oracle_csv.lines().count(), cut_csv.lines().count());
+    assert_eq!(oracle_csv.lines().next(), cut_csv.lines().next());
+}
+
+#[test]
+fn cut_inside_repeat_needs_model_or_maxcov() {
+    let dir = tempfile::tempdir().unwrap();
+    for (resolver, gen) in [("cut", false), ("oracle", false), ("oracle", true)] {
+        let out = dir.path().join("results");
+        let mut cmd = cargo_bin_cmd!("dna-assembler");
+        cmd.arg("pipeline")
+            .arg("--reference")
+            .arg(dir.path().join("missing.fna"))
+            .args(["--resolver", resolver, "--cut-inside-repeat"])
+            .arg("--results-dir")
+            .arg(&out);
+        if gen {
+            cmd.arg("--gen-train-data")
+                .arg("--train-data-dir")
+                .arg(dir.path().join("train"));
+        }
+        let output = cmd.assert().failure().get_output().clone();
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        // Rejected before the (missing) reference is read.
+        assert!(
+            stderr.contains("--cut-inside-repeat"),
+            "{resolver}: {stderr}"
+        );
+        assert!(!stderr.contains("panicked"), "stderr: {stderr}");
+        assert!(!out.exists() && !dir.path().join("train").exists());
+    }
+}
+
+#[test]
+fn cut_inside_repeat_reports_its_cuts() {
+    let dir = tempfile::tempdir().unwrap();
+    let (plain_log, _) = pipeline_run(dir.path(), "plain", "maxcov", &[]);
+    let (log, contigs) = pipeline_run(dir.path(), "rule", "maxcov", &["--cut-inside-repeat"]);
+    assert!(!plain_log.contains("Cut inside repeat"), "{plain_log}");
+    assert!(log.contains("Branch resolver: maxcov"), "{log}");
+    assert!(log.contains("Cut inside repeat: "), "{log}");
+    assert!(contigs.starts_with(b">"));
+}
+
+#[test]
+fn multi_record_reference_is_joined_with_n() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut rng = StdRng::seed_from_u64(29);
+    let chr = random_seq(&mut rng, 2000);
+    let plasmid = random_seq(&mut rng, 1500);
+    let fasta = dir.path().join("two_records.fna");
+    fs::write(&fasta, format!(">chr\n{chr}\n>plasmid\n{plasmid}\n")).unwrap();
+    let out = dir.path().join("results");
+    let output = cargo_bin_cmd!("dna-assembler")
+        .arg("pipeline")
+        .arg("--reference")
+        .arg(&fasta)
+        .args(["--kmer-length", "21", "--coverage", "30", "--seed", "3"])
+        .arg("--results-dir")
+        .arg(&out)
+        .assert()
+        .success()
+        .get_output()
+        .clone();
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    // 2000 + 1 + 1500 bp; ceil(3501 x 30 / 150) = 701 reads.
+    assert!(stdout.contains("Reference length: 3501 bp"), "{stdout}");
+    assert!(stdout.contains("Simulated 701 reads"), "{stdout}");
+    let contigs = fs::read_to_string(out.join("contigs.fasta")).unwrap();
+    for seq in contigs.lines().filter(|l| !l.starts_with('>')) {
+        assert!(
+            chr.contains(seq) || plasmid.contains(seq),
+            "contig crosses the record boundary: {seq}"
+        );
+    }
+}
+
+#[cfg(feature = "ml")]
+#[test]
+fn decision_log_holds_the_cuts_inside_repeats() {
+    use dna_assembler::pipeline::training_data::find_ground_truth;
+    let dir = tempfile::tempdir().unwrap();
+    let tsv = dir.path().join("decisions.tsv");
+    let rule = ["--cut-inside-repeat"];
+    let (_, plain) = pipeline_run(dir.path(), "plain", "model", &rule);
+    let (log, logged) = pipeline_run(
+        dir.path(),
+        "logged",
+        "model",
+        &[
+            "--cut-inside-repeat",
+            "--decision-log",
+            tsv.to_str().unwrap(),
+        ],
+    );
+    assert_eq!(plain, logged, "contigs differ with the log");
+
+    let number_after = |prefix: &str| -> usize {
+        let i = log
+            .find(prefix)
+            .unwrap_or_else(|| panic!("{prefix}: {log}"))
+            + prefix.len();
+        log[i..].split(' ').next().unwrap().parse().unwrap()
+    };
+    let model = number_after("Model: ");
+    let cut = number_after("Cut inside repeat: ");
+    assert!(cut > 0, "no cut inside a repeat: {log}");
+
+    let genome = genome_with_repeats();
+    let text = fs::read_to_string(&tsv).unwrap();
+    let rows: Vec<Vec<&str>> = text
+        .lines()
+        .skip(1)
+        .map(|l| l.split('\t').collect())
+        .collect();
+    assert_eq!(rows.len(), model + cut);
+    let repeat: Vec<&Vec<&str>> = rows.iter().filter(|r| r[8] == "repeat").collect();
+    assert_eq!(repeat.len(), cut);
+    let mut counts = [0usize; 3];
+    for r in &repeat {
+        assert_eq!(r[0], "model");
+        assert_eq!((r[6], r[7]), ("NA", "NA"));
+        let label = find_ground_truth(r[10], &genome, r[5].as_bytes());
+        assert_eq!(r[9], label.to_csv_value().0, "{r:?}");
+        counts[match r[9] {
+            "ambiguous" => 1,
+            "NA" => 2,
+            _ => 0,
+        }] += 1;
+    }
+    let [k, a, n] = counts;
+    assert!(
+        log.contains(&format!(
+            "Cut inside repeat: {cut} of {} decisions (label Known {k}, Ambiguous {a}, NotFound {n})",
+            model + cut
+        )),
+        "{log}"
+    );
+    assert!(
+        log.contains(&format!(
+            "; cut inside repeat {cut}: Known {k}, Ambiguous {a}, NotFound {n})"
+        )),
+        "{log}"
+    );
 }

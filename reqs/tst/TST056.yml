@@ -1,0 +1,23 @@
+active: true
+derived: false
+header: |
+  Cięcie wewnątrz powtórzenia
+level: '1.20'
+links:
+- REQ056: a46runMBiLTTzcr4iOSbRne59lDElBzzU10oTSCPoG0=
+normative: true
+ref: ''
+references:
+- path: src/pipeline/resolver.rs
+  type: file
+- path: tests/cli_pipeline.rs
+  type: file
+reviewed: ko0oITYAp48zPPes0Oom5oHLiBFKNJSAd3WYd8rrmYI=
+text: |
+  Testy Rust:
+
+  - reguła na genomie z 30 bp powtórzeniem w dwóch kopiach (okno z punktem zbiegu na pozycji 1: nie tnie; okno z samego powtórzenia: tnie; okno od źródła: nie tnie; okno krótsze niż k - 1: nie tnie): src/pipeline/resolver.rs::tests::repeat_rule_cuts_a_window_without_a_convergence_point
+  - opakowanie (okno z sekwencją sprzed powtórzenia: decyduje opakowany resolver; okno z samego powtórzenia: cięcie; rozgałęzienie bez 2 kandydatów nie jest liczone; nazwa opakowanego resolvera; linia "Cut inside repeat: 1 of 2 decisions"): src/pipeline/resolver.rs::tests::cut_inside_repeat_cuts_only_repeat_windows
+  - CLI, oba buildy (pipeline z --cut-inside-repeat i --resolver cut, oracle oraz oracle z --gen-train-data: kod != 0, stderr zawiera "--cut-inside-repeat", bez "panicked", katalogi wyników i CSV nie powstają; maxcov z flagą: stdout zawiera "Branch resolver: maxcov" i "Cut inside repeat: ", bez flagi nie zawiera "Cut inside repeat"): tests/cli_pipeline.rs::cut_inside_repeat_needs_model_or_maxcov, ::cut_inside_repeat_reports_its_cuts
+  - log z cięciami (wyrocznia z logiem w opakowaniu: wiersz decyzji z wyborem A i wiersz cięcia z chosen repeat, NA, etykietą ambiguous równą find_ground_truth i kontekstem 30 nt; linia "Cut inside repeat: 1 of 2 decisions (label Known 0, Ambiguous 1, NotFound 0)"): src/pipeline/resolver.rs::tests::cut_inside_repeat_logs_its_cuts_with_the_reference_label
+  - CLI z --features ml (pipeline --resolver model --cut-inside-repeat z --decision-log i bez: contigs.fasta identyczny; co najmniej jedno cięcie; wiersze logu = liczba z "Model:" + liczba z "Cut inside repeat:"; wierszy repeat tyle co cięć, każdy z NA i etykietą równą find_ground_truth; podział etykiet ciętych równy liczbom w liniach Cut inside repeat i Decision log:): tests/cli_pipeline.rs::decision_log_holds_the_cuts_inside_repeats

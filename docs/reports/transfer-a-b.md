@@ -245,6 +245,8 @@ Wielorekordowy plik FASTA (chromosom i plazmidy) jest sklejany w jedna
 sekwencje. Na granicach powstaja sztuczne k-mery i junctiony. Wplyw nie byl
 mierzony; spodziewany jest maly.
 
+**Uwaga o obecnym asemblerze:** asembler wstawia jedno `N` miedzy rekordy (REQ029), wiec dane generowane obecnym kodem nie maja k-merow z granic rekordow; dane opisane w tym raporcie powstaly bez separatora.
+
 ### 7.6 Augmentacja "RC"
 Wariant RC odwraca i komplementuje kazda sekwencje osobno, zachowujac
 kolejnosc kontekst, potem galaz. To nie jest prawdziwy widok z nici

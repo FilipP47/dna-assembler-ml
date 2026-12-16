@@ -4,7 +4,9 @@
 //! coverage filter): candidates, model scores and margin (`NA` for the
 //! oracle), choice (`-` for a cut) and the `find_ground_truth` label of the
 //! same context window, written as the `ground_truth` column of the training
-//! CSV. The log never changes a choice.
+//! CSV. With `--cut-inside-repeat` a decision cut by the repeat rule is also a
+//! row, with `NA` scores and margin and `repeat` as the choice (REQ056). The
+//! log never changes a choice.
 
 use std::fs::File;
 use std::io::{BufWriter, Write};
@@ -49,6 +51,7 @@ pub struct DecisionLog {
     chosen_is_label: usize,
     ambiguous: usize,
     not_found: usize,
+    repeat_cuts: Option<[usize; 3]>,
 }
 
 impl DecisionLog {
@@ -71,6 +74,7 @@ impl DecisionLog {
             chosen_is_label: 0,
             ambiguous: 0,
             not_found: 0,
+            repeat_cuts: None,
         })
     }
 
@@ -79,11 +83,48 @@ impl DecisionLog {
         find_ground_truth(context, &self.reference, candidates)
     }
 
+    /// Count rows cut by the repeat rule and report them in `summary`.
+    pub fn track_cut_inside_repeat(&mut self) {
+        self.repeat_cuts.get_or_insert([0; 3]);
+    }
+
+    /// Labels Known, Ambiguous, NotFound of rows cut by the repeat rule;
+    /// `None` without `track_cut_inside_repeat`.
+    pub fn repeat_cuts(&self) -> Option<[usize; 3]> {
+        self.repeat_cuts
+    }
+
     /// Write one row for `decision` with its `label`.
     ///
     /// # Errors
     /// The row cannot be written.
     pub fn record(&mut self, decision: &Decision, label: &GroundTruth) -> Result<()> {
+        let chosen = decision
+            .chosen
+            .map_or_else(|| "-".to_string(), |b| char::from(b).to_string());
+        self.write_row(decision, label, &chosen)
+    }
+
+    /// Write one row for a decision cut by the repeat rule before the
+    /// resolver saw it: choice `repeat`; `decision.chosen` is ignored.
+    ///
+    /// # Errors
+    /// The row cannot be written.
+    pub fn record_cut_inside_repeat(
+        &mut self,
+        decision: &Decision,
+        label: &GroundTruth,
+    ) -> Result<()> {
+        let counts = self.repeat_cuts.get_or_insert([0; 3]);
+        counts[match label {
+            GroundTruth::Known { .. } => 0,
+            GroundTruth::Ambiguous => 1,
+            GroundTruth::NotFound => 2,
+        }] += 1;
+        self.write_row(decision, label, "repeat")
+    }
+
+    fn write_row(&mut self, decision: &Decision, label: &GroundTruth, chosen: &str) -> Result<()> {
         match label {
             GroundTruth::Known { base, .. } => {
                 self.known += 1;
@@ -104,9 +145,6 @@ impl DecisionLog {
         let margin = decision
             .margin
             .map_or_else(|| "NA".to_string(), |m| format!("{m:.4}"));
-        let chosen = decision
-            .chosen
-            .map_or_else(|| "-".to_string(), |b| char::from(b).to_string());
         writeln!(
             self.out,
             "{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}\t{}",
@@ -135,11 +173,18 @@ impl DecisionLog {
             .with_context(|| format!("Cannot write decision log: {}", self.path.display()))
     }
 
-    /// One-line summary: rows, path, label counts and, on `Known` rows, how
-    /// often the choice equals the label.
+    /// One-line summary: rows, path, label counts, on `Known` rows how often
+    /// the choice equals the label and, with `track_cut_inside_repeat`, the
+    /// labels of the rows cut by the repeat rule.
     pub fn summary(&self) -> String {
+        let repeat = self.repeat_cuts.map_or_else(String::new, |[k, a, n]| {
+            format!(
+                "; cut inside repeat {}: Known {k}, Ambiguous {a}, NotFound {n}",
+                k + a + n
+            )
+        });
         format!(
-            "Decision log: {} rows -> {} (label Known {}, chosen = label {}; Ambiguous {}; NotFound {})",
+            "Decision log: {} rows -> {} (label Known {}, chosen = label {}; Ambiguous {}; NotFound {}{repeat})",
             self.rows,
             self.path.display(),
             self.known,
@@ -233,5 +278,39 @@ mod tests {
             .err()
             .unwrap();
         assert!(err.to_string().contains("Cannot create decision log"));
+    }
+
+    #[test]
+    fn repeat_cut_rows_are_marked_and_counted() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("log.tsv");
+        let mut log = DecisionLog::create(&path, "TTACGTACGTTTGGGGATTGGGGC".to_string()).unwrap();
+        let node = NodeId::encode(b"GGGG");
+        log.track_cut_inside_repeat();
+        assert_eq!(log.repeat_cuts(), Some([0, 0, 0]));
+
+        let amb = log.label("GGGG", b"AC");
+        log.record_cut_inside_repeat(&decision(&node, "GGGG", b"AC", &[], None), &amb)
+            .unwrap();
+        let known = log.label("ACGTACGT", b"AT");
+        log.record(
+            &decision(&node, "ACGTACGT", b"AT", &[0.5, 1.75], Some(b'T')),
+            &known,
+        )
+        .unwrap();
+        log.finish().unwrap();
+
+        let text = std::fs::read_to_string(&path).unwrap();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(
+            lines[1],
+            "model\tGGGG\t250\t4\t2\tAC\tNA\tNA\trepeat\tambiguous\tGGGG"
+        );
+        assert!(lines[2].contains("\tT\tT\t"), "{}", lines[2]);
+        assert_eq!(log.repeat_cuts(), Some([0, 1, 0]));
+        assert!(log.summary().ends_with(
+            "(label Known 1, chosen = label 1; Ambiguous 1; NotFound 0; \
+             cut inside repeat 1: Known 0, Ambiguous 1, NotFound 0)"
+        ));
     }
 }

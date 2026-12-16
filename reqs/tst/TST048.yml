@@ -4,12 +4,12 @@ header: |
   Błędy CLI dla resolverów
 level: 1.13
 links:
-- REQ048: qn5qIkfrww_YDf2MNeGCgDGItu4tU3FqcXG9zV2NYNw=
+- REQ048: 38BR_UWtBslSutkzb_z6gI4bIy_YFYicYVbddmXL7lg=
 normative: true
 ref: ''
 references:
 - path: tests/cli_pipeline.rs
   type: file
-reviewed: wvaCNKQJQ1WFVNb4o5G_NhWprY7qZmqOCvuLWSYYMLc=
+reviewed: lVMB59yHE4HkfbufC1n2-zRiqTaLU2s-0ZFQQ-3JiLs=
 text: |
-  tests/cli_pipeline.rs::gen_train_data_requires_cut_resolver (maxcov, oracle i model z --gen-train-data: kod != 0, stderr zawiera "--resolver cut" i "konteksty", bez "panicked", katalog CSV nie powstaje), ::oracle_without_reference_fails_cleanly (assemble --resolver oracle bez --reference: kod != 0, stderr zawiera "--reference", bez "panicked"; z -r ta sama komenda kończy się sukcesem), ::short_r_is_reference_in_every_command (--help podkomend simulate, assemble i pipeline pokazuje "-r, --reference" i nie pokazuje "-r, --results-dir").
+  tests/cli_pipeline.rs::gen_train_data_requires_cut_or_oracle_resolver (maxcov i model z --gen-train-data: kod != 0, stderr zawiera "--resolver cut", "--resolver oracle" i "konteksty", bez "panicked", katalog CSV nie powstaje), ::oracle_training_data_has_one_row_per_decision (pipeline --gen-train-data --resolver oracle: contigs.fasta identyczny jak bez --gen-train-data i inny niż z cut, CSV z tym samym nagłówkiem i tą samą liczbą wierszy co z cut), ::oracle_without_reference_fails_cleanly (assemble --resolver oracle bez --reference: kod != 0, stderr zawiera "--reference", bez "panicked"; z -r ta sama komenda kończy się sukcesem), ::short_r_is_reference_in_every_command (--help podkomend simulate, assemble i pipeline pokazuje "-r, --reference" i nie pokazuje "-r, --results-dir").

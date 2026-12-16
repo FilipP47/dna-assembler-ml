@@ -53,6 +53,16 @@ pub trait BranchResolver {
         None
     }
 
+    /// The decision log of `--decision-log`, if this resolver writes one.
+    fn decision_log(&self) -> Option<&DecisionLog> {
+        None
+    }
+
+    /// Mutable access to the decision log, if this resolver writes one.
+    fn decision_log_mut(&mut self) -> Option<&mut DecisionLog> {
+        None
+    }
+
     /// Called once after the traversal, before `summary`; flushes the
     /// decision log of resolvers that keep one.
     ///
@@ -272,15 +282,143 @@ impl BranchResolver for OracleResolver {
         ))
     }
 
+    fn decision_log(&self) -> Option<&DecisionLog> {
+        self.log.as_ref().map(|l| &l.log)
+    }
+
+    fn decision_log_mut(&mut self) -> Option<&mut DecisionLog> {
+        self.log.as_mut().map(|l| &mut l.log)
+    }
+
     fn finish(&mut self) -> Result<()> {
         self.log.as_mut().map_or(Ok(()), |l| l.log.finish())
+    }
+}
+
+/// Whether the context window `ctx` (the last at most `context_len` bases,
+/// ending with the junction node) lies entirely inside a repeat: no node of
+/// the window after the first has in-degree >= 2, and the first node is not
+/// a source (in-degree 0). A window shorter than k - 1 is never inside.
+pub fn context_inside_repeat(graph: &DeBruijnGraph, ctx: &str) -> bool {
+    let k1 = graph.k - 1;
+    let bytes = ctx.as_bytes();
+    if bytes.len() < k1 {
+        return false;
+    }
+    let in_degree = |p: usize| {
+        graph
+            .nodes
+            .get(&NodeId::encode(&bytes[p..p + k1]))
+            .map(|n| n.in_degree)
+    };
+    if in_degree(0) == Some(0) {
+        return false;
+    }
+    !(1..=bytes.len() - k1).any(|p| in_degree(p).is_some_and(|d| d >= 2))
+}
+
+/// Wraps another resolver and cuts at a junction whose context window lies
+/// inside a repeat (`context_inside_repeat`, `--cut-inside-repeat`);
+/// elsewhere the wrapped resolver decides. A cut decision is not passed to
+/// the wrapped resolver, so its counters omit it; when the wrapped resolver
+/// writes a decision log, the cut is a row there with choice `repeat`.
+pub struct CutInsideRepeat {
+    inner: Box<dyn BranchResolver>,
+    min_branch_coverage: u32,
+    context_len: usize,
+    junction_calls: usize,
+    cut: usize,
+}
+
+impl CutInsideRepeat {
+    /// Wrap `inner`, with the coverage filter and context window of `cfg`.
+    pub fn new(mut inner: Box<dyn BranchResolver>, cfg: &TrainingDataConfig) -> Self {
+        if let Some(log) = inner.decision_log_mut() {
+            log.track_cut_inside_repeat();
+        }
+        Self {
+            inner,
+            min_branch_coverage: cfg.min_branch_coverage,
+            context_len: cfg.context_len,
+            junction_calls: 0,
+            cut: 0,
+        }
+    }
+
+    /// Decisions at junctions so far, and how many of them were cut here.
+    pub fn counts(&self) -> (usize, usize) {
+        (self.junction_calls, self.cut)
+    }
+}
+
+impl BranchResolver for CutInsideRepeat {
+    fn name(&self) -> &'static str {
+        self.inner.name()
+    }
+
+    fn choose(
+        &mut self,
+        graph: &DeBruijnGraph,
+        node_id: &NodeId,
+        context: &str,
+    ) -> Result<Option<usize>> {
+        if let Some(branches) = candidate_branches(graph, node_id, self.min_branch_coverage) {
+            self.junction_calls += 1;
+            let ctx = &context[context.len().saturating_sub(self.context_len)..];
+            if context_inside_repeat(graph, ctx) {
+                self.cut += 1;
+                let resolver = self.inner.name();
+                if let Some(log) = self.inner.decision_log_mut() {
+                    let candidates: Vec<u8> = branches
+                        .iter()
+                        .map(|b| INDEX_TO_BASE[b.base_idx] as u8)
+                        .collect();
+                    let label = log.label(ctx, &candidates);
+                    let decision = Decision {
+                        resolver,
+                        node_id,
+                        contig_len: context.len(),
+                        context: ctx,
+                        candidates: &candidates,
+                        scores: &[],
+                        margin: None,
+                        chosen: None,
+                    };
+                    log.record_cut_inside_repeat(&decision, &label)?;
+                }
+                return Ok(None);
+            }
+        }
+        self.inner.choose(graph, node_id, context)
+    }
+
+    fn summary(&self) -> Option<String> {
+        let labels = self
+            .inner
+            .decision_log()
+            .and_then(DecisionLog::repeat_cuts)
+            .map_or_else(String::new, |[k, a, n]| {
+                format!(" (label Known {k}, Ambiguous {a}, NotFound {n})")
+            });
+        let line = format!(
+            "Cut inside repeat: {} of {} decisions{labels}",
+            self.cut, self.junction_calls
+        );
+        Some(match self.inner.summary() {
+            Some(inner) => format!("{inner}\n{line}"),
+            None => line,
+        })
+    }
+
+    fn finish(&mut self) -> Result<()> {
+        self.inner.finish()
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::infra::io::DnaRead;
+    use crate::infra::io::{join_records, DnaRead};
     use rand::{rngs::StdRng, Rng, SeedableRng};
 
     const K: usize = 21;
@@ -549,6 +687,164 @@ mod tests {
                 s.too_few_candidates,
                 s.decided
             )),
+            "{summary}"
+        );
+    }
+
+    #[test]
+    fn repeat_rule_cuts_a_window_without_a_convergence_point() {
+        let (genome, _) = two_copy_genome("AAAAA", 'T');
+        let graph = tiled_graph(&genome);
+        // Copy 1: unique upstream genome[0..200], repeat genome[200..230], tails from 230.
+        let merge = NodeId::encode(&genome.as_bytes()[200..200 + K - 1]);
+        assert_eq!(graph.nodes[&merge].in_degree, 2);
+        // The window holds the convergence point (position 1 onward): not inside.
+        assert!(!context_inside_repeat(&graph, &genome[199..230]));
+        // Only repeat bases after the convergence point: inside.
+        assert!(context_inside_repeat(&graph, &genome[200..230]));
+        assert!(context_inside_repeat(&graph, &genome[205..230]));
+        // A window starting at the genome's source is never inside.
+        let source = &genome[..K - 1];
+        assert_eq!(graph.nodes[&NodeId::encode(source.as_bytes())].in_degree, 0);
+        assert!(!context_inside_repeat(&graph, &genome[..30]));
+        // Shorter than k - 1.
+        assert!(!context_inside_repeat(&graph, &genome[205..210]));
+    }
+
+    #[test]
+    fn cut_inside_repeat_cuts_only_repeat_windows() {
+        let (genome, _) = two_copy_genome("AAAAA", 'T');
+        let graph = tiled_graph(&genome);
+        let cfg = TrainingDataConfig::default();
+        let oracle = OracleResolver::new(genome.clone(), &cfg);
+        let mut wrapped = CutInsideRepeat::new(Box::new(oracle), &cfg);
+        let split = node_of(&genome[200..230]);
+
+        // Upstream unique sequence in the window: the oracle decides (copy 1 -> A).
+        assert_eq!(
+            wrapped.choose(&graph, &split, &genome[100..230]).unwrap(),
+            Some(0)
+        );
+        // Repeat-only window: cut before the oracle is asked.
+        assert_eq!(
+            wrapped.choose(&graph, &split, &genome[200..230]).unwrap(),
+            None
+        );
+        // Not a junction: counted by neither.
+        let plain = &genome[250..300];
+        assert_eq!(
+            wrapped.choose(&graph, &node_of(plain), plain).unwrap(),
+            None
+        );
+        assert_eq!(wrapped.counts(), (2, 1));
+        assert_eq!(wrapped.name(), "oracle");
+        assert_eq!(
+            wrapped.summary().unwrap(),
+            "Cut inside repeat: 1 of 2 decisions"
+        );
+    }
+
+    #[test]
+    fn record_boundary_is_crossed_by_no_kmer_label_or_oracle() {
+        let mut rng = StdRng::seed_from_u64(21);
+        let repeat = random_seq(&mut rng, 30);
+        // Record 1 has the repeat twice inside (followed by A and C) and ends with it; record 2 starts with A.
+        let r1 = format!(
+            "{}{repeat}A{}{repeat}C{}{repeat}",
+            random_seq(&mut rng, 100),
+            random_seq(&mut rng, 100),
+            random_seq(&mut rng, 100)
+        );
+        let r2 = format!("A{}", random_seq(&mut rng, 200));
+        let joined = String::from_utf8(join_records(&[
+            DnaRead::new("chr", r1.clone()),
+            DnaRead::new("p", r2.clone()),
+        ]))
+        .unwrap();
+        assert_eq!(joined, format!("{r1}N{r2}"));
+
+        // No k-mer spans the N: every edge is in a contig, and every contig lies in one record.
+        let graph = tiled_graph(&joined);
+        for c in contigs(&graph, &mut CutResolver) {
+            assert!(
+                r1.contains(&c) || r2.contains(&c),
+                "contig crosses the boundary: {c}"
+            );
+        }
+
+        // The end of record 1 is a junction (A and C from the inner copies); its
+        // context occurs only there, followed by N, so it has no label.
+        let end = node_of(&r1);
+        assert_eq!(graph.nodes[&end].out_degree, 2);
+        assert!(graph.nodes[&end].unknown_successor);
+        let ctx = &r1[r1.len() - 100..];
+        assert_eq!(
+            find_ground_truth(ctx, &joined, b"AC"),
+            GroundTruth::NotFound
+        );
+        let cfg = TrainingDataConfig::default();
+        let mut oracle = OracleResolver::new(joined.clone(), &cfg);
+        assert_eq!(oracle.choose(&graph, &end, ctx).unwrap(), None);
+        // Joined without the separator, the label would come from record 2.
+        let glued = format!("{r1}{r2}");
+        assert!(matches!(
+            find_ground_truth(ctx, &glued, b"AC"),
+            GroundTruth::Known { base: b'A', .. }
+        ));
+        let mut glued_oracle = OracleResolver::new(glued, &cfg);
+        assert_eq!(glued_oracle.choose(&graph, &end, ctx).unwrap(), Some(0));
+
+        // A read ending exactly on the N: its k-mers stop before the N, and the
+        // node before the N is flagged.
+        let read = &joined[r1.len() - 59..=r1.len()];
+        assert!(read.ends_with('N'));
+        let single = graph_from(&[(read.to_string(), 2)]);
+        assert_eq!(single.edge_count(), 59 - K + 1);
+        assert!(single.nodes[&end].unknown_successor);
+    }
+
+    #[test]
+    fn cut_inside_repeat_logs_its_cuts_with_the_reference_label() {
+        let (genome, _) = two_copy_genome("AAAAA", 'T');
+        let graph = tiled_graph(&genome);
+        let cfg = TrainingDataConfig::default();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("log.tsv");
+        let log = DecisionLog::create(&path, genome.clone()).unwrap();
+        let oracle = OracleResolver::new(genome.clone(), &cfg).with_decision_log(log);
+        let mut wrapped = CutInsideRepeat::new(Box::new(oracle), &cfg);
+        let split = node_of(&genome[200..230]);
+
+        assert_eq!(
+            wrapped.choose(&graph, &split, &genome[100..230]).unwrap(),
+            Some(0)
+        );
+        let inside = &genome[200..230];
+        assert_eq!(wrapped.choose(&graph, &split, inside).unwrap(), None);
+        wrapped.finish().unwrap();
+
+        let text = std::fs::read_to_string(&path).unwrap();
+        let rows: Vec<&str> = text.lines().skip(1).collect();
+        assert_eq!(rows.len(), 2);
+        assert!(rows[0].contains("\tA\tA\t"), "{}", rows[0]);
+        let label = find_ground_truth(inside, &genome, b"AC");
+        assert_eq!(label, GroundTruth::Ambiguous);
+        assert_eq!(
+            rows[1],
+            format!(
+                "oracle\t{}\t30\t30\t2\tAC\tNA\tNA\trepeat\tambiguous\t{inside}",
+                split.decode()
+            )
+        );
+        let summary = wrapped.summary().unwrap();
+        assert!(
+            summary.ends_with(
+                "Cut inside repeat: 1 of 2 decisions (label Known 0, Ambiguous 1, NotFound 0)"
+            ),
+            "{summary}"
+        );
+        assert!(
+            summary.contains("; cut inside repeat 1: Known 0, Ambiguous 1, NotFound 0)"),
             "{summary}"
         );
     }

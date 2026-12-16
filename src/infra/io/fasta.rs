@@ -9,8 +9,8 @@
 //!   - Empty records (header with no sequence) are skipped. Sequence lines
 //!     before the first header are prepended to the first record (dropped
 //!     when the file has no header).
-//!   - Each record becomes a separate `DnaRead`; `main.rs` concatenates all
-//!     records of a reference FASTA with no separator (REQ029).
+//!   - Each record becomes a separate `DnaRead`; `join_records` joins the
+//!     records of a reference FASTA with a single `N` between them (REQ029).
 
 use anyhow::{Context, Result};
 use std::{
@@ -142,6 +142,20 @@ impl ReadWriter for FastaWriter {
     }
 }
 
+/// Join reference records into one sequence with a single `N` between
+/// consecutive records (REQ029). No k-mer of the graph and no context found
+/// in the reference spans a record boundary, because both are ACGT only.
+pub fn join_records(records: &[DnaRead]) -> Vec<u8> {
+    let mut seq = Vec::with_capacity(records.iter().map(|r| r.sequence.len() + 1).sum());
+    for (i, record) in records.iter().enumerate() {
+        if i > 0 {
+            seq.push(b'N');
+        }
+        seq.extend_from_slice(record.sequence.as_bytes());
+    }
+    seq
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,5 +198,18 @@ mod tests {
         let f = write_temp_fasta("; comment\n>r1\n\nACGT\n");
         let reads = FastaReader.parse(f.path()).unwrap();
         assert_eq!(reads[0].sequence, "ACGT");
+    }
+
+    #[test]
+    fn records_are_joined_with_a_single_n() {
+        let f = write_temp_fasta(">chr\nACGT\nAC\n>plasmid1\nGGG\n>plasmid2\nTT\n");
+        let records = FastaReader.parse(f.path()).unwrap();
+        assert_eq!(join_records(&records), b"ACGTACNGGGNTT");
+        let one = write_temp_fasta(">chr\nACGT\n");
+        assert_eq!(
+            join_records(&FastaReader.parse(one.path()).unwrap()),
+            b"ACGT"
+        );
+        assert!(join_records(&[]).is_empty());
     }
 }
