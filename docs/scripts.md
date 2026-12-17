@@ -23,7 +23,7 @@ Każde `*_array.sh` to opakowanie SLURM dla `tasks/<zadanie>.sh`; `run_local.sh`
 | Skrypt | Co robi | Wejście | Wyjście | Kiedy użyć |
 |---|---|---|---|---|
 | `config.sh` | Wspólne zmienne: `HPC_USER`, `HPC_HOST`, `ROOT`, `DEVICE`, `CORES`, `SEEDS`, `MASH_BIN`, katalogi; wczytuje opcjonalny `config.local.sh` (szablon `config.example.sh`) | zmienne środowiska | zmienne eksportowane | Źródłowany przez pozostałe skrypty |
-| `build.sh` | `cargo build --release --locked` | kod Rust | `target/release/dna-assembler` | Przed generacją CSV |
+| `build.sh` | `cargo build --release --locked --features ml`, pod `sbatch` z `--offline` | kod Rust, toolchain z `rust-toolchain.toml` | `target/release/dna-assembler` | Przed generacją CSV i testem dymnym asemblacji |
 | `groupA_full_gen_array.sh`, `groupB_full_gen_array.sh` (`tasks/gen_group_{a,b}.sh`) | CSV dla jednego genomu puli | `full_pool_100.txt`, FASTA | `data/training/<akcesja>_training.csv` | Generacja danych A/B |
 | `train_full_array.sh` (`tasks/train_full.sh`) | Trening 4 wariantów (A/B x farthest/random) | `group_*/*_train/` | `results/checkpoints/` | Główny wynik transferu |
 | `evaluate_zero_shot.sh` (`tasks/eval_zero_shot.sh`) | Zero-shot 4 wariantów | checkpointy, `group_*/*_test/` | `results/eval_<wariant>/*.json` | Po treningu |
@@ -48,6 +48,19 @@ Zestawy w `tuning_sets.tsv` ([reports/model-tuning.md](reports/model-tuning.md))
 - `glasser` (9 konfiguracji): etapy 1-3 strojenia na węźle glasser, trening i test na grupie A farthest (sekcje 3, 4 i 8).
 - `h32_variants` (7 konfiguracji, w tym `h32_ctrl` i `h32_no_rc`): warianty modelu i protokołu względem konfiguracji kontrolnej ctrl na węźle h32, grupa A farthest (sekcja 9).
 - `h32_confirm` (9 konfiguracji): ctrl, no_rc i noaug trenowane i testowane na A random, B farthest i B random (sekcja 10).
+
+## Dane z resolverów oracle i cut
+
+Opis, założenia limitów czasu i kolejność poleceń: [experiments/hpc/README.md](../experiments/hpc/README.md), sekcja "Dane z resolverów oracle i cut".
+
+| Skrypt | Co robi | Wejście | Wyjście | Kiedy użyć |
+|---|---|---|---|---|
+| `smoke_test_assembly.sh` | Jeden genom z `cut`, `oracle`, `maxcov` i `model`, z `--decision-log` i `--cut-inside-repeat`; liczba kontigów, N50, liczniki, kontrola zasad `N`; różna liczba wierszy CSV z `cut` i `oracle` daje tylko ostrzeżenie | binarka, FASTA (`REFERENCE`) | `results/smoke_assembly/summary.tsv` | Po `build.sh`, przed generacją |
+| `resolver_data_gen_array.sh` (`tasks/gen_resolver_data.sh`) | CSV jednego genomu z `--resolver $DATA_VARIANT` (`oracle`: pule A i B, `cut`: pula A); limit 40 min (uzasadnienie w README) | `full_pool_100.txt`, FASTA | `data/training/<wariant>/<akcesja>_training.csv` | Generacja danych |
+| `organize_resolver_data.sh` | Sprawdzenie, że każdy genom puli ma niepusty CSV (inaczej lista braków i kod 1), potem symlinki CSV według list podziału | `output/*.txt`, CSV | `data/training/<wariant>/group_{a,b}/<podział>_{train,test}/` | Po generacji, przed treningiem |
+| `resolver_data_runs.tsv` | 15 przebiegów: nazwa, podział, dane, ziarno, flagi treningu i ewaluacji; kolejność wierszy to kolejność zadań | - | - | Czytany przez trening i ewaluację |
+| `resolver_data_train_array.sh` (`tasks/train_resolver_data.sh`) | Trening jednego wiersza `resolver_data_runs.tsv`; w logu `git_head`, węzeł, procesor, GPU | `<podział>_train/` | `results/resolver_data/<run_name>/checkpoints/` | Po `organize_resolver_data.sh` |
+| `resolver_data_eval_array.sh` (`tasks/eval_resolver_data.sh`) | Trafność na CSV testowych z `TEST_VARIANT=oracle` albo `cut` | checkpoint, `<podział>_test/` | `results/resolver_data/<run_name>/eval_<wariant>/` | Po treningu |
 
 ## Weryfikacja i agregacja
 

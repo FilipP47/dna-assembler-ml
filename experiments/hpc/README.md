@@ -86,7 +86,7 @@ Zasoby żądane w nagłówkach `#SBATCH` skryptów:
 |---|---|---|---|---|---|---|---|
 | Pobranie i Mash (A, B) | `data/genomes_ecoli/groupA_download_and_mash.sh`, `data/genomes_enterobacteriaceae/groupB_download_and_mash.sh` | cpu | 8 | 16 GB | - | 3 h | - |
 | Filtr i losowanie B | `data/genomes_enterobacteriaceae/groupB_filter_and_sample.sh` | cpu | 4 | 8 GB | - | 1 h | - |
-| Build | `build.sh` | cpu | 8 | 8 GB | - | 15 min | - |
+| Build | `build.sh` | cpu | 8 | 8 GB | - | 30 min | - |
 | Generacja CSV | `groupA_full_gen_array.sh`, `groupB_full_gen_array.sh` | cpu | 4 | 8 GB | - | 20 min | `1-100%10` |
 | Trening 4 wariantów | `train_full_array.sh` | gpu-m | 8 | 32 GB | 1 | 6 h | `1-4` |
 | Ewaluacja zero-shot | `evaluate_zero_shot.sh` | gpu-m | 4 | 16 GB | 1 | 30 min | `1-4` |
@@ -95,8 +95,14 @@ Zasoby żądane w nagłówkach `#SBATCH` skryptów:
 | Solo | `solo_train_array.sh` | cpu | 4 | 8 GB | - | 30 min | `1-190%20` |
 | Test środowiska | `smoke_test_train.sh` | cpu | 4 | 8 GB | - | 20 min | - |
 | Strojenie | `tune_array.sh` | gpu-m (`--nodelist=glasser`) | 8 | 32 GB | 1 | 10 h | podawana w `sbatch` |
+| Test dymny asemblacji | `smoke_test_assembly.sh` | cpu | 3 | 8 GB | - | 1 h 30 min | - |
+| Generacja CSV oracle i cut | `resolver_data_gen_array.sh` | cpu | 3 | 8 GB | - | 40 min | podawana w `sbatch` |
+| Trening na CSV oracle i cut | `resolver_data_train_array.sh` | gpu-m | 8 | 32 GB | 1 | 10 h | `1-15` (w sekcji "Kolejność poleceń" `1-15%4`) |
+| Ewaluacja na CSV oracle i cut | `resolver_data_eval_array.sh` | gpu-m | 4 | 16 GB | 1 | 30 min | podawana w `sbatch` |
 
 Limit czasu to górna granica w kolejce, a nie zmierzony czas. Solo to 190 zadań (`solo_organisms.txt` A i B, 5 ziaren na genom, `generate_task_lists.sh`), z których SLURM uruchamia najwyżej 20 równocześnie. Trening działa też na CPU (`DEVICE=cpu`).
+
+Limity skryptów danych z resolverów oracle i cut to szacunki, nie pomiary na HPC: build 30 min (z `--features ml`, czyli z kompilacją `tract-onnx`; czasu builda na HPC nie mierzono), trening 10 h jak w `tune_array.sh` dla tej samej liczby epok, ewaluacja 30 min jak w `evaluate_zero_shot.sh`, test dymny asemblacji 1 h 30 min (pięć przebiegów jednego genomu; czasu wariantów `model` nie mierzono). Uzasadnienie limitu generacji CSV: sekcja "Generacja CSV".
 
 ## Determinizm i odtworzenie wyniku A farthest
 
@@ -130,7 +136,116 @@ Commit `b3e2d48` (2026-09-07, po treningach grup A i B) przeniósł `ml/` na pro
 
 Numpy zależy od wersji Pythona, a nie od grupy: 2.4.6 dla Pythona < 3.12, 2.5.3 dla 3.12 i nowszych. Na macOS grupa `cpu` instaluje torch 2.14.0. Treningi od `b3e2d48` są odtwarzalne co do wersji pakietów; treningi grup A i B nie są, a torch między wersjami zmienia czasem domyślne zachowanie niektórych operacji.
 
-Po stronie Rusta `Cargo.lock` jest w repo, a `Dockerfile` i `build.sh` budują z `cargo build --release --locked`, więc wersje crate'ów są przypięte.
+Po stronie Rusta `Cargo.lock` jest w repo, a `Dockerfile` i `build.sh` budują z `cargo build --release --locked`, więc wersje crate'ów są przypięte. Wersję kompilatora przypina `rust-toolchain.toml` (1.91.1); budowanie na HPC opisuje sekcja "Dane z resolverów oracle i cut".
+
+## Dane z resolverów oracle i cut
+
+Skrypty tej sekcji porównują trening na CSV wygenerowanych z `--resolver oracle` i z `--resolver cut` (opis resolverów: [docs/assembler.md](../../docs/assembler.md), sekcja "Resolvery gałęzi"). Każdy przebieg ma walidację po genomach (`--split_by genome`); wartość domyślna `--split_by` w `ml/main.py` pozostaje `row`.
+
+### Build na HPC
+
+Kompilator jest przypięty w `rust-toolchain.toml` (kanał 1.91.1, komponenty `rustfmt` i `clippy`). Węzły obliczeniowe nie mają dostępu do sieci, więc toolchain i zależności pobiera się raz na węźle logowania:
+
+```
+rustup toolchain install 1.91.1 --profile minimal --component rustfmt,clippy
+cd "$ROOT" && cargo fetch --locked
+```
+
+`build.sh` buduje `cargo build --release --locked --features ml`. Pod `sbatch` dodaje `--offline` i przed budowaniem sprawdza, czy toolchain z `rust-toolchain.toml` jest zainstalowany; uruchomiony bezpośrednio buduje z dostępem do sieci. `OFFLINE=0|1` zmienia to zachowanie, a `CARGO_FEATURES` zmienia listę features (pusta wartość daje build bez `ml`, czyli bez `--resolver model`). Do logu trafiają wersja `rustc` i hash commitu.
+
+### Test dymny asemblacji
+
+`smoke_test_assembly.sh` uruchamia zbudowaną binarkę na jednym genomie (`--k 21 --coverage 100`, jak przy generacji CSV) w pięciu wariantach: `cut` z `--gen-train-data`, `oracle` z `--decision-log` i `--gen-train-data`, `maxcov` z `--cut-inside-repeat`, `model` z `--decision-log` oraz `model` z `--decision-log` i `--cut-inside-repeat`. Domyślny genom to pierwszy genom z listy puli A, a po niej puli B, którego FASTA ma co najmniej 2 rekordy, więc sprawdzany jest separator `N` między rekordami. Gdy takiego genomu nie ma, test kończy się błędem; `REFERENCE=<plik>` wskazuje genom jawnie. Warianty `model` są oznaczane jako `skipped`, gdy binarka nie ma feature `ml`.
+
+Wyniki trafiają do `results/smoke_assembly/` w `$ROOT`: katalog na wariant (`contigs.fasta`, `stdout.log`, CSV, log decyzji) i `summary.tsv` z kolumnami `run`, `status`, `contigs`, `total_length`, `n50`, `branching`, `n_in_contigs`, `csv_rows`, `decision_log_rows`. Linie `Oracle:`, `Decision log:` i `Cut inside repeat:` z wyjścia asemblera są przepisywane do logu zadania. Test kończy się błędem, gdy któryś wariant zakończy się błędem albo gdy kontig zawiera zasadę `N`. Gdy CSV z `cut` i `oracle` mają różną liczbę wierszy, test wypisuje obie liczby i ostrzeżenie, ale się nie przerywa: równość zmierzono tylko na jednym genomie.
+
+### Pliki FASTA i pula genomów
+
+Skrypty generacji i test dymny czytają genom `<akcesja>` z pliku `$ROOT/experiments/hpc/data/genomes_ecoli/fasta/<akcesja>.fna` (grupa A) albo `$ROOT/experiments/hpc/data/genomes_enterobacteriaceae/fasta/<akcesja>.fna` (grupa B). Katalogi `fasta/` tworzą skrypty pobierania i nie są w gicie.
+
+Katalog `fasta/` może zawierać więcej genomów niż pula: `groupA_download_and_mash.sh` pobiera do 200 kandydatów, a `groupB_download_and_mash.sh` 200 genomów z `sampled_pool.tsv`. Pulę 100 genomów grupy wylosował `select_split.py` po usunięciu prawie identycznych genomów (argumentów faktycznego wywołania nie zapisano, zob. sekcja "Kolejność uruchamiania"), ale jej nie zapisuje; pula z faktycznego przebiegu jest w śledzonym pliku `data/genomes_<grupa>/full_pool_100.txt`, po jednej akcesji w wierszu. Skrypty biorą wyłącznie akcesje z tej listy, a pozostałe pliki FASTA w katalogu pomijają. Numer zadania tablicy `resolver_data_gen_array.sh` wskazuje akcesję tak (puste wiersze listy są pomijane):
+
+- `DATA_VARIANT=oracle`: zadanie i ≤ 100 to wiersz i pliku `data/genomes_ecoli/full_pool_100.txt`, a zadanie 101-200 to wiersz i − 100 pliku `data/genomes_enterobacteriaceae/full_pool_100.txt`;
+- `DATA_VARIANT=cut`: zadanie i to wiersz i pliku `data/genomes_ecoli/full_pool_100.txt`.
+
+Akcesję zadania sprawdza się np. przez `sed -n '37p' data/genomes_ecoli/full_pool_100.txt`; zadanie wypisuje ją też w logu (`=== Task <i>/<n>: <wariant>, group <a|b>, <akcesja> ===`). Podziały (`output/*.txt`) to podzbiory tej samej puli.
+
+Pliki FASTA pobrane w innym klonie na scratchu podłącza się do nowego klona symlinkami, bez zmiany `ROOT` i bez zmian w plikach śledzonych przez git. `FASTA_SRC` to katalog `data` starego klona. Z korzenia nowego klona najpierw sprawdza się, czy pliki `.fna` leżą bezpośrednio w katalogach źródłowych:
+
+```
+FASTA_SRC=/net/obelix/homes/SCRATCH/$HPC_USER/dna-assembler/data
+ls "$FASTA_SRC/genomes_ecoli" | head -3
+ls "$FASTA_SRC/genomes_enterobacteriaceae" | head -3
+```
+
+Jeśli tak, symlinki tworzą polecenia:
+
+```
+ln -s "$FASTA_SRC/genomes_ecoli" experiments/hpc/data/genomes_ecoli/fasta
+ln -s "$FASTA_SRC/genomes_enterobacteriaceae" experiments/hpc/data/genomes_enterobacteriaceae/fasta
+echo 'experiments/hpc/data/genomes_*/fasta' >> .git/info/exclude
+```
+
+Jeśli pliki `.fna` są w podkatalogu `fasta/` katalogów źródłowych, w poleceniach `ln -s` ścieżką źródłową jest `"$FASTA_SRC/genomes_ecoli/fasta"` i `"$FASTA_SRC/genomes_enterobacteriaceae/fasta"`. Wpis w `.git/info/exclude` (lokalny, nieśledzony) ukrywa symlinki przed `git status`, więc nie zwiększają one `git_status_lines` w logach zadań. Kontrola, że każda akcesja puli ma plik:
+
+```
+for g in genomes_ecoli genomes_enterobacteriaceae; do
+    while read -r acc; do [ -s "experiments/hpc/data/$g/fasta/$acc.fna" ] || echo "brak: $g/$acc"; done < "experiments/hpc/data/$g/full_pool_100.txt"
+done
+```
+
+### Generacja CSV
+
+`resolver_data_gen_array.sh` (logika w `tasks/gen_resolver_data.sh`) generuje CSV jednego genomu na zadanie tablicy z `--resolver $DATA_VARIANT --gen-train-data`:
+
+- `DATA_VARIANT=oracle`: indeksy 1-100 to `data/genomes_ecoli/full_pool_100.txt`, 101-200 to `data/genomes_enterobacteriaceae/full_pool_100.txt`. Każdy z czterech podziałów (A farthest, A random, B farthest, B random) to 90 genomów treningowych i 10 testowych z puli 100 swojej grupy, więc te 200 genomów obejmuje trening, walidację i test wszystkich podziałów.
+- `DATA_VARIANT=cut`: indeksy 1-100 to pula grupy A, czyli trening, walidacja i test podziału A farthest.
+
+CSV trafiają do `data/training/<wariant>/<akcesja>_training.csv`, a kontigi do `results/gen_<wariant>/group_<a|b>/<akcesja>/`. Walidacji nie generuje się osobno: `--split_by genome` wydziela ją z genomów treningowych podczas treningu.
+
+Limit czasu zadania to 40 min. We wcześniejszych przebiegach generacji grupy A (`groupA_full_gen_array.sh`, 10 zadań naraz) czas na genom sięgał około 12 min (pomiar z logów zadań, które nie są w repozytorium). Generacja z `oracle` trwała 1,11 raza dłużej niż z `cut` (pomiar na jednym genomie), czyli szacunkowo do około 13,3 min na genom; limit 15 min byłby na granicy, a 40 min daje około 3-krotny zapas. Ten sam pomiar dał około 190 s na genom z `cut`, czyli szacunkowo około 211 s z `oracle`. Dla grupy B nie ma pomiaru; największy genom puli B ma 5 871 488 pz, 1,19 raza więcej niż średnia puli (`genome_sizes.tsv`), a rozmiarów genomów puli A repozytorium nie zawiera. Szacunki sum czasu (limit ich nie zmienia; dolna granica z czasu pojedynczego genomu, górna z 12 min na genom, dla `oracle` z 13,3 min): `oracle` to 200 zadań, od około 11,7 h do około 44,4 h czasu zadań, a przy `%10` od około 70 min do około 4,4 h; `cut` to 100 zadań, od około 5,3 h do około 20 h czasu zadań, a przy `%10` od około 32 min do około 2 h. Asembler działa w jednym wątku, a 3 rdzenie to zapas dla systemu plików i powłoki.
+
+Po generacji `organize_resolver_data.sh [oracle|cut]` (bez argumentów oba warianty) tworzy na węźle logowania symlinki według list podziału: `data/training/oracle/group_{a,b}/{farthest,random}_{train,test}/` i `data/training/cut/group_a/farthest_{train,test}/`. Przed utworzeniem katalogów sprawdza, czy każdy genom puli wariantu (`oracle`: pule A i B, `cut`: pula A) ma niepusty plik `data/training/<wariant>/<akcesja>_training.csv`; jeśli nie, wypisuje listę brakujących lub pustych plików i kończy się kodem 1 bez tworzenia symlinków.
+
+### Trening i ewaluacja
+
+Przebiegi definiuje `resolver_data_runs.tsv` (separator TAB, kolumny `run_name`, `split`, `data`, `seed`, `train_flags`, `eval_flags`). Wiersz danych o numerze n to zadanie n tablicy, a kolejność wierszy to kolejność priorytetów:
+
+| Zadania | Podział | Dane | Ziarna |
+|---|---|---|---|
+| 1-6 | A farthest | `cut` i `oracle` na przemian | 42, 123, 7 |
+| 7-9 | A random | `oracle` | 42, 123, 7 |
+| 10-12 | B farthest | `oracle` | 42, 123, 7 |
+| 13-15 | B random | `oracle` | 42, 123, 7 |
+
+Nazwa przebiegu to `<podział>_<dane>_s<ziarno>`, np. `a_farthest_oracle_s123`. Ziarna są te same co `SEEDS` w `config.sh`. Flagi treningu to flagi wiersza `h32_no_rc` z `tuning_sets.tsv` (konfiguracja modelu `models/mv1_group_a_farthest.onnx`) z dodanym `--split_by genome`; ewaluacja ma `--context_len 150`.
+
+`resolver_data_train_array.sh` (logika w `tasks/train_resolver_data.sh`) trenuje na `data/training/<dane>/<podział>_train/` i zapisuje checkpoint do `results/resolver_data/<run_name>/checkpoints/`. Korzysta z venv `tune_array.sh` (`$SCRATCH/venv-tune` albo `TUNE_VENV`) i wypisuje do logu `logs/resolver_train_<job>_<task>.out` linie `hostname`, `cpu_model`, `gpu`, `git_head`, `git_status_lines`, wersje torcha i CUDA, `run_name`, `split`, `data` i `seed`. Trening jest deterministyczny w obrębie jednego modelu GPU, a między modelami wyniki się różnią (sekcja "Determinizm i odtworzenie wyniku A farthest"), dlatego przebiegi porównywane ze sobą uruchamia się z tym samym `--nodelist`.
+
+`resolver_data_eval_array.sh` (logika w `tasks/eval_resolver_data.sh`) ocenia trafność checkpointu na CSV testowych jego podziału, wygenerowanych resolverem `TEST_VARIANT`: `oracle` dla wszystkich 15 przebiegów, `cut` tylko dla przebiegów A farthest (zadania 1-6; dla pozostałych zadanie kończy się błędem). Wyniki trafiają do `results/resolver_data/<run_name>/eval_<TEST_VARIANT>/<akcesja>.json` i `<akcesja>_predictions.csv`.
+
+`DRY_RUN=1` w `tasks/train_resolver_data.sh` i `tasks/eval_resolver_data.sh` wypisuje polecenia bez uruchamiania; działa poza SLURM-em, np. `DRY_RUN=1 ROOT=$(git rev-parse --show-toplevel) SLURM_ARRAY_TASK_ID=1 bash tasks/train_resolver_data.sh`.
+
+### Kolejność poleceń
+
+Na węźle logowania, z katalogu `experiments/hpc/`, po podłączeniu plików FASTA obu pul (sekcja "Pliki FASTA i pula genomów") i przygotowaniu venv `$SCRATCH/venv-tune` (sekcja "Strojenie"):
+
+```
+mkdir -p logs
+rustup toolchain install 1.91.1 --profile minimal --component rustfmt,clippy
+(cd ../.. && cargo fetch --locked)
+sbatch build.sh
+sbatch --dependency=afterok:<JOB_BUILD> smoke_test_assembly.sh
+sbatch --dependency=afterok:<JOB_BUILD> --export=ALL,DATA_VARIANT=oracle --array=1-200%10 resolver_data_gen_array.sh
+sbatch --dependency=afterok:<JOB_BUILD> --export=ALL,DATA_VARIANT=cut --array=1-100%10 resolver_data_gen_array.sh
+# po zakończeniu obu generacji
+bash organize_resolver_data.sh
+sbatch --nodelist=h32 --array=1-15%4 resolver_data_train_array.sh
+sbatch --dependency=afterok:<JOB_TRAIN> --export=ALL,TEST_VARIANT=oracle --array=1-15 resolver_data_eval_array.sh
+sbatch --dependency=afterok:<JOB_TRAIN> --export=ALL,TEST_VARIANT=cut --array=1-6 resolver_data_eval_array.sh
+```
+
+Bez SLURM-a te same zadania uruchamia `run_local.sh`, np. `DATA_VARIANT=cut bash run_local.sh gen_resolver_data 100`, `bash run_local.sh train_resolver_data 15`, `TEST_VARIANT=oracle bash run_local.sh eval_resolver_data 15`.
 
 ## Test dymny
 

@@ -6,7 +6,8 @@ set -euo pipefail
 
 usage() {
     echo "Usage: $0 <task> <n_tasks>" >&2
-    echo "  task: gen_group_a | gen_group_b | train_full | train_solo | train_repeat | eval_zero_shot | eval_repeats" >&2
+    echo "  task: gen_group_a | gen_group_b | gen_resolver_data | train_full | train_solo | train_repeat | train_resolver_data | eval_zero_shot | eval_repeats | eval_resolver_data" >&2
+    echo "  gen_resolver_data needs DATA_VARIANT=oracle|cut, eval_resolver_data TEST_VARIANT=oracle|cut" >&2
     exit 1
 }
 
@@ -24,7 +25,7 @@ if [ ! -f "$TASK_SCRIPT" ]; then
 fi
 
 case "$TASK" in
-    train_full|train_solo|train_repeat|eval_zero_shot|eval_repeats)
+    train_full|train_solo|train_repeat|train_resolver_data|eval_zero_shot|eval_repeats|eval_resolver_data)
         export UV_PROJECT_ENVIRONMENT="$ROOT/ml/.venv"
         echo "[$(date +%T)] uv sync ($ROOT/ml, group matching DEVICE=$DEVICE)..."
         uv sync --frozen --project "$ROOT/ml" $UV_SYNC_EXTRA_ARGS

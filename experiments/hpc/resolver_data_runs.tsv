@@ -1,0 +1,16 @@
+run_name	split	data	seed	train_flags	eval_flags
+a_farthest_cut_s42	group_a/farthest	cut	42	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment --no_rc --split_by genome	--context_len 150
+a_farthest_oracle_s42	group_a/farthest	oracle	42	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment --no_rc --split_by genome	--context_len 150
+a_farthest_cut_s123	group_a/farthest	cut	123	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment --no_rc --split_by genome	--context_len 150
+a_farthest_oracle_s123	group_a/farthest	oracle	123	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment --no_rc --split_by genome	--context_len 150
+a_farthest_cut_s7	group_a/farthest	cut	7	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment --no_rc --split_by genome	--context_len 150
+a_farthest_oracle_s7	group_a/farthest	oracle	7	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment --no_rc --split_by genome	--context_len 150
+a_random_oracle_s42	group_a/random	oracle	42	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment --no_rc --split_by genome	--context_len 150
+a_random_oracle_s123	group_a/random	oracle	123	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment --no_rc --split_by genome	--context_len 150
+a_random_oracle_s7	group_a/random	oracle	7	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment --no_rc --split_by genome	--context_len 150
+b_farthest_oracle_s42	group_b/farthest	oracle	42	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment --no_rc --split_by genome	--context_len 150
+b_farthest_oracle_s123	group_b/farthest	oracle	123	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment --no_rc --split_by genome	--context_len 150
+b_farthest_oracle_s7	group_b/farthest	oracle	7	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment --no_rc --split_by genome	--context_len 150
+b_random_oracle_s42	group_b/random	oracle	42	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment --no_rc --split_by genome	--context_len 150
+b_random_oracle_s123	group_b/random	oracle	123	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment --no_rc --split_by genome	--context_len 150
+b_random_oracle_s7	group_b/random	oracle	7	--epochs 150 --early_stop 150 --lr_schedule cosine --warmup_epochs 3 --n_blocks 4 --residual --context_len 150 --no_cov --augment --no_rc --split_by genome	--context_len 150
