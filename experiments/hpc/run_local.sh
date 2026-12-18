@@ -6,8 +6,8 @@ set -euo pipefail
 
 usage() {
     echo "Usage: $0 <task> <n_tasks>" >&2
-    echo "  task: gen_group_a | gen_group_b | gen_resolver_data | train_full | train_solo | train_repeat | train_resolver_data | eval_zero_shot | eval_repeats | eval_resolver_data" >&2
-    echo "  gen_resolver_data needs DATA_VARIANT=oracle|cut, eval_resolver_data TEST_VARIANT=oracle|cut" >&2
+    echo "  task: gen_group_a | gen_group_b | gen_resolver_data | train_full | train_solo | train_repeat | train_resolver_data | eval_zero_shot | eval_repeats | eval_resolver_data | export_onnx | assembly_eval_reads | assembly_eval" >&2
+    echo "  gen_resolver_data needs DATA_VARIANT=oracle|cut, eval_resolver_data TEST_VARIANT=oracle|cut, assembly_eval EVAL_TASKS=baseline|model" >&2
     exit 1
 }
 
@@ -29,6 +29,11 @@ case "$TASK" in
         export UV_PROJECT_ENVIRONMENT="$ROOT/ml/.venv"
         echo "[$(date +%T)] uv sync ($ROOT/ml, group matching DEVICE=$DEVICE)..."
         uv sync --frozen --project "$ROOT/ml" $UV_SYNC_EXTRA_ARGS
+        ;;
+    export_onnx)
+        export UV_PROJECT_ENVIRONMENT="$ROOT/ml/.venv"
+        echo "[$(date +%T)] uv sync ($ROOT/ml, group export)..."
+        uv sync --frozen --project "$ROOT/ml" --group export $UV_SYNC_EXTRA_ARGS
         ;;
 esac
 

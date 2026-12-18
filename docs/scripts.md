@@ -62,6 +62,24 @@ Opis, założenia limitów czasu i kolejność poleceń: [experiments/hpc/README
 | `resolver_data_train_array.sh` (`tasks/train_resolver_data.sh`) | Trening jednego wiersza `resolver_data_runs.tsv`; w logu `git_head`, węzeł, procesor, GPU | `<podział>_train/` | `results/resolver_data/<run_name>/checkpoints/` | Po `organize_resolver_data.sh` |
 | `resolver_data_eval_array.sh` (`tasks/eval_resolver_data.sh`) | Trafność na CSV testowych z `TEST_VARIANT=oracle` albo `cut` | checkpoint, `<podział>_test/` | `results/resolver_data/<run_name>/eval_<wariant>/` | Po treningu |
 
+## Ewaluacja asemblacji na genomach testowych
+
+Konfiguracje, odczyty, QUAST, dnaasm, zasoby z uzasadnieniem i kolejność poleceń: [experiments/hpc/README.md](../experiments/hpc/README.md), sekcja "Ewaluacja asemblacji na genomach testowych". Ścieżka `<ewaluacja>` to katalog ewaluacji (`EVAL_DIR`, domyślnie `results/assembly_eval`).
+
+| Skrypt | Co robi | Wejście | Wyjście | Kiedy użyć |
+|---|---|---|---|---|
+| `assembly_eval_tasks.py` | Listy zadań: 38 unikalnych genomów testowych czterech podziałów, 190 zadań bez modeli, 600 zadań z modelami | `output/test_*_10.txt`, `resolver_data_runs.tsv` | `<ewaluacja>/genomes.tsv`, `tasks_baseline.tsv`, `tasks_model.tsv` | Na węźle logowania, przed tablicami |
+| `onnx_export_array.sh` (`tasks/export_onnx.sh`) | Eksport najlepszego checkpointu każdego z 15 przebiegów przez `ml/main.py export`, na CPU | `results/resolver_data/<run_name>/checkpoints/*best.pt`, venv `$SCRATCH/venv-export` | `results/resolver_data/onnx/<run_name>.onnx`, `<run_name>.md5` | Po treningu na CSV oracle i cut |
+| `assembly_eval_reads_array.sh` (`tasks/assembly_eval_reads.sh`) | Jeden zestaw odczytów na genom (`simulate`, pokrycie 100x, ziarno 42) z md5 | `genomes.tsv`, FASTA | `<ewaluacja>/reads/<akcesja>.fasta`, `.fasta.md5` | Przed tablicami asemblacji |
+| `assembly_eval_array.sh` (`tasks/assembly_eval.sh`) | Jeden wiersz pliku zadań (`EVAL_TASKS=baseline` albo `model`): asemblacja pod `time -v`, kontrola md5 odczytów i modelu, w przebiegu głównym QUAST z `--min-contig 500` i 21 | plik zadań, odczyty, ONNX, QUAST | `<ewaluacja>/runs/<akcesja>/<konfiguracja>[@<przebieg>]/<main\|analysis>/` | Po odczytach (i eksporcie dla modeli) |
+| `tasks/assembly_eval_lib.sh` | Wspólne parametry (k, pokrycie, ziarno, warianty QUAST), polecenia asemblera, `simulate` i QUAST, kontrole md5 | - | - | Źródłowany przez zadania ewaluacji, `assembly_timing.sh` i `dnaasm_eval_local.sh` |
+| `dnaasm_eval_local.sh` | dnaasm lokalnie przez Docker (obraz przypięty digestem), bez pomiaru czasu i pamięci: odczyty z `simulate` sprawdzone md5 z HPC, usunięcie odwrotnych dopełnień (RC), QUAST z opcjami tablic; domyślnie 10 genomów A farthest | FASTA i `<akcesja>.fasta.md5` skopiowane z HPC, binarka z commita HPC, QUAST | `results/assembly_eval_dnaasm/runs/<akcesja>/dnaasm/main/` | Lokalnie, po tablicy odczytów na HPC |
+| `dedup_strands.py` | Usuwa odwrotne dopełnienia (RC) z kontigów dnaasm przed QUAST | `contigs.fasta` | `contigs.dedup.fasta`, `dedup.tsv` | Wywoływany przez `dnaasm_eval_local.sh` |
+| `assembly_timing.sh` | Pomiar czasu do pracy: jeden genom A farthest, 3 powtórzenia 6 konfiguracji asemblera, węzeł na wyłączność | odczyty, ONNX | `<ewaluacja>/timing/<job>/timing.tsv`, `node.tsv` | Po odczytach i eksporcie |
+| `aggregate_assembly_eval.py` | Wiersz na zadanie, średnie po ziarnach, porównanie z `maxcov` z testem znaków, liczniki logu decyzji, czasy z pomiaru, kontrole md5; z `--dnaasm-dir` także wyniki `dnaasm_eval_local.sh`; kod wyjścia 1 przy niezgodności | `<ewaluacja>/`, opcjonalnie `results/assembly_eval_dnaasm/` | `<ewaluacja>/summary/*.tsv` | Po tablicach, pomiarze czasu i lokalnym dnaasm |
+
+Testy generatora, poleceń zadania (`DRY_RUN=1`), skryptu `dnaasm_eval_local.sh` z zaślepkami `docker` i QUAST, deduplikacji i agregacji: `ml/tests/hpc/test_assembly_eval.py`.
+
 ## Weryfikacja i agregacja
 
 | Skrypt | Co robi | Wejście | Wyjście | Kiedy użyć |

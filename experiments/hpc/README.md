@@ -99,8 +99,14 @@ Zasoby żądane w nagłówkach `#SBATCH` skryptów:
 | Generacja CSV oracle i cut | `resolver_data_gen_array.sh` | cpu | 3 | 8 GB | - | 40 min | podawana w `sbatch` |
 | Trening na CSV oracle i cut | `resolver_data_train_array.sh` | gpu-m | 8 | 32 GB | 1 | 10 h | `1-15` (w sekcji "Kolejność poleceń" `1-15%4`) |
 | Ewaluacja na CSV oracle i cut | `resolver_data_eval_array.sh` | gpu-m | 4 | 16 GB | 1 | 30 min | podawana w `sbatch` |
+| Eksport ONNX przebiegów oracle i cut | `onnx_export_array.sh` | cpu | 2 | 8 GB | - | 20 min | `1-15` |
+| Odczyty genomów testowych | `assembly_eval_reads_array.sh` | cpu | 2 | 8 GB | - | 30 min | podawana w `sbatch` |
+| Asemblacje i QUAST genomów testowych | `assembly_eval_array.sh` | cpu | 3 | 8 GB | - | 1 h | podawana w `sbatch` |
+| Pomiar czasu asemblacji | `assembly_timing.sh` | cpu (`--exclusive`) | 4 | 16 GB | - | 3 h | - |
 
 Limit czasu to górna granica w kolejce, a nie zmierzony czas. Solo to 190 zadań (`solo_organisms.txt` A i B, 5 ziaren na genom, `generate_task_lists.sh`), z których SLURM uruchamia najwyżej 20 równocześnie. Trening działa też na CPU (`DEVICE=cpu`).
+
+Zasoby ewaluacji asemblacji uzasadnia sekcja "Ewaluacja asemblacji na genomach testowych", podsekcja "Zasoby i limity".
 
 Limity skryptów danych z resolverów oracle i cut to szacunki, nie pomiary na HPC: build 30 min (z `--features ml`, czyli z kompilacją `tract-onnx`; czasu builda na HPC nie mierzono), trening 10 h jak w `tune_array.sh` dla tej samej liczby epok, ewaluacja 30 min jak w `evaluate_zero_shot.sh`, test dymny asemblacji 1 h 30 min (pięć przebiegów jednego genomu; czasu wariantów `model` nie mierzono). Uzasadnienie limitu generacji CSV: sekcja "Generacja CSV".
 
@@ -246,6 +252,173 @@ sbatch --dependency=afterok:<JOB_TRAIN> --export=ALL,TEST_VARIANT=cut --array=1-
 ```
 
 Bez SLURM-a te same zadania uruchamia `run_local.sh`, np. `DATA_VARIANT=cut bash run_local.sh gen_resolver_data 100`, `bash run_local.sh train_resolver_data 15`, `TEST_VARIANT=oracle bash run_local.sh eval_resolver_data 15`.
+
+## Ewaluacja asemblacji na genomach testowych
+
+Skrypty tej sekcji składają genomy testowe czterech podziałów (A farthest, A random, B farthest, B random; listy `data/genomes_*/output/test_{farthest,random}_10.txt`) konfiguracjami bez modelu i modelami z treningów z sekcji "Dane z resolverów oracle i cut", a kontigi ocenia QUAST. Asembler dnaasm, z którym porównuje się kontigi, liczy się lokalnie (podsekcja "dnaasm"). Metryki i opcje QUAST są takie same jak w `experiments/eval_contigs.py` ([docs/scripts.md](../../docs/scripts.md), sekcja "Ewaluacja kontigów").
+
+### Konfiguracje i przebiegi
+
+| Konfiguracja | Polecenie | Przebieg analityczny |
+|---|---|---|
+| `cut` | `assemble --resolver cut` | - |
+| `maxcov` | `assemble --resolver maxcov` | - |
+| `maxcov_repeat` | `assemble --resolver maxcov --cut-inside-repeat` | - |
+| `oracle` | `assemble --resolver oracle --reference <FASTA>` | tak |
+| `model` | `assemble --resolver model --model <przebieg>.onnx` | tak |
+| `model_repeat` | `assemble --resolver model --model <przebieg>.onnx --cut-inside-repeat` | tak |
+
+Wszystkie polecenia `assemble` mają `--kmer-length 21`. Konfiguracje `cut`, `maxcov`, `maxcov_repeat` i `oracle` nie zależą od modelu i liczy się je raz na genom; dwa genomy grupy A (GCF_017639185.1 i GCF_041316455.1) są w obu podziałach A, więc unikalnych genomów testowych jest 38 (18 w grupie A, 20 w grupie B). `model` i `model_repeat` liczy się dla każdego przebiegu z `resolver_data_runs.tsv` na 10 genomach testowych podziału tego przebiegu: dla każdego podziału 3 ziarna modelu trenowanego na CSV z `oracle`, a dla A farthest także 3 ziarna modelu trenowanego na CSV z `cut`. Genom z obu podziałów A dostaje więc modele obu podziałów.
+
+Przebieg główny (`main`) nie ma `--decision-log`; z niego pochodzą metryki QUAST i czasy. Przebieg analityczny (`analysis`) konfiguracji `oracle`, `model` i `model_repeat` dodaje `--decision-log` (z `--reference`, z której log bierze etykiety) i nie uruchamia QUAST. Log nie zmienia wyborów (REQ055), więc kontigi obu przebiegów muszą mieć to samo md5; sprawdza to `aggregate_assembly_eval.py`.
+
+### Lista zadań
+
+`assembly_eval_tasks.py --out <katalog ewaluacji>` czyta listy testowe i `resolver_data_runs.tsv` i zapisuje trzy pliki TSV; wiersz danych n każdego z nich to zadanie n tablicy:
+
+- `genomes.tsv`: 38 wierszy (akcesja, grupa, plik FASTA, podziały genomu), tablica odczytów;
+- `tasks_baseline.tsv`: 190 wierszy, czyli 38 genomów razy 4 przebiegi główne (`oracle`, `maxcov`, `maxcov_repeat`, `cut`) i 1 analityczny (`oracle`);
+- `tasks_model.tsv`: 600 wierszy, czyli 15 przebiegów treningu razy 10 genomów testowych podziału razy 2 konfiguracje (`model`, `model_repeat`) razy 2 przebiegi (główny i analityczny); 480 z nich to modele trenowane na `oracle`, a 120 na `cut`.
+
+Kolumny plików zadań: `accession`, `group`, `config`, `model_run` (nazwa przebiegu z `resolver_data_runs.tsv` albo `-`), `run_kind` (`main` albo `analysis`) i `splits`. Przebiegi główne są przed analitycznymi, a w tablicy bez modeli `oracle` jest pierwszy, bo trwa najdłużej (211 s wobec 190 s, sekcja "Generacja CSV"). Liczby wierszy skrypt wypisuje na końcu; z nich bierze się zakres `--array`.
+
+### Odczyty
+
+Każdy genom ma jeden zestaw odczytów, wspólny dla wszystkich konfiguracji. `assembly_eval_reads_array.sh` (logika w `tasks/assembly_eval_reads.sh`) wywołuje `simulate --reference <FASTA> --coverage 100 --seed 42` (długość odczytu 150, wartość domyślna) i zapisuje `<katalog ewaluacji>/reads/<akcesja>.fasta` oraz jego md5 w `<akcesja>.fasta.md5`. To ta sama para `simulate` i `assemble` co w `eval_contigs.py`, tylko odczyty nie są kasowane, więc zmiana kodu Rust nie jest potrzebna. Każde zadanie asemblacji przed startem liczy md5 pliku odczytów, porównuje je z `<akcesja>.fasta.md5`, kończy się błędem przy niezgodności i zapisuje je jako `reads_md5`. Agregacja sprawdza, że wszystkie zadania genomu, także lokalny dnaasm, mają md5 z pliku `.md5`.
+
+Rozmiar plików odczytów to szacunek: na genomie syntetycznym o długości ok. 62 kpz plik odczytów przy pokryciu 100x miał ok. 130 bajtów na zasadę referencji (nagłówek z pozycją odczytu, 150 zasad, znaki nowej linii), a w genomie bakterii nagłówki są o kilka znaków dłuższe. Genom 5 Mpz daje więc ok. 0,65-0,7 GB, a 38 genomów ok. 25 GB (przy średniej puli B 4,93 Mpz z `genome_sizes.tsv`; rozmiarów puli A repozytorium nie zawiera).
+
+### Model ONNX
+
+`onnx_export_array.sh` (logika w `tasks/export_onnx.sh`) eksportuje najlepszy checkpoint każdego z 15 przebiegów (`results/resolver_data/<run_name>/checkpoints/*best.pt`, dokładnie jeden plik) przez `ml/main.py export`, czyli tą samą ścieżką co `models/mv1_group_a_farthest.onnx` ([docs/ml.md](../../docs/ml.md), sekcja "Model w repozytorium"). Wynik to `results/resolver_data/onnx/<run_name>.onnx` i `<run_name>.md5` z sumami md5 checkpointu i pliku ONNX. Zadanie `model` sprawdza md5 pliku ONNX z tym plikiem i zapisuje je jako `onnx_md5`. Eksport działa na CPU (partycja `cpu`) w osobnym venv z grupą `export`, budowanym raz na węźle logowania:
+
+```
+module load uv/0.11.2
+cd "$ROOT/ml" && UV_PROJECT_ENVIRONMENT=$SCRATCH/venv-export uv sync --frozen --group export
+```
+
+Grupa `cpu` jest domyślna, więc venv ma torch 2.14.0+cpu z `uv.lock`. Lokalnie, w środowisku z tego samego `uv.lock`, eksport tym skryptem checkpointu `mv1_siamese_cnn_h32_no_rc_s42_best.pt` (md5 `87fc2b517ca5649a904ee9f65ac9b8ab`) dał plik o md5 `db6abcc26dd2b53d457916fe8774e438`, równy `models/mv1_group_a_farthest.onnx`.
+
+### QUAST
+
+QUAST 5.2.0, jak w ewaluacji kontigów ([docs/scripts.md](../../docs/scripts.md), sekcja "Ewaluacja kontigów"), instaluje się w venv na scratchu na węźle logowania (pip potrzebuje sieci):
+
+```
+module load uv/0.11.2
+uv venv --python 3.11 --seed $SCRATCH/venv-quast
+$SCRATCH/venv-quast/bin/pip install quast==5.2.0 setuptools
+$SCRATCH/venv-quast/bin/quast.py <genom.fna> -r <genom.fna> -o $SCRATCH/quast-test
+```
+
+Ostatnie polecenie jest jednorazowym testem: przy pierwszym uruchomieniu QUAST kompiluje minimap2 (potrzebne kompilator C i nagłówki zlib), a zadania tablicy nie powinny kompilować go równocześnie. Skrypty biorą `quast.py` z `$SCRATCH/venv-quast/bin/` albo ze zmiennej `QUAST`. Każdy przebieg główny uruchamia QUAST dwa razy, z opcjami `eval_contigs.py`: `-r <FASTA> --min-contig 500 --threads 1` (wariant `min500`) i `--min-contig 21` (wariant `all`, wszystkie kontigi, próg równy k), z `--labels <konfiguracja>`. Względem `eval_contigs.py` agregacja zapisuje dodatkowo `Duplication ratio` z `report.tsv`, który pokazuje, czy z kontigów dnaasm usunięto drugą nić.
+
+### dnaasm
+
+Na węzłach partycji `cpu` nie ma Singularity, więc dnaasm nie jest częścią tablic, a jego czasu się nie raportuje. Liczy się go raz, na komputerze lokalnym przez Docker, skryptem `dnaasm_eval_local.sh`, wyłącznie dla jakości kontigów: skrypt nie mierzy i nie zapisuje czasu ani pamięci dnaasm. Domyślnie obejmuje 10 genomów A farthest (`data/genomes_ecoli/output/test_farthest_10.txt`); inne akcesje podaje się jako argumenty.
+
+Dla każdego genomu skrypt:
+
+1. generuje odczyty tym samym poleceniem `simulate` co tablica odczytów (funkcja `simulate_cmd` w `tasks/assembly_eval_lib.sh`: pokrycie 100x, ziarno 42) i porównuje ich md5 z plikiem `<akcesja>.fasta.md5` skopiowanym z HPC; przy niezgodności usuwa wygenerowany plik i kończy się błędem z obiema sumami; odczyty już obecne z tym md5 bierze bez generowania;
+2. uruchamia dnaasm z obrazu `wkusmirek/dnaasm@sha256:771f7163b9cd4ec2d55b2d168eadd8114467a1ff0a99ee067f1a297b25795cd0` (zmienna `DNAASM_IMAGE`) z parametrami poprzedniego porównania z dnaasm (skrypt `run_dnaasm.sh` poza repozytorium): `dnaasm -assembly -k 21 -genome_length <suma długości rekordów FASTA> -correct 1 -paired_reads_algorithm 0 -i1_1 /reads/<akcesja>.fasta`;
+3. usuwa odwrotne dopełnienia (reverse complement, RC; [docs/glossary.md](../../docs/glossary.md)) skryptem `dedup_strands.py` i uruchamia QUAST z opcjami tablic (polecenie buduje ta sama funkcja `quast_cmd`) i z `--labels dnaasm`.
+
+dnaasm zapisuje każdy kontig także jako odwrotne dopełnienie (duplikacja ok. 2,0 według [docs/reports/single-organism.md](../../docs/reports/single-organism.md)), więc QUAST dostaje kontigi po `dedup_strands.py`: z pary kontig i jego odwrotne dopełnienie zostaje wariant mniejszy leksykograficznie, kontigi bez pary zostają bez zmian. To ta sama metoda co w poprzednim porównaniu; liczby par zapisuje `dedup.tsv`.
+
+Wyniki trafiają do `results/assembly_eval_dnaasm/runs/<akcesja>/dnaasm/main/` (katalog zmienia `EVAL_DIR`) w układzie zadań tablic: `task.tsv` (`git_head`, `hostname`, `cpu_model`, md5 FASTA, binarki, odczytów, kontigów i kontigów po usunięciu odwrotnych dopełnień, obraz i jego identyfikator, polecenie, kod wyjścia, wersja QUAST, `status`), `dnaasm.log`, `contigs.fasta`, `contigs.dedup.fasta`, `dedup.tsv` i `quast/<min500|all>/report.tsv`, bez `time.txt`. Jak w tablicach katalog powstaje jako `<...>.tmp`, ukończony genom jest pomijany (`FORCE=1` liczy go od nowa), a `DRY_RUN=1` wypisuje polecenia. Pliki FASTA skrypt bierze z `data/genomes_ecoli/fasta/` albo `data/genomes_enterobacteriaceae/fasta/` (katalog `data` zmienia `GENOMES_DIR`), binarkę z `BIN`, a `quast.py` z `PATH` albo ze zmiennej `QUAST`. QUAST 5.2.0 instaluje się lokalnie tak jak na HPC (podsekcja "QUAST").
+
+Odczyty muszą pochodzić z binarki z tego samego commita co na HPC. Commit na HPC to `git_head` w `task.tsv` zadań tablic albo wynik `ssh "$HPC_USER@${HPC_HOST:-hpc}" git -C "$HPC_ROOT" rev-parse HEAD`; lokalnie porównuje się go z `git rev-parse HEAD` i buduje binarkę tak jak `build.sh`: `cargo build --release --locked --features ml`.
+
+Przygotowanie i uruchomienie, na komputerze lokalnym w katalogu `experiments/hpc/`, po zakończeniu tablicy odczytów na HPC. `HPC_USER` i `HPC_HOST` ustawia się jak w sekcji "Konfiguracja HPC", a `HPC_ROOT` to katalog repozytorium na klastrze (ten sam co `ROOT` zadań):
+
+```
+HPC_ROOT=<katalog repozytorium na HPC>
+REMOTE="$HPC_USER@${HPC_HOST:-hpc}:$HPC_ROOT"
+LIST=data/genomes_ecoli/output/test_farthest_10.txt
+mkdir -p data/genomes_ecoli/fasta ../../results/assembly_eval_dnaasm/reads
+for acc in $(cat "$LIST"); do
+    scp "$REMOTE/experiments/hpc/data/genomes_ecoli/fasta/$acc.fna" data/genomes_ecoli/fasta/
+    scp "$REMOTE/results/assembly_eval/reads/$acc.fasta.md5" ../../results/assembly_eval_dnaasm/reads/
+done
+QUAST=<ścieżka do quast.py> bash dnaasm_eval_local.sh
+```
+
+Na HPC `fasta/` jest symlinkiem do katalogu z plikami FASTA (sekcja "Pliki FASTA i pula genomów"); `scp` kopiuje plik, na który wskazuje. Lokalny katalog `data/genomes_ecoli/fasta/` nie jest w gicie; wpis `experiments/hpc/data/genomes_*/fasta` w `.git/info/exclude` (jak w tamtej sekcji) ukrywa go przed `git status`.
+
+Gdy md5 lokalnych odczytów różni się od md5 z HPC (skrypt kończy się wtedy błędem `reads of <akcesja> simulated here have md5 ...`), a binarki z commita HPC nie da się zbudować, odczyty kopiuje się z HPC; skrypt sprawdza wtedy ich md5 i nie uruchamia `simulate`. Szacunek rozmiaru to ok. 0,65-0,7 GB na genom (podsekcja "Odczyty"):
+
+```
+for acc in $(cat "$LIST"); do
+    scp "$REMOTE/results/assembly_eval/reads/$acc.fasta" ../../results/assembly_eval_dnaasm/reads/
+done
+QUAST=<ścieżka do quast.py> bash dnaasm_eval_local.sh
+```
+
+Agregacja dołącza wyniki przez `--dnaasm-dir` (podsekcja "Agregacja"). Katalog `runs/` zawiera tylko kontigi, raporty QUAST i logi, więc kopiuje się go na HPC i agreguje tam razem z wynikami tablic:
+
+```
+ssh "$HPC_USER@${HPC_HOST:-hpc}" mkdir -p "$HPC_ROOT/results/assembly_eval_dnaasm"
+scp -r ../../results/assembly_eval_dnaasm/runs "$REMOTE/results/assembly_eval_dnaasm/"
+```
+
+### Zadanie asemblacji i wyniki
+
+`assembly_eval_array.sh` (logika w `tasks/assembly_eval.sh`) wykonuje jeden wiersz pliku zadań wskazanego przez `EVAL_TASKS=baseline` albo `EVAL_TASKS=model`. Wyniki trafiają do `<katalog ewaluacji>/runs/<akcesja>/<konfiguracja>[@<przebieg treningu>]/<main|analysis>/`: `task.tsv` (pary klucz i wartość: `git_head`, `git_status_lines`, `hostname`, `cpu_model`, `n_cpus`, numer zadania SLURM, md5 binarki, odczytów, modelu i kontigów, polecenie, kod wyjścia, `status`), `stdout.log`, `time.txt` (`/usr/bin/time -v`), `contigs.fasta`, `quast/<min500|all>/report.tsv` i w przebiegu analitycznym `decisions.tsv`. Zadanie pisze do katalogu `<...>.tmp` i zmienia jego nazwę dopiero po sukcesie: ukończone zadanie jest przy ponownym uruchomieniu pomijane (`FORCE=1` liczy je od nowa), a nieudane zostawia katalog `.tmp` do wglądu. `DRY_RUN=1` wypisuje polecenia bez uruchamiania, np. `DRY_RUN=1 ROOT=$(git rev-parse --show-toplevel) EVAL_TASKS=model SLURM_ARRAY_TASK_ID=1 bash tasks/assembly_eval.sh`.
+
+Czasy z tablic nie są pomiarem do pracy: zadania dzielą węzły z innymi zadaniami, więc ich czasy zależą od obciążenia. Do tego służy `assembly_timing.sh`.
+
+### Pomiar czasu
+
+`assembly_timing.sh` mierzy czasy na jednym genomie A farthest (domyślnie GCF_002587005.1, ten sam co w pochodzeniu progów marginesu w [docs/reproduction.md](../../docs/reproduction.md); zmienna `ACC`): 3 powtórzenia (`REPS`) konfiguracji `cut`, `maxcov`, `maxcov_repeat`, `oracle`, `model` i `model_repeat` modelu `a_farthest_oracle_s42` (`MODEL_RUN`), po kolei, bez logu decyzji i bez QUAST. Zadanie żąda węzła na wyłączność (`#SBATCH --exclusive`), a odczyty, referencję i model kopiuje na dysk lokalny węzła (`$TMPDIR`, albo `LOCAL_DIR`) i sprawdza ich md5. Wyniki w `<katalog ewaluacji>/timing/<job>/`: `timing.tsv` (powtórzenie, konfiguracja, `wall_s`, `user_s`, `sys_s`, `max_rss_kb`, kod wyjścia, md5 kontigów), `node.tsv` (węzeł, model procesora, liczba procesorów logicznych, gniazd, rdzeni na gniazdo i wątków na rdzeń, pamięć, `OverSubscribe` z `scontrol`, liczba innych zadań na węźle według `squeue`) i pliki `time -v` każdego przebiegu. Agregacja porównuje md5 kontigów z pomiaru z przebiegami głównymi tablic.
+
+Nie sprawdzono, czy partycja `cpu` dopuszcza `--exclusive`. Jeśli nie, alternatywą jest zajęcie wszystkich rdzeni i pamięci wybranego węzła (`--nodelist=<węzeł> --cpus-per-task=<liczba rdzeni węzła> --mem=0`) albo prośba do administratorów o rezerwację; `oversubscribe` i `other_jobs_on_node` w `node.tsv` pokazują, czy węzeł był wyłączny.
+
+### Agregacja
+
+`aggregate_assembly_eval.py --eval-dir <katalog ewaluacji>` (tylko biblioteka standardowa, Python 3.8 lub nowszy) zapisuje do `<katalog ewaluacji>/summary/`:
+
+- `runs.tsv`: wiersz na zadanie, czyli na (genom, konfiguracja, ziarno, przebieg), ze statusem (`ok`, `failed`, `missing`), czasem i RSS z `time -v`, md5, `git_head`, węzłem i modelem procesora, metrykami QUAST obu wariantów (`<metryka>_min500`, `<metryka>_all`: liczba kontigów, N50, NG50, NGA50, łączna długość, GF, duplikacja, misasemblacje, długość kontigów z misasemblacjami, niezgodności zasad na 100 kbp) i licznikami logu decyzji;
+- `summary.tsv`: dla podziału, konfiguracji (z danymi treningu), wariantu QUAST i metryki średnia po genomach testowych podziału dla każdego ziarna, a z tych średnich średnia, odchylenie standardowe, minimum i maksimum między ziarnami; genom z dwóch podziałów liczy się w obu;
+- `pairwise.tsv`: dla podziału, konfiguracji modelu i ziarna (oraz `mean`, średniej po ziarnach dla genomu) liczba genomów, w których model jest lepszy, gorszy i równy `maxcov` (`model_repeat` względem `maxcov_repeat`) w NGA50, liczbie misasemblacji, GF i liczbie kontigów, z dwustronnym dokładnym testem znaków (remisy pominięte);
+- `decision_log.tsv`: liczniki logów decyzji zsumowane po genomach dla podziału, konfiguracji i ziarna: wiersze, decyzje resolvera, Known, Ambiguous, NotFound, cięcia (`chosen` = `-`), `chosen` = etykieta i jej udział wśród Known, cięcia regułą (`chosen` = `repeat`) z etykietami Known, Ambiguous i NotFound;
+- `timing.tsv`: mediana, minimum i maksimum czasu oraz największy RSS z każdego zadania `assembly_timing.sh`, z opisem węzła;
+- `checks.tsv`: md5 kontigów przebiegu głównego i analitycznego, md5 odczytów każdego zadania, zgodność liczników `decisions.tsv` z linią `Decision log:` w `stdout.log`, md5 kontigów z pomiaru czasu i obecność genomów lokalnego dnaasm w `genomes.tsv`.
+
+Gdy któraś kontrola się nie zgadza, skrypt wypisuje ją i kończy się kodem 1.
+
+Z `--dnaasm-dir <katalog>` (`EVAL_DIR` skryptu `dnaasm_eval_local.sh`) agregacja dołącza lokalne przebiegi dnaasm jako konfigurację `dnaasm` (plik zadań `dnaasm_local` w `runs.tsv`), bez czasów. Grupę i podziały genomu bierze z `genomes.tsv` ewaluacji, a md5 odczytów porównuje z plikiem `.md5` z HPC jak w zadaniach tablic. Bez tej opcji tabele nie mają wierszy dnaasm i brak dnaasm nie jest błędem. Dwa z domyślnych 10 genomów A farthest (GCF_017639185.1 i GCF_041316455.1) są też w A random, więc `summary.tsv` ma dla dnaasm także wiersze A random, liczone z 2 genomów (kolumna `n_genomes`).
+
+### Zasoby i limity
+
+- Asemblacja: 3 rdzenie i 8 GB, jak przy generacji CSV. Asembler działa w jednym wątku, a QUAST ma `--threads 1`; jedno składanie to ok. 4 GiB ([docs/scripts.md](../../docs/scripts.md), sekcja "Ewaluacja kontigów").
+- Limit czasu zadania asemblacji: 1 h. Szacunek najdłuższego zadania to ok. 17 min. Składanie przy 10 zadaniach na raz trwało do ok. 12 min na genom, a z `oracle` szacunkowo do 13,3 min (sekcja "Generacja CSV"). Log decyzji wydłużył lokalny pomiar `model` na jednym genomie ze 120 s do 155 s, czyli 1,29 raza (pomiar poza repozytorium), co daje dla przebiegu analitycznego (bez QUAST) szacunkowo do ok. 17 min. Przebieg główny dodaje do składania dwa uruchomienia QUAST: w przebiegu `eval_contigs.py` z [docs/reproduction.md](../../docs/reproduction.md) asemblacja z dwoma uruchomieniami QUAST zajmowała średnio ok. 214 s czasu zadania (2136 s razy 4 zadania przez 40 par genom-resolver; czasów kroków nie zapisano osobno). Limit 40 min dawałby zapas ok. 2,4 raza, a 1 h ok. 3,5 raza; przy generacji CSV zapas wynosi ok. 3 razy.
+- Równoległość: `%20`, jak w tablicy solo; tablica z modelami startuje po tablicy bez modeli (kolejność poleceń niżej), więc naraz działa najwyżej 20 zadań tablic ewaluacji; pomiar czasu działa obok, na osobnym węźle.
+- Odczyty: 2 rdzenie, 8 GB, 30 min; symulacja jest częścią 190 s pomiaru `pipeline` z sekcji "Generacja CSV", osobno jej czasu nie mierzono.
+- Eksport ONNX: 2 rdzenie, 8 GB, 20 min; lokalnie 15 eksportów zajęło łącznie 88 s czasu procesora, ok. 6 s na eksport (pomiar poza repozytorium).
+- Pomiar czasu: `--exclusive`, limit 3 h. Szacunek jednego powtórzenia to ok. 19 min (190 s na każdą z 5 konfiguracji asemblera poza `oracle` i 211 s dla `oracle`), czyli ok. 58 min dla 3 powtórzeń; limit daje zapas ok. 3 razy.
+- Szacunki sum czasu (dolna granica ze 214 s na zadanie, górna z 17 min): tablica bez modeli (190 zadań) to od ok. 11,3 h do ok. 54 h czasu zadań, a przy `%20` od ok. 34 min do ok. 2,7 h; tablica z modelami (600 zadań) od ok. 35,7 h do ok. 170 h, a przy `%20` od ok. 1,8 h do ok. 8,5 h.
+
+### Kolejność poleceń
+
+Na węźle logowania, z katalogu `experiments/hpc/`, po zbudowaniu binarki (`build.sh`, sekcja "Kolejność poleceń" wyżej), zakończeniu 15 treningów i podłączeniu plików FASTA obu pul:
+
+```
+mkdir -p logs
+# jednorazowo: QUAST i venv eksportu (podsekcje wyżej)
+python3 assembly_eval_tasks.py --out ../../results/assembly_eval
+sbatch onnx_export_array.sh                                                # JOB_EXPORT
+sbatch --array=1-38%20 assembly_eval_reads_array.sh                        # JOB_READS
+sbatch --dependency=afterok:<JOB_READS> --export=ALL,EVAL_TASKS=baseline \
+    --array=1-190%20 assembly_eval_array.sh                                # JOB_BASELINE
+sbatch --dependency=afterany:<JOB_BASELINE>,afterok:<JOB_EXPORT> --export=ALL,EVAL_TASKS=model \
+    --array=1-600%20 assembly_eval_array.sh
+sbatch --dependency=afterok:<JOB_READS>:<JOB_EXPORT> assembly_timing.sh
+# po zakończeniu tablicy odczytów: dnaasm lokalnie (podsekcja "dnaasm"), potem kopia runs/ na HPC
+# po zakończeniu wszystkich zadań
+python3 aggregate_assembly_eval.py --eval-dir ../../results/assembly_eval \
+    --dnaasm-dir ../../results/assembly_eval_dnaasm
+```
+
+`--export=ALL,EVAL_TASKS=...` przekazuje zadaniom środowisko powłoki i wybór pliku zadań. `afterany` sprawia, że tablica z modelami rusza także wtedy, gdy któreś zadanie bez modelu się nie powiedzie; nieudane zadania powtarza się tym samym `sbatch` z `--array` ograniczonym do ich numerów, bo ukończone są pomijane. Katalog ewaluacji, katalog modeli, binarkę i QUAST zmieniają `EVAL_DIR`, `ONNX_DIR`, `BIN` i `QUAST` (`tasks/assembly_eval_lib.sh`); `EVAL_DIR` musi wskazywać ten sam katalog co `--out` generatora. Bez SLURM-a te same zadania uruchamia `run_local.sh`, np. `bash run_local.sh assembly_eval_reads 38` i `EVAL_TASKS=baseline bash run_local.sh assembly_eval 190`.
 
 ## Test dymny
 
