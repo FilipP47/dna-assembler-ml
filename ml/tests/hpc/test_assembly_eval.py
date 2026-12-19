@@ -95,9 +95,7 @@ def test_model_tasks(real_tasks: Path) -> None:
         assert run["split"] in genomes[r["accession"]]["splits"].split(",")
         per_run[r["model_run"]] = per_run.get(r["model_run"], 0) + 1
     # 10 genomes x (model, model_repeat) x (main, analysis)
-    assembled = [n for n in runs if tasks_mod.ABLATION_TAG not in n]
-    assert len(assembled) == 15
-    assert per_run == {name: 40 for name in assembled}
+    assert per_run == {name: 40 for name in runs}
     cut_runs = {r["model_run"] for r in rows if runs[r["model_run"]]["data"] == "cut"}
     assert {runs[n]["split"] for n in cut_runs} == {"group_a/farthest"}
 
@@ -120,30 +118,36 @@ def _resolver_dry_run(script: str, task_id: int, **env: str) -> str:
     return result.stdout
 
 
-@pytest.mark.parametrize(("base", "ablation"), [(2, 16), (4, 17), (6, 18)])
-def test_context_ablation_runs(base: int, ablation: int) -> None:
-    """Rows 16-18 repeat A farthest oracle with --context_len 100 only."""
-    runs = _tsv(HPC / "resolver_data_runs.tsv")
-    assert len(runs) == 18
-    b, a = runs[base - 1], runs[ablation - 1]
-    assert a["run_name"] == b["run_name"].replace("oracle_", "oracle_ctx100_")
-    for key in ("split", "data", "seed"):
-        assert a[key] == b[key]
-    for key in ("train_flags", "eval_flags"):
-        assert "--context_len 150" in b[key]
-        assert a[key] == b[key].replace("--context_len 150", "--context_len 100")
+RESOLVER_RUNS = _tsv(HPC / "resolver_data_runs.tsv")
 
-    train = _resolver_dry_run("train_resolver_data.sh", ablation)
+
+def test_resolver_runs_use_context_len_100() -> None:
+    """15 runs; training and evaluation use the assembler window of 100 nt."""
+    assert len(RESOLVER_RUNS) == 15
+    assert len({r["run_name"] for r in RESOLVER_RUNS}) == 15
+    for r in RESOLVER_RUNS:
+        train = r["train_flags"].split()
+        assert train[train.index("--context_len") + 1] == "100"
+        assert train.count("--context_len") == 1
+        assert r["eval_flags"].split() == ["--context_len", "100"]
+
+
+@pytest.mark.parametrize("task_id", range(1, len(RESOLVER_RUNS) + 1))
+def test_resolver_run_commands_pass_context_len_100(task_id: int) -> None:
+    """Training and oracle evaluation commands of every row pass --context_len 100."""
+    run = RESOLVER_RUNS[task_id - 1]
+    train = _resolver_dry_run("train_resolver_data.sh", task_id)
     assert "--context_len 100" in train
-    assert "--context_len 150" not in train
-    assert f"--seed {b['seed']}" in train
-    assert "/data/training/oracle/group_a/farthest_train" in train
+    assert f"--seed {run['seed']}" in train
+    assert f"/data/training/{run['data']}/{run['split']}_train" in train
     evaluate = _resolver_dry_run(
-        "eval_resolver_data.sh", ablation, TEST_VARIANT="oracle"
+        "eval_resolver_data.sh", task_id, TEST_VARIANT="oracle"
     )
-    assert f"/results/resolver_data/{a['run_name']}/checkpoints/" in evaluate
-    assert "/data/training/oracle/group_a/farthest_test/" in evaluate
-    assert "--context_len 150" not in evaluate
+    commands = [line for line in evaluate.splitlines() if not line.startswith("#")]
+    assert commands
+    for line in commands:
+        assert f"/results/resolver_data/{run['run_name']}/checkpoints/" in line
+        assert line.endswith("--context_len 100")
 
 
 # --- task commands ----------------------------------------------------------
