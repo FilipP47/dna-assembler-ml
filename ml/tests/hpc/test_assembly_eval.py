@@ -95,9 +95,55 @@ def test_model_tasks(real_tasks: Path) -> None:
         assert run["split"] in genomes[r["accession"]]["splits"].split(",")
         per_run[r["model_run"]] = per_run.get(r["model_run"], 0) + 1
     # 10 genomes x (model, model_repeat) x (main, analysis)
-    assert per_run == {name: 40 for name in runs}
+    assembled = [n for n in runs if tasks_mod.ABLATION_TAG not in n]
+    assert len(assembled) == 15
+    assert per_run == {name: 40 for name in assembled}
     cut_runs = {r["model_run"] for r in rows if runs[r["model_run"]]["data"] == "cut"}
     assert {runs[n]["split"] for n in cut_runs} == {"group_a/farthest"}
+
+
+def _resolver_dry_run(script: str, task_id: int, **env: str) -> str:
+    """Output of a resolver data task script in DRY_RUN mode."""
+    result = subprocess.run(
+        ["bash", str(HPC / "tasks" / script)],
+        env={
+            **os.environ,
+            "ROOT": str(REPO),
+            "SLURM_ARRAY_TASK_ID": str(task_id),
+            "DRY_RUN": "1",
+            **env,
+        },
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return result.stdout
+
+
+@pytest.mark.parametrize(("base", "ablation"), [(2, 16), (4, 17), (6, 18)])
+def test_context_ablation_runs(base: int, ablation: int) -> None:
+    """Rows 16-18 repeat A farthest oracle with --context_len 100 only."""
+    runs = _tsv(HPC / "resolver_data_runs.tsv")
+    assert len(runs) == 18
+    b, a = runs[base - 1], runs[ablation - 1]
+    assert a["run_name"] == b["run_name"].replace("oracle_", "oracle_ctx100_")
+    for key in ("split", "data", "seed"):
+        assert a[key] == b[key]
+    for key in ("train_flags", "eval_flags"):
+        assert "--context_len 150" in b[key]
+        assert a[key] == b[key].replace("--context_len 150", "--context_len 100")
+
+    train = _resolver_dry_run("train_resolver_data.sh", ablation)
+    assert "--context_len 100" in train
+    assert "--context_len 150" not in train
+    assert f"--seed {b['seed']}" in train
+    assert "/data/training/oracle/group_a/farthest_train" in train
+    evaluate = _resolver_dry_run(
+        "eval_resolver_data.sh", ablation, TEST_VARIANT="oracle"
+    )
+    assert f"/results/resolver_data/{a['run_name']}/checkpoints/" in evaluate
+    assert "/data/training/oracle/group_a/farthest_test/" in evaluate
+    assert "--context_len 150" not in evaluate
 
 
 # --- task commands ----------------------------------------------------------

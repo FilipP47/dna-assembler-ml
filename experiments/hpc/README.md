@@ -223,12 +223,13 @@ Przebiegi definiuje `resolver_data_runs.tsv` (separator TAB, kolumny `run_name`,
 | 7-9 | A random | `oracle` | 42, 123, 7 |
 | 10-12 | B farthest | `oracle` | 42, 123, 7 |
 | 13-15 | B random | `oracle` | 42, 123, 7 |
+| 16-18 | A farthest | `oracle`, `--context_len 100` | 42, 123, 7 |
 
-Nazwa przebiegu to `<podział>_<dane>_s<ziarno>`, np. `a_farthest_oracle_s123`. Ziarna są te same co `SEEDS` w `config.sh`. Flagi treningu to flagi wiersza `h32_no_rc` z `tuning_sets.tsv` (konfiguracja modelu `models/mv1_group_a_farthest.onnx`) z dodanym `--split_by genome`; ewaluacja ma `--context_len 150`.
+Nazwa przebiegu to `<podział>_<dane>_s<ziarno>`, np. `a_farthest_oracle_s123`. Ziarna są te same co `SEEDS` w `config.sh`. Flagi treningu to flagi wiersza `h32_no_rc` z `tuning_sets.tsv` (konfiguracja modelu `models/mv1_group_a_farthest.onnx`) z dodanym `--split_by genome`; ewaluacja ma `--context_len 150`. Zadania 16-18 (`a_farthest_oracle_ctx100_s<ziarno>`) różnią się od zadań 2, 4 i 6 tylko oknem kontekstu: `--context_len 100` w treningu i ewaluacji, czyli tyle, ile kontekstu ma CSV. Nie są w ocenie asemblacji ani w eksporcie ONNX (`assembly_eval_tasks.py` pomija nazwy z `_ctx`).
 
 `resolver_data_train_array.sh` (logika w `tasks/train_resolver_data.sh`) trenuje na `data/training/<dane>/<podział>_train/` i zapisuje checkpoint do `results/resolver_data/<run_name>/checkpoints/`. Korzysta z venv `tune_array.sh` (`$SCRATCH/venv-tune` albo `TUNE_VENV`) i wypisuje do logu `logs/resolver_train_<job>_<task>.out` linie `hostname`, `cpu_model`, `gpu`, `git_head`, `git_status_lines`, wersje torcha i CUDA, `run_name`, `split`, `data` i `seed`. Trening jest deterministyczny w obrębie jednego modelu GPU, a między modelami wyniki się różnią (sekcja "Determinizm i odtworzenie wyniku A farthest"), dlatego przebiegi porównywane ze sobą uruchamia się z tym samym `--nodelist`.
 
-`resolver_data_eval_array.sh` (logika w `tasks/eval_resolver_data.sh`) ocenia trafność checkpointu na CSV testowych jego podziału, wygenerowanych resolverem `TEST_VARIANT`: `oracle` dla wszystkich 15 przebiegów, `cut` tylko dla przebiegów A farthest (zadania 1-6; dla pozostałych zadanie kończy się błędem). Wyniki trafiają do `results/resolver_data/<run_name>/eval_<TEST_VARIANT>/<akcesja>.json` i `<akcesja>_predictions.csv`.
+`resolver_data_eval_array.sh` (logika w `tasks/eval_resolver_data.sh`) ocenia trafność checkpointu na CSV testowych jego podziału, wygenerowanych resolverem `TEST_VARIANT`: `oracle` dla wszystkich 18 przebiegów, `cut` tylko dla przebiegów A farthest (zadania 1-6 i 16-18; dla pozostałych zadanie kończy się błędem). Wyniki trafiają do `results/resolver_data/<run_name>/eval_<TEST_VARIANT>/<akcesja>.json` i `<akcesja>_predictions.csv`.
 
 `DRY_RUN=1` w `tasks/train_resolver_data.sh` i `tasks/eval_resolver_data.sh` wypisuje polecenia bez uruchamiania; działa poza SLURM-em, np. `DRY_RUN=1 ROOT=$(git rev-parse --show-toplevel) SLURM_ARRAY_TASK_ID=1 bash tasks/train_resolver_data.sh`.
 
@@ -249,6 +250,9 @@ bash organize_resolver_data.sh
 sbatch --nodelist=h32 --array=1-15%4 resolver_data_train_array.sh
 sbatch --dependency=afterok:<JOB_TRAIN> --export=ALL,TEST_VARIANT=oracle --array=1-15 resolver_data_eval_array.sh
 sbatch --dependency=afterok:<JOB_TRAIN> --export=ALL,TEST_VARIANT=cut --array=1-6 resolver_data_eval_array.sh
+# okno kontekstu 100 nt (zadania 16-18), na tym samym węźle co zadania 2, 4 i 6
+sbatch --nodelist=h32 --array=16-18%3 resolver_data_train_array.sh
+sbatch --dependency=afterok:<JOB_TRAIN_CTX100> --export=ALL,TEST_VARIANT=oracle --array=16-18 resolver_data_eval_array.sh
 ```
 
 Bez SLURM-a te same zadania uruchamia `run_local.sh`, np. `DATA_VARIANT=cut bash run_local.sh gen_resolver_data 100`, `bash run_local.sh train_resolver_data 15`, `TEST_VARIANT=oracle bash run_local.sh eval_resolver_data 15`.

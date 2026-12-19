@@ -1,7 +1,7 @@
 #!/bin/bash
 # Junction accuracy of one run of resolver_data_runs.tsv on the test CSVs of its split, generated with --resolver $TEST_VARIANT.
 # Called by resolver_data_eval_array.sh and run_local.sh; requires ROOT and SLURM_ARRAY_TASK_ID (1-based data row).
-# TEST_VARIANT=oracle exists for every split, TEST_VARIANT=cut only for group_a/farthest (rows 1-6).
+# TEST_VARIANT=oracle exists for every split, TEST_VARIANT=cut only for group_a/farthest (rows 1-6 and 16-18).
 # DEVICE defaults to cuda; DRY_RUN=1 prints the commands.
 set -euo pipefail
 
