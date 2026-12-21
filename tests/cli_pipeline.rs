@@ -69,6 +69,21 @@ fn genome_with_repeats() -> String {
     genome
 }
 
+/// `genome_with_repeats` followed by a 120 bp repeat in two copies. The
+/// repeat is longer than the 100 nt context window, so the window at its
+/// end lies inside the repeat whatever branches the resolver chose before.
+#[cfg(feature = "ml")]
+fn genome_with_long_repeat() -> String {
+    let mut rng = StdRng::seed_from_u64(11);
+    let repeat = random_seq(&mut rng, 120);
+    let mut genome = genome_with_repeats();
+    for _ in 0..2 {
+        genome.push_str(&repeat);
+        genome.push_str(&random_seq(&mut rng, 1000));
+    }
+    genome
+}
+
 /// Run `pipeline --gen-train-data` and return (results_dir, csv rows as fields).
 fn run_pipeline(dir: &Path, k: Option<&str>) -> Vec<Vec<String>> {
     let fasta = dir.join("synthetic.fna");
@@ -654,8 +669,19 @@ fn negative_min_margin_is_rejected() {
 /// Run `pipeline --resolver <resolver>` with extra arguments; returns
 /// (stdout, contigs.fasta bytes).
 fn pipeline_run(dir: &Path, name: &str, resolver: &str, extra: &[&str]) -> (String, Vec<u8>) {
+    pipeline_run_on(dir, &genome_with_repeats(), name, resolver, extra)
+}
+
+/// `pipeline_run` on a given genome.
+fn pipeline_run_on(
+    dir: &Path,
+    genome: &str,
+    name: &str,
+    resolver: &str,
+    extra: &[&str],
+) -> (String, Vec<u8>) {
     let fasta = dir.join("synthetic.fna");
-    write_fasta(&fasta, &genome_with_repeats());
+    write_fasta(&fasta, genome);
     let out = dir.join(name);
     let output = cargo_bin_cmd!("dna-assembler")
         .arg("pipeline")
@@ -904,9 +930,11 @@ fn decision_log_holds_the_cuts_inside_repeats() {
     let dir = tempfile::tempdir().unwrap();
     let tsv = dir.path().join("decisions.tsv");
     let rule = ["--cut-inside-repeat"];
-    let (_, plain) = pipeline_run(dir.path(), "plain", "model", &rule);
-    let (log, logged) = pipeline_run(
+    let genome = genome_with_long_repeat();
+    let (_, plain) = pipeline_run_on(dir.path(), &genome, "plain", "model", &rule);
+    let (log, logged) = pipeline_run_on(
         dir.path(),
+        &genome,
         "logged",
         "model",
         &[
@@ -927,8 +955,8 @@ fn decision_log_holds_the_cuts_inside_repeats() {
     let model = number_after("Model: ");
     let cut = number_after("Cut inside repeat: ");
     assert!(cut > 0, "no cut inside a repeat: {log}");
+    assert!(model > 0, "no model decision: {log}");
 
-    let genome = genome_with_repeats();
     let text = fs::read_to_string(&tsv).unwrap();
     let rows: Vec<Vec<&str>> = text
         .lines()
