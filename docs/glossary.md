@@ -13,7 +13,7 @@ Pojęcia używane w kodzie, REQ i raportach, z odsyłaczem do źródła. Identyf
 | k-mer | Podciąg długości k; każdy k-mer z odczytu to krawędź grafu. Eksperymenty używają k=21. | `src/core/kmer/encoding.rs`, REQ001 |
 | graf de Bruijna | Graf, w którym węzły to (k-1)-mery, a krawędzie k-mery z licznikiem pokrycia. | `src/core/graph/debruijn.rs` |
 | rozgałęzienie | Węzeł z out-degree ≥ 2. Przejście grafu pyta w nim resolver, chyba że węzeł ma `unknown_successor`. Rozgałęzienie, które nie jest junctionem, zawsze tnie kontig. | REQ047, `src/core/graph/debruijn.rs` |
-| junction | Rozgałęzienie z co najmniej 2 gałęziami o pokryciu ≥ 2. Tylko w nim resolver może przedłużyć kontig; z `--gen-train-data` każdy daje jeden wiersz CSV. W raportach także: węzeł rozejścia, skrzyżowanie. | REQ002, REQ024 |
+| junction | Rozgałęzienie z co najmniej 2 gałęziami o pokryciu ≥ 2. Tylko w nim resolver może przedłużyć kontig; z `--gen-train-data` każda decyzja w nim daje jeden wiersz CSV. W raportach także: węzeł rozejścia, skrzyżowanie. | REQ002, REQ024 |
 | punkt zbiegu | Węzeł z in-degree ≥ 2. Po źródłach i kolejce rozgałęzień startuje kontig z każdej swojej krawędzi wychodzącej, której żaden kontig jeszcze nie przeszedł. | REQ049, `src/core/graph/debruijn.rs` |
 | unknown_successor | Flaga węzła, którego (k-1)-mer stoi w odczycie tuż przed zasadą spoza ACGT (np. N albo kod IUPAC). Taki węzeł zawsze tnie kontig, bez analizatora i resolvera. | REQ050, `src/core/graph/debruijn.rs` |
 | gałąź | Krawędź wychodząca z junctionu, nazwana zasadą A/C/G/T; w CSV do 100 nt, do martwego końca lub następnego węzła z out-degree ≠ 1. | REQ025, `src/pipeline/junction_features.rs` |
@@ -33,9 +33,9 @@ Pojęcia używane w kodzie, REQ i raportach, z odsyłaczem do źródła. Identyf
 | cięcie wewnątrz powtórzenia, `--cut-inside-repeat` | Cięcie w junctionie, gdy w oknie kontekstu żaden węzeł poza pierwszym nie jest punktem zbiegu, a okno nie zaczyna się w źródle; tylko z `--resolver model` albo `maxcov`. | REQ056, `src/pipeline/resolver.rs` |
 | ONNX | Format pliku z grafem obliczeń i wagami modelu. `main.py export` zapisuje mv1 jako ONNX z wejściami `context` i `branch` i wyjściem `score`. | REQ051, `ml/training/export.py` |
 | tract | Biblioteka Rust `tract-onnx` do inferencji modeli ONNX; opcjonalna zależność włączana feature `ml`. | REQ053, `Cargo.toml` |
-| QUAST | Zewnętrzny program do oceny kontigów względem referencji; liczy NGA50, misasemblacje i GF. Uruchamia go `experiments/eval_contigs.py`. | [scripts.md](scripts.md) |
-| NGA50 | NG50 liczone z bloków kontigów dopasowanych do referencji: QUAST dzieli kontig w miejscu misasemblacji. | QUAST |
-| misasemblacja | Miejsce w kontigu, w którym sąsiednie fragmenty dopasowują się do referencji w odległości ponad 1 kb, na przeciwnych niciach albo na różnych sekwencjach (definicja QUAST). | QUAST |
+| QUAST | Zewnętrzny program do oceny kontigów względem referencji; liczy NGA50, błędy złożenia i GF. Uruchamia go `experiments/eval_contigs.py`. | [scripts.md](scripts.md) |
+| NGA50 | NG50 liczone z bloków kontigów dopasowanych do referencji: QUAST dzieli kontig w miejscu błędu złożenia. | QUAST |
+| błąd złożenia (misassembly) | Miejsce w kontigu, w którym sąsiednie fragmenty dopasowują się do referencji w odległości ponad 1 kb, na przeciwnych niciach albo na różnych sekwencjach (definicja QUAST). | QUAST |
 | GF | Genome fraction: odsetek zasad referencji pokrytych dopasowanymi kontigami. | QUAST |
 
 ## Etykiety

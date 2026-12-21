@@ -4,7 +4,7 @@
 
 Notebook analizuje model mv1 na *S. cerevisiae* (k=21, pokrycie 100x). Liczy baseline max-coverage, uruchamia 5-krotną walidację krzyżową, porównuje model z cechami pokrycia i bez nich na foldzie 1, grupuje błędy według rzeczywistej długości `context_seq` i robi sweep `context_len`. Jest źródłem tabel w `docs/reports/single-organism.md` (sekcja 4, "Szczegolowe wyniki: S. cerevisiae k=21, 5-fold CV", w tym 4.3 "Analiza bledow: dokladnosc vs rzeczywista dlugosc kontekstu").
 
-Notebook wymaga lokalnego pliku `data/training/cerevisiae_training.csv`. Katalog `data/training/` jest w `.gitignore`, więc na świeżym klonie trzeba go najpierw wygenerować. Genom `genomes/cerevisiae.fna` też nie jest w repozytorium; skąd go pobrać (NCBI, akcesje RefSeq), opisuje sekcja "Szybki start" w głównym `README.md`.
+Notebook wymaga lokalnego pliku `data/training/cerevisiae_training.csv`. Katalog `data/training/` jest w `.gitignore`, więc na świeżym klonie trzeba go najpierw wygenerować. Genom `genomes/cerevisiae.fna` też nie jest w repozytorium; skąd go pobrać (NCBI, akcesje RefSeq), opisuje `docs/data.md`, sekcja "Genomy referencyjne".
 
 ```bash
 cargo build --release

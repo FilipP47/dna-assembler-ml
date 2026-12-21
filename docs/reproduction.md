@@ -1,6 +1,6 @@
 # Odtworzenie wyników
 
-Skrypty, komendy, surowe wyniki i commity, z których powstały wyniki w raportach i w README. Commit to stan kodu, z którego uruchomiono przebieg. Dokumentacja generowana z kodu i z `reqs/` ([scripts.md](scripts.md), sekcja "Dokumentacja generowana") nie jest częścią wyników.
+Skrypty, komendy, surowe wyniki i commity, z których powstały wyniki w raportach i w README wydania v0.2.0. Commit to stan kodu, z którego uruchomiono przebieg. Dokumentacja generowana z kodu i z `reqs/` ([scripts.md](scripts.md), sekcja "Dokumentacja generowana") nie jest częścią wyników.
 
 ## Etap 1-2: jeden organizm i transfer
 
@@ -56,23 +56,23 @@ Surowe wyniki strojenia leżą na koncie autora na klastrze HPC, a archiwa `resu
 
 ## Wydanie v0.2.0: model i ewaluacja kontigów
 
-Model w repozytorium i ocena kontigów z [README](../README.md), sekcje "Model w repozytorium" i "Ocena kontigów (QUAST)"; przebieg modelu opisuje „Strojenie”, sekcja 9 ([reports/model-tuning.md](reports/model-tuning.md)).
+Model w repozytorium i ocena kontigów z README wydania v0.2.0 (`git show v0.2.0:README.md`), sekcje "Model w repozytorium" i "Ocena kontigów (QUAST)"; przebieg modelu opisuje „Strojenie”, sekcja 9 ([reports/model-tuning.md](reports/model-tuning.md)).
 
 | Wynik | Skrypty | Surowe wyniki | Commit |
 |---|---|---|---|
 | Model wdrożony: przebieg `h32_no_rc_s42` (wiersz `h32_no_rc` zestawu `h32_variants`, ziarno 42; zero-shot 80,27%) | `experiments/hpc/tune_array.sh` (zadanie 3) | checkpoint i `h32_no_rc_s42_metrics.json` w kopii zapasowej poza repo | fbb99b2 (`git_commit` w `h32_no_rc_s42_metrics.json`, `git_dirty=False`) |
-| Eksport ONNX `models/mv1_group_a_farthest.onnx` i zgodność z PyTorch (md5 w README) | `ml/main.py export`, `python3 -m training.golden`; testy `cargo test --features ml` (`golden_scores_match_pytorch`) i `ml/tests/training/test_export.py` | `models/mv1_group_a_farthest.onnx`, `tests/fixtures/mv1_golden.json` (w repo) | 0f20e45 (ostatnia zmiana pliku ONNX) |
+| Eksport ONNX `models/mv1_group_a_farthest.onnx` (md5 `db6abcc26dd2b53d457916fe8774e438`) i zgodność z PyTorch | `ml/main.py export`, `python3 -m training.golden`; testy `cargo test --features ml` (`golden_scores_match_pytorch`) i `ml/tests/training/test_export.py` | `models/mv1_group_a_farthest.onnx`, `tests/fixtures/mv1_golden.json` (w repo w tagu v0.2.0) | 0f20e45 (ostatnia zmiana pliku ONNX w v0.2.0) |
 | Ocena kontigów: `cut`, `maxcov`, `model`, `oracle` | `experiments/eval_contigs.py` | `results.tsv`, `summary.tsv`, `model_counters.tsv` w `--out-dir` poza repo | 22fc005 |
 | Analiza progów marginesu `model@0.72`, `model@2.17`, `model@5.63`, `model@11.34`; progi to kwantyle 10, 25, 50 i 75% rozkładu marginesów na GCF_002587005.1 (zob. „Pochodzenie progów marginesu”) | `experiments/eval_contigs.py --min-margins` | `results_threshold.tsv`, `summary_threshold.tsv`, `model_counters_threshold.tsv` w `--out-dir` poza repo | cf33a87 (asembler); skrypt jak w 7ae026b |
 
-Trening modelu (z `experiments/hpc/`), eksport i zgodność (z `ml/`, grupa zależności `export`; komenda `training.golden`: [ml.md](ml.md), sekcja "Model w repozytorium") oraz ocena kontigów (z korzenia repozytorium; przygotowanie QUAST: [scripts.md](scripts.md), sekcja "Ewaluacja kontigów"):
+Od v0.3.0 `models/mv1_group_a_farthest.onnx` to inny model (sekcja "Wydanie v0.3.0: model"); plik z v0.2.0 odtwarza `git show v0.2.0:models/mv1_group_a_farthest.onnx > mv1_v0.2.0.onnx`, a `eval_contigs.py` dostaje go przez `--model` (domyślnie bierze plik z `models/`). Trening modelu (z `experiments/hpc/`), eksport i zgodność (z `ml/`, grupa zależności `export`; komenda `training.golden`: [ml.md](ml.md), sekcja "Model w repozytorium") oraz ocena kontigów (z korzenia repozytorium; przygotowanie QUAST: [scripts.md](scripts.md), sekcja "Ewaluacja kontigów"):
 
 ```
 sbatch --export=ALL,TUNE_SET=h32_variants --nodelist=h32 --array=3 tune_array.sh
 uv sync --group export && uv run --no-sync python3 main.py export --model_path <checkpoint.pt> --output_onnx ../models/mv1_group_a_farthest.onnx
 uv run --no-sync pytest tests/training/test_export.py && (cd .. && cargo test --features ml)
-python3 experiments/eval_contigs.py --quast <quast-venv>/bin/quast.py
-python3 experiments/eval_contigs.py --quast <quast-venv>/bin/quast.py --min-margins 0.72 2.17 5.63 11.34
+python3 experiments/eval_contigs.py --quast <quast-venv>/bin/quast.py --model mv1_v0.2.0.onnx
+python3 experiments/eval_contigs.py --quast <quast-venv>/bin/quast.py --model mv1_v0.2.0.onnx --min-margins 0.72 2.17 5.63 11.34
 ```
 
 ### Ustalenie commita ewaluacji
@@ -91,5 +91,28 @@ Progi to kwantyle 10, 25, 50 i 75% rozkładu marginesów na GCF_002587005.1: 0,7
 ```
 cargo build --release --locked --features ml
 ./target/release/dna-assembler simulate --reference <out-dir>/genomes/GCF_002587005.1.fna --output reads.fasta --coverage 100 --seed 42
-./target/release/dna-assembler assemble --input reads.fasta --kmer-length 21 --resolver model --model models/mv1_group_a_farthest.onnx --results-dir mq 2>&1 | grep 'Model:'
+git show v0.2.0:models/mv1_group_a_farthest.onnx > mv1_v0.2.0.onnx
+./target/release/dna-assembler assemble --input reads.fasta --kmer-length 21 --resolver model --model mv1_v0.2.0.onnx --results-dir mq 2>&1 | grep 'Model:'
 ```
+
+## Wydanie v0.3.0: model
+
+Model z [README](../README.md), sekcja "Model w repozytorium". Checkpoint, dane i ustawienia opisuje [ml.md](ml.md), sekcja "Model w repozytorium", a skrypty HPC i md5 plików [experiments/hpc/README.md](../experiments/hpc/README.md), sekcje "Generacja CSV", "Trening i ewaluacja" i "Model ONNX".
+
+| Wynik | Skrypty | Surowe wyniki | Commit |
+|---|---|---|---|
+| Model wdrożony: przebieg `a_farthest_oracle_s7` (zadanie 6 w `resolver_data_runs.tsv`, val junction accuracy 76,82%) | `experiments/hpc/resolver_data_train_array.sh` (zadanie 6) | checkpoint `mv1_siamese_cnn_a_farthest_oracle_s7_best.pt` i `a_farthest_oracle_s7_metrics.json` poza repo | 5ba398e (`git_commit` w `a_farthest_oracle_s7_metrics.json`, `git_dirty=False`) |
+| Eksport ONNX `models/mv1_group_a_farthest.onnx` (md5 `9655d7f2ca1316b5578d6afae226e94a`) i zgodność z PyTorch | `experiments/hpc/onnx_export_array.sh` (zadanie 6), `python3 -m training.golden`; testy `cargo test --features ml` (`golden_scores_match_pytorch`) i `ml/tests/training/test_export.py` | `models/mv1_group_a_farthest.onnx`, `tests/fixtures/mv1_golden.json` (w repo) | commit wydania v0.3.0 |
+
+Polecenia `sbatch` z `experiments/hpc/` (po wygenerowaniu CSV `oracle` przez `resolver_data_gen_array.sh`), pozostałe z `ml/` tego samego klonu:
+
+```
+sbatch --nodelist=h32 --array=6 resolver_data_train_array.sh
+sbatch --array=6 onnx_export_array.sh
+cp ../results/resolver_data/onnx/a_farthest_oracle_s7.onnx ../models/mv1_group_a_farthest.onnx
+uv sync --group export && uv run --no-sync python3 -m training.golden --model_path <checkpoint.pt> \
+  --onnx ../models/mv1_group_a_farthest.onnx --csv <ecoli_training.csv> --output_json ../tests/fixtures/mv1_golden.json
+uv run --no-sync pytest tests/training/test_export.py && (cd .. && cargo test --features ml)
+```
+
+Wejście `--csv` z 30 wierszami przypadków z v0.2.0 opisuje [ml.md](ml.md), sekcja "Model w repozytorium".

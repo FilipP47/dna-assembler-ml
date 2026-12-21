@@ -5,7 +5,7 @@ authors:
   - family-names: Pietrewicz
     given-names: Filip
 license: MIT
-version: 0.2.0
+version: 0.3.0
 date-released: "2026-12-08"
 repository-code: "https://github.com/FilipP47/dna-assembler-ml"
 abstract: >-

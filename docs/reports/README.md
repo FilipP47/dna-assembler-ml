@@ -1,6 +1,6 @@
 # Raporty
 
-Raporty wyników w kolejności powstawania. Tabela junction accuracy zero-shot po wszystkich etapach jest w [README](../../README.md), sekcja "Junction accuracy zero-shot". Architekturę modelu opisuje [../model-mv1.md](../model-mv1.md).
+Raporty wyników w kolejności powstawania. Tabela junction accuracy zero-shot po wszystkich etapach jest w README wydania v0.2.0 (`git show v0.2.0:README.md`), sekcja "Junction accuracy zero-shot". Architekturę modelu opisuje [../model-mv1.md](../model-mv1.md).
 
 ## 1. Jeden organizm
 
@@ -24,4 +24,4 @@ Raport: [model-tuning.md](model-tuning.md).
 
 Czwarty etap używa modelu po strojeniu w asemblerze (`--resolver model`) i ocenia kontigi programem QUAST na 10 genomach testowych grupy A farthest. NGA50 modelu jest wyższe niż `cut` i `maxcov` w 10 z 10 genomów. Misasemblacji model ma mniej niż `maxcov` w 10 z 10 genomów (średnio 68,0 wobec 109,4), ale więcej niż `cut` i `oracle` w 10 z 10 genomów.
 
-Wyniki: [README](../../README.md), sekcja "Ocena kontigów (QUAST)". Skrypt: [../scripts.md](../scripts.md), sekcja "Ewaluacja kontigów".
+Wyniki: README wydania v0.2.0, sekcja "Ocena kontigów (QUAST)". Skrypt: [../scripts.md](../scripts.md), sekcja "Ewaluacja kontigów".

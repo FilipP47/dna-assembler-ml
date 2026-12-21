@@ -56,7 +56,7 @@ Opis, założenia limitów czasu i kolejność poleceń: [experiments/hpc/README
 | Skrypt | Co robi | Wejście | Wyjście | Kiedy użyć |
 |---|---|---|---|---|
 | `smoke_test_assembly.sh` | Jeden genom z `cut`, `oracle`, `maxcov` i `model`, z `--decision-log` i `--cut-inside-repeat`; liczba kontigów, N50, liczniki, kontrola zasad `N`; różna liczba wierszy CSV z `cut` i `oracle` daje tylko ostrzeżenie | binarka, FASTA (`REFERENCE`) | `results/smoke_assembly/summary.tsv` | Po `build.sh`, przed generacją |
-| `resolver_data_gen_array.sh` (`tasks/gen_resolver_data.sh`) | CSV jednego genomu z `--resolver $DATA_VARIANT` (`oracle`: pule A i B, `cut`: pula A); limit 40 min (uzasadnienie w README) | `full_pool_100.txt`, FASTA | `data/training/<wariant>/<akcesja>_training.csv` | Generacja danych |
+| `resolver_data_gen_array.sh` (`tasks/gen_resolver_data.sh`) | CSV jednego genomu z `--resolver $DATA_VARIANT` (`oracle`: pule A i B, `cut`: pula A); limit 40 min (uzasadnienie: [experiments/hpc/README.md](../experiments/hpc/README.md), sekcja "Generacja CSV") | `full_pool_100.txt`, FASTA | `data/training/<wariant>/<akcesja>_training.csv` | Generacja danych |
 | `organize_resolver_data.sh` | Sprawdzenie, że każdy genom puli ma niepusty CSV (inaczej lista braków i kod 1), potem symlinki CSV według list podziału | `output/*.txt`, CSV | `data/training/<wariant>/group_{a,b}/<podział>_{train,test}/` | Po generacji, przed treningiem |
 | `resolver_data_runs.tsv` | 15 przebiegów: nazwa, podział, dane, ziarno, flagi treningu i ewaluacji; kolejność wierszy to kolejność zadań | - | - | Czytany przez trening i ewaluację |
 | `resolver_data_train_array.sh` (`tasks/train_resolver_data.sh`) | Trening jednego wiersza `resolver_data_runs.tsv`; w logu `git_head`, węzeł, procesor, GPU | `<podział>_train/` | `results/resolver_data/<run_name>/checkpoints/` | Po `organize_resolver_data.sh` |
@@ -124,12 +124,12 @@ Szczegóły notebooka i skryptów cerevisiae: `ml/experiments/README.md`.
 - Zasoby: genomy idą równolegle, domyślnie `min(nproc - 1, MemAvailable / 5 GiB)` zadań (jedno składanie to ok. 4 GiB). Skrypt buduje binarkę z `--features ml` i przerywa przed startem, gdy wolnego miejsca jest mniej niż `--min-free-gb` (domyślnie 20 GB).
 - Wznawianie: gotowe kroki są pomijane, więc przerwany przebieg można wznowić; katalogi to `runs/<akcesja>/<resolver>` i `quast/<akcesja>/<resolver>/<min500|all>`.
 - Pliki wynikowe w `--out-dir` (domyślnie `~/dna-assembler-results/eval-integration`, poza repo):
-  - `results.tsv`: genom, resolver, wariant QUAST, liczba kontigów, N50, NG50, NGA50, Total length, Genome fraction, misasemblacje, długość kontigów z misasemblacjami, mismatche na 100 kbp;
-  - `summary.tsv`: średnia i mediana po genomach oraz liczba genomów, w których `model` ma wyższe NGA50 i mniej misasemblacji niż `cut` i `maxcov`;
+  - `results.tsv`: genom, resolver, wariant QUAST, liczba kontigów, N50, NG50, NGA50, Total length, Genome fraction, błędy złożenia, długość kontigów z błędami złożenia, mismatche na 100 kbp;
+  - `summary.tsv`: średnia i mediana po genomach oraz liczba genomów, w których `model` ma wyższe NGA50 i mniej błędów złożenia niż `cut` i `maxcov`;
   - `model_counters.tsv`: liczniki `--resolver model` z logu.
 - Tryb `--min-margins X1 X2 ...`: skrypt składa tylko `--resolver model --min-margin X` dla każdego progu (resolver `model@X`, katalogi `runs/<akcesja>/model@X`), na odczytach symulowanych ponownie z tym samym ziarnem (te same odczyty), bez powtarzania `cut`, `maxcov`, `model` i `oracle`. Wyniki: `results_threshold.tsv` (kolumny jak w `results.tsv` oraz `decisions` i `cut_by_margin` z linii `Model:`), `summary_threshold.tsv` i `model_counters_threshold.tsv`.
 
-QUAST nie jest zależnością projektu. Ewaluacja w README używała QUAST 5.2.0 z osobnego venv `<quast-venv>` (dowolny katalog poza repo). Przygotowanie i sprawdzenie na dowolnym genomie `<genom.fna>` jako referencji i jako kontigach:
+QUAST nie jest zależnością projektu. Ewaluacja kontigów z README wydania v0.2.0 używała QUAST 5.2.0 z osobnego venv `<quast-venv>` (dowolny katalog poza repo). Przygotowanie i sprawdzenie na dowolnym genomie `<genom.fna>` jako referencji i jako kontigach:
 
 ```
 sudo apt install zlib1g-dev                    # QUAST kompiluje minimap2 przy pierwszym uruchomieniu

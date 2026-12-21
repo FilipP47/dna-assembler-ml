@@ -140,7 +140,7 @@ Resolver (`src/pipeline/resolver.rs`) dostaje graf, węzeł rozgałęzienia i se
 
 - Wejście: to samo, co generator zapisuje do CSV dla danego junctionu. Kontekst to ostatnie `context_len` = 100 nt kontigu. Gałęzie to te po filtrze pokrycia, każda do `branch_len` = 100 nt (`covered_branches`).
 - Kodowanie: jak w `JunctionDataset`. Wiersze A, C, G, T; sekwencja wyrównana do lewej, zera po prawej do długości okna modelu; zasada spoza ACGT to kolumna zer.
-- Długości okien: resolver czyta je z grafu ONNX przy wczytaniu (dla obecnego modelu kontekst 150, gałąź 100). Model z inną długością gałęzi niż `branch_len` jest odrzucany. Kontekst ma najwyżej 100 nt, a okno kontekstu modelu 150, więc co najmniej 50 kolumn to zera, tak jak w treningu.
+- Długości okien: resolver czyta je z grafu ONNX przy wczytaniu (dla obecnego modelu kontekst 100, gałąź 100). Model z inną długością gałęzi niż `branch_len` jest odrzucany.
 - Ocena: wszystkie gałęzie junctionu są oceniane w jednej partii.
 - Liczniki w logu (linia `Model:` na koniec przejścia):
   - liczba decyzji i różnych junctionów; junction z in-degree ≥ 2 jest osiągany raz na każdą wchodzącą ścieżkę;
@@ -158,7 +158,7 @@ Resolver (`src/pipeline/resolver.rs`) dostaje graf, węzeł rozgałęzienia i se
 - Gdy margines jest mniejszy od X, resolver tnie, jak przy mniej niż 2 kandydatach.
 - Remis (margines 0) jest cięty przy każdym X > 0.
 - X = 0 to wartość domyślna, więc przebieg bez opcji to przebieg z X = 0; taki próg nigdy nie tnie (test `tests/cli_pipeline.rs::model_min_margin_cuts_low_margin_decisions`: przy `--min-margin 0` log podaje `min margin 0: cut 0`).
-- Linia `Model:` w logu podaje dodatkowo próg, liczbę decyzji uciętych przez próg (`min margin X: cut N`) i kwantyle 10/25/50/75/90% marginesów wszystkich decyzji. Progi użyte w ocenie kontigów i ich pochodzenie: [README](../README.md), sekcja "Ocena kontigów (QUAST)".
+- Linia `Model:` w logu podaje dodatkowo próg, liczbę decyzji uciętych przez próg (`min margin X: cut N`) i kwantyle 10/25/50/75/90% marginesów wszystkich decyzji. Progi użyte w ocenie kontigów wydania v0.2.0 i ich pochodzenie: [reproduction.md](reproduction.md), sekcja "Pochodzenie progów marginesu".
 - Licznik `differs from maxcov` porównuje argmax modelu z `maxcov` przed sprawdzeniem progu.
 - Liczba decyzji nie zależy od progu. Resolver jest pytany po każdym przejściu krawędzi wchodzącej do junctionu, a każda krawędź trafia do dokładnie jednego kontigu niezależnie od cięć (REQ047). Próg zmienia tylko, ile decyzji kończy się cięciem.
 
@@ -210,7 +210,7 @@ Resolver (`src/pipeline/resolver.rs`) dostaje graf, węzeł rozgałęzienia i se
 ### Generator danych treningowych
 
 - `TrainingDataGenerator` implementuje `JunctionAnalyzer` i zapisuje CSV strumieniowo przez `BufWriter`.
-- Jeden wiersz na junction, 21 kolumn (REQ002); opis kolumn w REQ002, szczegóły formatu w [data.md](data.md).
+- Jeden wiersz na decyzję w junctionie, 21 kolumn (REQ002); opis kolumn w REQ002, szczegóły formatu w [data.md](data.md).
 - `context_seq`: ostatnie do 100 nt kontigu, włącznie z węzłem junctionu (REQ025).
 - Gałąź: do 100 nt, krócej na martwym końcu lub węźle z out-degree ≠ 1 (REQ025).
 - `cov_ratio_max` = max pokrycie / suma pokryć gałęzi po filtrze; `total_reads` = ta suma.
@@ -235,7 +235,7 @@ Rekordy FASTA rozdzielone `N` i uproszczenia symulatora: [Znane ograniczenia](#z
 
 ## Znane ograniczenia
 
-CSV w `data/training/` i wyniki w raportach powstały przed czterema zmianami przejścia grafu. Ponowne wygenerowanie CSV kodem z tymi zmianami daje inne pliki.
+CSV użyte w raportach do v0.2.0 i wyniki tych raportów powstały przed czterema zmianami przejścia grafu. Ponowne wygenerowanie CSV kodem z tymi zmianami daje inne pliki. CSV v0.3.0 w `data/training/oracle/` i `data/training/cut/` wygenerował kod ze wszystkimi czterema zmianami.
 
 | Zmiana / REQ | Zachowanie kodu, który wygenerował CSV | Efekt zmiany na H. pylori (k=21, 100x, ziarno 42) |
 |---|---|---|
@@ -251,7 +251,7 @@ Pozostałe ograniczenia:
 - k ≤ 64 (limit `DnaKey`).
 - `ModelResolver` bez `--min-margin` przy ≥ 2 kandydatach zawsze wybiera gałąź; próg jest jeden dla całego przebiegu (bez kalibracji ocen).
 - `ModelResolver` koduje kontekst tylko z wyrównaniem do lewej, więc obsługuje tylko modele bez `--joint`; `main.py export` odrzuca model `--joint` (REQ051).
-- CSV w `data/training/` i opisane tu przebiegi powstały, gdy rekordy FASTA były sklejane bez separatora, więc w genomach wielorekordowych (np. S. cerevisiae, 17 sekwencji) mają sztuczne k-mery na granicach rekordów. Asembler wstawia `N` między rekordy (REQ029), więc dla takich genomów daje inne odczyty, graf i CSV.
+- CSV użyte w raportach do v0.2.0 i opisane tu przebiegi powstały, gdy rekordy FASTA były sklejane bez separatora, więc w genomach wielorekordowych (np. S. cerevisiae, 17 sekwencji) mają sztuczne k-mery na granicach rekordów. Asembler wstawia `N` między rekordy (REQ029), więc dla takich genomów daje inne odczyty, graf i CSV; tak powstały CSV v0.3.0 w `data/training/oracle/` i `data/training/cut/`.
 - Uproszczenia symulatora (bez błędów, jedna nić, stała długość odczytu, REQ023): [overview.md](overview.md), sekcja "Założenia symulacji".
 
 ## Testy

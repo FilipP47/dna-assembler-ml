@@ -40,7 +40,7 @@ decyzja: argmax(sim_a, sim_b)
 - `--width_mult` mnoży szerokości ukryte (32, 64); osadzenie zostaje 64.
 - `--residual` (`ResidualConvBlock`): wynik `body(x) + skip(x)`; skip to tożsamość przy tej samej liczbie kanałów, inaczej Conv1d 1x1. Przy 4 blokach 1x1 mają bloki 1 i 2.
 - GAP uśrednia po długości, więc enkoder przyjmuje dowolną długość wejścia; wynik to wektor 64.
-- GAP uśrednia wszystkie pozycje, także dopełnione zerami (bez maski), więc osadzenie zależy od długości kontekstu. Asembler koduje wejścia tak samo jak Python (wyrównanie do lewej, zera po prawej, okna z pliku ONNX: kontekst 150, gałąź 100); zgodność kolumna po kolumnie, także dla kontekstu krótszego niż okno, sprawdza test `golden_encoding_matches_the_dataset` (REQ052, TST052).
+- GAP uśrednia wszystkie pozycje, także dopełnione zerami (bez maski), więc osadzenie zależy od długości kontekstu. Asembler koduje wejścia tak samo jak Python (wyrównanie do lewej, zera po prawej, okna z pliku ONNX: kontekst 100, gałąź 100); zgodność kolumna po kolumnie, także dla kontekstu krótszego niż okno, sprawdza test `golden_encoding_matches_the_dataset` (REQ052, TST052).
 
 ## Scorer
 
@@ -153,7 +153,7 @@ Warianty no_rc i noaug to ctrl z `--no_rc` albo bez `--augment`. Wyniki: [report
 
 ## Model w repozytorium
 
-`models/mv1_group_a_farthest.onnx` pochodzi z przebiegu `h32_no_rc_s42`: wiersz `h32_no_rc` w `experiments/hpc/tuning_sets.tsv` (ctrl z `--no_rc`, więc też `--no_cov`), ziarno 42, domyślny podział `--split_by row`. md5 plików: [README](../README.md), sekcja "Model w repozytorium"; trening, eksport i zgodność z PyTorch: [ml.md](ml.md), sekcja "Model w repozytorium".
+`models/mv1_group_a_farthest.onnx` pochodzi z przebiegu `a_farthest_oracle_s7`: flagi wiersza `h32_no_rc` w `experiments/hpc/tuning_sets.tsv` (ctrl z `--no_rc`, więc też `--no_cov`) z `--context_len 100` zamiast 150 i z `--split_by genome`, ziarno 7, trening na danych v0.3.0 z resolverem `oracle`. md5 plików: [experiments/hpc/README.md](../experiments/hpc/README.md), sekcja "Model ONNX"; trening, eksport i zgodność z PyTorch: [ml.md](ml.md), sekcja "Model w repozytorium".
 
 ## Flagi wariantów
 

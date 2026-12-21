@@ -189,7 +189,7 @@ Format CSV, etykiety, pary i podziały: [data.md](data.md).
 - `pair_acc`: odsetek poprawnych par. `junction_acc`: junction poprawny tylko gdy wszystkie jego pary są poprawne (REQ020). Definicje: [glossary.md](glossary.md).
 - Baseline max-coverage nie trafia do JSON. Jest w predykcjach (`baseline_branch`, `baseline_correct`) i w `experiments/hpc/baseline_max_coverage.py` (REQ011).
 - `*_predictions.csv` (`training/predictions.py`, REQ035, REQ042):
-  - jeden wiersz na junction po filtrach długości, także Ambiguous i NotFound (`label_type`);
+  - jeden wiersz na decyzję w junctionie (wiersz CSV) po filtrach długości, także Ambiguous i NotFound (`label_type`);
   - `predicted_branch`: gałąź o najwyższym wyniku modelu; `score_A`..`score_T`: wynik każdej gałęzi;
   - `correct`: ta sama definicja co `junction_accuracy`; puste bez etykiety;
   - `cov_tie`: dwa najwyższe pokrycia równe; kolumny z CSV: `n_branches`, `out_degree`, `repeat_len`, `k`, `cov_ratio_max`, `total_reads`.
@@ -212,11 +212,11 @@ Format CSV, etykiety, pary i podziały: [data.md](data.md).
 
 ## Model w repozytorium
 
-`models/mv1_group_a_farthest.onnx` powstał przez `main.py export` z checkpointu `mv1_siamese_cnn_h32_no_rc_s42_best.pt`, który nie jest w repozytorium. Pliki i md5: [README](../README.md), sekcja "Model w repozytorium".
+`models/mv1_group_a_farthest.onnx` powstał przez `main.py export` z checkpointu `mv1_siamese_cnn_a_farthest_oracle_s7_best.pt`, który nie jest w repozytorium. md5 checkpointu i pliku ONNX: [experiments/hpc/README.md](../experiments/hpc/README.md), sekcja "Model ONNX".
 
-Checkpoint to przebieg `h32_no_rc_s42` (zestaw `h32_variants` w `experiments/hpc/tuning_sets.tsv`, commit `fbb99b2`): trening na grupie A, podział farthest, ziarno 42, 150 epok, harmonogram cosine z 3 epokami rozgrzewki, 4 bloki z połączeniami resztkowymi, bez pokrycia (`--no_cov`), `context_len` 150, `branch_len` 100, augmentacja bez wariantów RC (`--augment --no_rc`). Najlepsza epoka to 134 z val junction accuracy 84,2%. Walidacja używa domyślnego podziału po wierszach i jest zawyżona (REQ022, sekcja [Uruchomienie](#uruchomienie)), więc ta liczba nie jest porównywalna z wynikiem zero-shot 80,27% z README. Porównanie wariantów: [reports/model-tuning.md](reports/model-tuning.md), sekcja 9.
+Checkpoint to przebieg `a_farthest_oracle_s7` (zadanie 6 w `experiments/hpc/resolver_data_runs.tsv`, commit `5ba398e`): konfiguracja `h32_no_rc` z `experiments/hpc/tuning_sets.tsv` z `--context_len 100` zamiast 150 i z `--split_by genome`. Trening na danych v0.3.0: CSV 90 genomów treningowych grupy A, podział farthest, wygenerowane resolverem `oracle` (`data/training/oracle/group_a/farthest_train/`, [experiments/hpc/README.md](../experiments/hpc/README.md), sekcja "Generacja CSV"). Ustawienia: ziarno 7, 150 epok, harmonogram cosine z 3 epokami rozgrzewki, 4 bloki z połączeniami resztkowymi, bez pokrycia (`--no_cov`), `context_len` 100, `branch_len` 100, augmentacja bez wariantów RC (`--augment --no_rc`). Najlepsza epoka to 144 z val junction accuracy 76,82% (`best_val` w `a_farthest_oracle_s7_metrics.json`, poza repozytorium); walidacja to 15% genomów treningowych (`--split_by genome`, `--val_split 0.15`). Trening uruchomiono z torch 2.11.0+cu128, a eksport z torch 2.14.0+cpu (grupy `cu128` i `cpu` w `uv.lock`).
 
-`tests/fixtures/mv1_golden.json` zawiera wejścia i oceny PyTorch dla 37 stałych przypadków (88 ocen gałęzi; skład przypadków w sekcji [export](#export)). Oceny tract różnią się od nich najwyżej o 2,2e-5 (test `golden_scores_match_pytorch` w `src/pipeline/model_resolver.rs`, `cargo test --features ml`). Oceny ONNX Runtime dla `models/mv1_group_a_farthest.onnx` różnią się od nich najwyżej o 3,2e-5 (test `test_committed_model_matches_golden_scores_in_onnx_runtime` w `ml/tests/training/test_export.py`, pomijany bez grupy `export`). W obu porównaniach wybór gałęzi jest ten sam we wszystkich przypadkach, a różnice mieszczą się w tolerancji z REQ051 i REQ052.
+`tests/fixtures/mv1_golden.json` zawiera wejścia i oceny PyTorch dla 37 stałych przypadków (88 ocen gałęzi; skład przypadków w sekcji [export](#export)). Oceny tract różnią się od nich najwyżej o 1,3e-5 (test `golden_scores_match_pytorch` w `src/pipeline/model_resolver.rs`, `cargo test --features ml`). Oceny ONNX Runtime dla `models/mv1_group_a_farthest.onnx` różnią się od nich najwyżej o 1,8e-5 (test `test_committed_model_matches_golden_scores_in_onnx_runtime` w `ml/tests/training/test_export.py`, pomijany bez grupy `export`). W obu porównaniach wybór gałęzi jest ten sam we wszystkich przypadkach, a różnice mieszczą się w tolerancji z REQ051 i REQ052.
 
 Odtworzenie modelu i pliku wzorcowego (grupa zależności `export`):
 
@@ -229,7 +229,7 @@ uv run --no-sync python3 -m training.golden --model_path <checkpoint.pt> \
   --output_json ../tests/fixtures/mv1_golden.json
 ```
 
-Eksport i plik JSON są powtarzalne bit w bit dla tego samego checkpointu i `uv.lock`.
+Eksport i plik JSON są powtarzalne bit w bit dla tego samego checkpointu i `uv.lock`. `data/training/ecoli_training.csv` nie jest w repozytorium. Wejścia przypadków z CSV nie zmieniły się od v0.2.0: przy wymianie modelu w v0.3.0 wejściem `--csv` był plik `ecoli_training.csv` z 30 wierszami odtworzonymi z pól `name`, `context` i `branches` tych przypadków (kolumny `junction_id`, `out_degree`, `context_seq`, `branch_{A,C,G,T}_seq` i `_cov`).
 
 ## Testy
 
@@ -251,4 +251,4 @@ Eksport i plik JSON są powtarzalne bit w bit dla tego samego checkpointu i `uv.
 - Wynik zależy od modelu GPU: ten sam kod i ziarno dają różne wyniki na różnych węzłach ([reports/transfer-a-b.md](reports/transfer-a-b.md), 7.8). Porównania robi się więc w obrębie jednego węzła.
 - `test_defaults_reproduce_pre_variant_code_bit_for_bit` (`tests/training/test_train_variants.py`, REQ041): bez flag wariantów trening i ewaluacja dają bit w bit te same wagi, `*_metrics.json`, `training_history.csv`, JSON i predykcje co kopia kodu z `tests/legacy/`. Sprawdzane na CPU dla domyślnych flag, `--augment`, `--no_cov`, `--residual --batchnorm` i konfiguracji ctrl.
 - Każdy przebieg zapisuje commit, `git_dirty` i config w checkpoincie i `*_metrics.json`; bez gita commit pochodzi z `GIT_COMMIT` lub ma wartość `unknown` (REQ031).
-- Pliki CSV z `data/training/` powstały przed REQ019, REQ046, REQ049 i REQ050 i nie dają się odtworzyć bit w bit kodem z tymi zmianami ([assembler.md](assembler.md), sekcja "Znane ograniczenia"); przejście grafu jest deterministyczne (REQ019), a trening na ustalonych plikach jest odtwarzalny.
+- Pliki CSV użyte w raportach do v0.2.0 powstały przed REQ019, REQ046, REQ049 i REQ050 i nie dają się odtworzyć bit w bit kodem z tymi zmianami ([assembler.md](assembler.md), sekcja "Znane ograniczenia"); przejście grafu jest deterministyczne (REQ019), a trening na ustalonych plikach jest odtwarzalny.

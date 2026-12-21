@@ -61,4 +61,4 @@ Symulator jest uproszczony (REQ023, `src/pipeline/simulator/random.rs`):
 
 ## Wyniki
 
-Wyniki: [README](../README.md), sekcje "Wyniki" i "Ocena kontigów (QUAST)". Przebieg badań i raporty: [reports/README.md](reports/README.md). Pojęcia: [glossary.md](glossary.md).
+Przebieg badań, raporty i tabele wyników do v0.2.0: [reports/README.md](reports/README.md). Pojęcia: [glossary.md](glossary.md).

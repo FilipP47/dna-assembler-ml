@@ -5,14 +5,14 @@ Droga danych od symulacji odczytów do par dla modelu: CSV, etykiety, pary, podz
 ## Potok danych
 
 1. Symulator losuje odczyty z referencji (REQ023), asembler buduje graf i przechodzi go (szczegóły: [assembler.md](assembler.md)).
-2. Przy każdym junctionie generator zapisuje jeden wiersz do `data/training/<genom>_training.csv` (REQ002).
+2. Przy każdej decyzji w junctionie generator zapisuje jeden wiersz do `data/training/<genom>_training.csv` (REQ002).
 3. `load_training_csv` (`ml/data/loader.py`) wczytuje plik lub katalog CSV i filtruje wiersze (REQ005).
 4. `JunctionDataset` (`ml/data/dataset.py`) zamienia każdy junction na pary (poprawna, błędna gałąź) (REQ006).
 5. `split_train_val` (`ml/data/splits.py`) dzieli wiersze na train i val; test to osobne genomy.
 
 ## CSV
 
-Pliki CSV nie są w repozytorium (`data/training` jest w `.gitignore`); generuje je asembler ([ml.md](ml.md), sekcja "Uruchomienie"). Jeden wiersz na junction, 21 kolumn (REQ002). Brak wartości to `NA`. Loader dodaje kolumnę `source_file` z nazwą pliku CSV, czyli genomu źródłowego; z niej korzysta podział `--split_by genome`.
+Pliki CSV nie są w repozytorium (`data/training` jest w `.gitignore`); generuje je asembler ([ml.md](ml.md), sekcja "Uruchomienie"). Jeden wiersz na decyzję w junctionie, 21 kolumn (REQ002). Brak wartości to `NA`. Loader dodaje kolumnę `source_file` z nazwą pliku CSV, czyli genomu źródłowego; z niej korzysta podział `--split_by genome`.
 
 | Kolumna | Znaczenie |
 |---|---|
@@ -158,7 +158,7 @@ Oceniane junctiony to suma `n_junctions` z `experiments/hpc/results/eval_group_*
 - Kontekst ma zmienną długość (zob. sekcja o kontekście). W cerevisiae 2 291 z 3 965 labeled wierszy (58%) ma `context_seq` < 100 nt; liczba łączy wszystkie przyczyny, a udział kontigów startujących w środku gałęzi nie był mierzony. Dla danych A/B udział krótkich kontekstów nie był liczony.
 - Przy domyślnym kodowaniu i krótkim kontekście junction nie leży na stałej pozycji tensora, a przy `--context_len 150` (eksperymenty A/B) co najmniej 50 pozycji to dopełnienie zerami ([model-mv1.md](model-mv1.md), Kodowanie wejścia; [reports/transfer-a-b.md](reports/transfer-a-b.md), 7.2).
 - Ten sam węzeł w wielu wierszach, często z różnymi etykietami (REQ022).
-- Obecne CSV powstały przy niedeterministycznym przejściu grafu; przejście jest już deterministyczne (REQ019). Ponowne wygenerowanie obecnym kodem daje inne pliki i inną liczbę oznaczonych wierszy (H. pylori: 319 przed REQ049, 540 po nim; [assembler.md](assembler.md), Znane ograniczenia), więc CSV traktujemy jako ustalone artefakty.
-- CSV w `data/training/` powstały, gdy rekordy wielorekordowych FASTA były sklejane bez separatora, więc mają sztuczne junctiony na granicach rekordów; asembler wstawia `N` między rekordy (REQ029).
+- CSV użyte w raportach do v0.2.0 powstały przy niedeterministycznym przejściu grafu; przejście jest już deterministyczne (REQ019). Ponowne wygenerowanie obecnym kodem daje inne pliki i inną liczbę oznaczonych wierszy (H. pylori: 319 oznaczonych wierszy przed REQ049, 540 po nim i 539 po REQ050; [assembler.md](assembler.md), Znane ograniczenia), więc CSV traktujemy jako ustalone artefakty.
+- CSV użyte w raportach do v0.2.0 powstały, gdy rekordy wielorekordowych FASTA były sklejane bez separatora, więc mają sztuczne junctiony na granicach rekordów. Asembler wstawia `N` między rekordy (REQ029); z separatorem powstały CSV v0.3.0 w `data/training/oracle/` i `data/training/cut/` (`resolver_data_gen_array.sh`, [experiments/hpc/README.md](../experiments/hpc/README.md), sekcja "Generacja CSV").
 - Odczyty bez błędów i z jednej nici (REQ023).
 - Genomów FASTA grupy A nie da się pobrać na świeżym klonie po akcesjach z `full_pool_100.txt`: żaden skrypt nie pobiera ich z listy, a `groupA_download_and_mash.sh` losuje kandydatów z lokalnego `assembly_summary.txt`, którego nie ma w repo (md5 pliku z faktycznego przebiegu: [experiments/hpc/README.md](../experiments/hpc/README.md)). Grupę B pobiera `groupB_download_and_mash.sh` z `sampled_pool.tsv` w repo.

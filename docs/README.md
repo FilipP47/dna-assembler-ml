@@ -19,7 +19,7 @@ Spis dokumentów i kolejność czytania według celu.
 | [reports/transfer-a-b.md](reports/transfer-a-b.md) | Transfer między genomami, grupy A i B. |
 | [reports/model-tuning.md](reports/model-tuning.md) | Strojenie mv1 i warianty. |
 
-Dane i licencja: [README](../README.md), sekcja "Dane i licencja". Model ONNX i jego pochodzenie: [ml.md](ml.md), sekcja "Model w repozytorium". Wymagania są w katalogu `reqs/` (Doorstop): [README](../README.md), sekcja "Wymagania (Doorstop)", i [scripts.md](scripts.md), podsekcja "Doorstop". Dokumentację API generowaną z kodu (rustdoc, pdoc) i HTML wymagań opisuje [scripts.md](scripts.md), sekcja "Dokumentacja generowana".
+Dane i licencja: [README](../README.md), sekcja "Cytowanie i licencja". Model ONNX i jego pochodzenie: [ml.md](ml.md), sekcja "Model w repozytorium". Wymagania są w katalogu `reqs/` (Doorstop): [scripts.md](scripts.md), podsekcja "Doorstop". Dokumentację API generowaną z kodu (rustdoc, pdoc) i HTML wymagań opisuje [scripts.md](scripts.md), sekcja "Dokumentacja generowana".
 
 ## Kolejność czytania
 
@@ -28,6 +28,6 @@ Dane i licencja: [README](../README.md), sekcja "Dane i licencja". Model ONNX i 
 | Zrozumieć projekt | overview.md, glossary.md, assembler.md, data.md |
 | Zrozumieć model | glossary.md, data.md, ml.md, model-mv1.md |
 | Odtworzyć eksperymenty | overview.md, reproduction.md, scripts.md, [experiments/hpc/README.md](../experiments/hpc/README.md) |
-| Zobaczyć wyniki | [README](../README.md) (sekcja "Wyniki"), overview.md, [reports/README.md](reports/README.md) |
-| Użyć modelu w asemblerze | [README](../README.md) (sekcja "Szybki start"), ml.md (sekcje "Model w repozytorium" i "export"), assembler.md (sekcja "Resolvery gałęzi"), scripts.md (sekcja "Ewaluacja kontigów") |
+| Zobaczyć wyniki | [reports/README.md](reports/README.md), overview.md |
+| Użyć modelu w asemblerze | [README](../README.md) (sekcja "Budowanie i uruchomienie"), ml.md (sekcje "Model w repozytorium" i "export"), assembler.md (sekcja "Resolvery gałęzi"), scripts.md (sekcja "Ewaluacja kontigów") |
 | Sprawdzić wymagania | `reqs/`, [scripts.md](scripts.md) (podsekcja "Doorstop") |
