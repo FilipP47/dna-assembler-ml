@@ -8,7 +8,8 @@
 #SBATCH --mem=8G
 #SBATCH --time=00:20:00
 #SBATCH --array=1-15
-# ONNX export of the 15 runs of resolver_data_runs.tsv, one per array task (tasks/export_onnx.sh); CPU only.
+# ONNX export of rows 1-15 of resolver_data_runs.tsv (the runs of the assembly evaluation), one per array task
+# (tasks/export_onnx.sh); other rows with --array. CPU only.
 # Needs the venv $SCRATCH/venv-export (EXPORT_VENV) with the export group, built on the login node (README.md).
 
 set -euo pipefail

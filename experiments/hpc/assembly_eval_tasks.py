@@ -11,7 +11,8 @@ groups A and B) and ``resolver_data_runs.tsv`` and writes, under ``--out``:
   genome, and ``oracle`` again with the decision log;
 - ``tasks_model.tsv``: ``model`` and ``model_repeat`` for every run of
   ``resolver_data_runs.tsv`` on every test genome of the run's split, with and
-  without the decision log.
+  without the decision log; reverse-complement augmentation runs (name with
+  ``_rc_``) are left out.
 
 Row n of a task file (after the header) is array task n. Main runs (no
 decision log; quality metrics and times) come before analysis runs (with
@@ -38,6 +39,8 @@ MODEL_CONFIGS = ("model", "model_repeat")
 LOGGED_CONFIGS = ("oracle", "model", "model_repeat")
 TASK_FIELDS = ("accession", "group", "config", "model_run", "run_kind", "splits")
 GENOME_FIELDS = ("accession", "group", "fasta", "splits")
+# Run name part of the reverse-complement augmentation runs, evaluated only on test CSVs.
+ABLATION_TAG = "_rc_"
 
 
 def read_list(path: Path) -> list[str]:
@@ -78,9 +81,13 @@ def read_genomes(data_dir: Path) -> list[dict[str, str]]:
 
 
 def read_runs(path: Path) -> list[dict[str, str]]:
-    """Read ``resolver_data_runs.tsv`` (``run_name``, ``split``, ``data``, ``seed``)."""
+    """Read ``resolver_data_runs.tsv`` (``run_name``, ``split``, ``data``, ``seed``).
+
+    Rows whose ``run_name`` contains :data:`ABLATION_TAG` are skipped.
+    """
     with path.open(newline="") as f:
-        return list(csv.DictReader(f, delimiter="\t"))
+        rows = csv.DictReader(f, delimiter="\t")
+        return [r for r in rows if ABLATION_TAG not in r["run_name"]]
 
 
 def baseline_tasks(genomes: list[dict[str, str]]) -> list[dict[str, str]]:

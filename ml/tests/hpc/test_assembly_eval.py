@@ -95,7 +95,9 @@ def test_model_tasks(real_tasks: Path) -> None:
         assert run["split"] in genomes[r["accession"]]["splits"].split(",")
         per_run[r["model_run"]] = per_run.get(r["model_run"], 0) + 1
     # 10 genomes x (model, model_repeat) x (main, analysis)
-    assert per_run == {name: 40 for name in runs}
+    assembled = [n for n in runs if tasks_mod.ABLATION_TAG not in n]
+    assert len(assembled) == 15
+    assert per_run == {name: 40 for name in assembled}
     cut_runs = {r["model_run"] for r in rows if runs[r["model_run"]]["data"] == "cut"}
     assert {runs[n]["split"] for n in cut_runs} == {"group_a/farthest"}
 
@@ -122,14 +124,47 @@ RESOLVER_RUNS = _tsv(HPC / "resolver_data_runs.tsv")
 
 
 def test_resolver_runs_use_context_len_100() -> None:
-    """15 runs; training and evaluation use the assembler window of 100 nt."""
-    assert len(RESOLVER_RUNS) == 15
-    assert len({r["run_name"] for r in RESOLVER_RUNS}) == 15
+    """18 runs; training and evaluation use the assembler window of 100 nt."""
+    assert len(RESOLVER_RUNS) == 18
+    assert len({r["run_name"] for r in RESOLVER_RUNS}) == 18
     for r in RESOLVER_RUNS:
         train = r["train_flags"].split()
         assert train[train.index("--context_len") + 1] == "100"
         assert train.count("--context_len") == 1
         assert r["eval_flags"].split() == ["--context_len", "100"]
+
+
+def test_only_rc_runs_drop_no_rc() -> None:
+    """Rows 1-15 train with --no_rc; rows 16-18 are their RC augmentation copies."""
+    for r in RESOLVER_RUNS[:15]:
+        assert tasks_mod.ABLATION_TAG not in r["run_name"]
+        assert r["train_flags"].split().count("--no_rc") == 1
+    for r in RESOLVER_RUNS[15:]:
+        assert tasks_mod.ABLATION_TAG in r["run_name"]
+        assert "--no_rc" not in r["train_flags"].split()
+        assert "--augment" in r["train_flags"].split()
+
+
+@pytest.mark.parametrize(("base", "rc"), [(2, 16), (4, 17), (6, 18)])
+def test_rc_runs_copy_a_farthest_oracle(base: int, rc: int) -> None:
+    """Rows 16-18 repeat A farthest oracle (rows 2, 4, 6) without --no_rc only."""
+    b, a = RESOLVER_RUNS[base - 1], RESOLVER_RUNS[rc - 1]
+    assert b["split"] == "group_a/farthest" and b["data"] == "oracle"
+    assert a["run_name"] == b["run_name"].replace("oracle_", "oracle_rc_")
+    for key in ("split", "data", "seed", "eval_flags"):
+        assert a[key] == b[key]
+    assert a["train_flags"] == b["train_flags"].replace(" --no_rc", "")
+
+    train = _resolver_dry_run("train_resolver_data.sh", rc)
+    assert "--augment" in train
+    assert "--no_rc" not in train
+    assert f"--run_name {a['run_name']}" in train
+
+
+def test_assembly_skips_rc_runs() -> None:
+    """read_runs drops the RC runs, so the model tasks list only rows 1-15."""
+    runs = tasks_mod.read_runs(HPC / "resolver_data_runs.tsv")
+    assert [r["run_name"] for r in runs] == [r["run_name"] for r in RESOLVER_RUNS[:15]]
 
 
 @pytest.mark.parametrize("task_id", range(1, len(RESOLVER_RUNS) + 1))
